@@ -1,0 +1,410 @@
+# JMS 0.12.1-jms.66
+
+## Added
+
+- Remember primary and secondary subtitle timing independently. JMS restores the saved offset when the same account plays the same edition and subtitle track again.
+- Open Watch Together from the expanded TV navigation bar with a remote. Focus returns to the entry when you go back.
+
+## Changed
+
+- Refreshing My Requests in Seerr keeps resolved titles and only looks up new or previously failed items. Each account and language has its own titles.
+- The Linux update page identifies the configured Flatpak source, links to GitHub prereleases and explains how to choose a signed installer.
+
+## Fixed
+
+- Offline downloads show as queued immediately and can be cancelled before the transfer starts. Selecting the same download again reuses the queued task.
+
+## Known issues
+
+- This is a prerelease. Physical TV remotes, offline downloads and playback on devices, and in-place desktop upgrades still need device testing.
+
+# JMS 0.12.1-jms.65
+
+## Changed
+
+- Failed offline downloads can be retried, and finished tasks leave the sidebar download count.
+
+## Fixed
+
+- Restarting JMS preserves partial files for paused downloads. Download setup and desktop worker logs omit authenticated URLs.
+- Stopping a video preserves its position before the player resets. Cancelling while a video is opening prevents the pending load from starting playback later.
+- Joining Watch Together from Home can open the room video after clock synchronization recovers. Room guidance now reflects the account's permission to create rooms.
+
+## Known issues
+
+- This is a Linux prerelease. Cross-account synchronized playback on physical devices still needs verification.
+
+# JMS 0.12.1-jms.64
+
+## Changed
+
+- Home keeps playback actions easy to tap, and media details use a shorter header when backdrop artwork is missing. Settings, library and sign-in controls adapt to narrow screens and larger system text.
+- Downloaded episode rows keep episode numbers and download controls visible at larger text sizes. Chapter and playback controls fit in landscape, and MPV's single and dual plain-text subtitle overlays clear the playback toolbar.
+
+## Fixed
+
+- Opening downloaded series details while offline could leave the loading indicator onscreen. Seasons and episodes now follow their numeric order, and offline playback continues through completed downloads in that order.
+- The Windows installer's file properties now show the application's numeric version.
+
+## Known issues
+
+- This is a prerelease. In-place upgrades and airplane-mode playback on a physical Android device still need verification.
+
+# JMS 0.12.1-jms.63
+
+## Changed
+
+- Integrated Fladder 0.12.1 translations and MPV looping updates.
+
+## Fixed
+
+- Play downloaded files directly when offline. If a Jellyfin request fails and finds a local copy, the player opens it without asking the server to start a stream.
+- Offline TV playback chooses downloaded episodes and skips pending or deleted files. Switching to an unavailable video clears the buffering state.
+- Android's native player opens downloaded videos and external subtitles whose filenames include characters such as `#` and `%`.
+
+## Known issues
+
+- Windows users can download the installer from the release page if the in-app update check fails.
+- This is a prerelease. Playback in airplane mode and upgrades on physical Android devices still need device testing.
+
+# JMS 0.12.0-jms.62
+
+## Fixed
+
+- Fixed media details such as series and episodes showing a gray screen with only the toolbar.
+- Movies without subtitles now show available versions and audio tracks.
+- Fixed a blank General pane when opening desktop settings without specifying a tab.
+
+## Known issues
+
+- This is a prerelease. Upgrades on physical devices, notification permissions, biometric unlock, and Quick Connect still need device testing.
+
+# JMS 0.12.0-jms.61
+
+## Added
+
+- Home now features one title at a time with a play or resume action. Enable the classic interface in the theme settings to switch back.
+
+## Changed
+
+- Search suggestions use more screen space on phones and show the title, media type and year. Library search, filters and scanning are within reach on the mobile toolbar.
+- Media details show the selected version, audio and subtitles. These controls wrap at larger text sizes. Desktop settings identify the active category, and mobile settings keep the title and back button visible while scrolling.
+
+## Fixed
+
+- Pressing Enter on a highlighted search suggestion opens the title. The Home detail and play actions can be reached separately with a keyboard or screen reader.
+- Player settings open while account preferences are loading. Series with no production year no longer show a null value.
+
+## Known issues
+
+- This is a prerelease. The interface has been exercised in Flutter tests. Physical-device use, in-place upgrades and search latency on a live server still need verification.
+
+# JMS 0.12.0-jms.60
+
+## Added
+
+- Pin a saved library filter to Home. Each row previews up to 12 items and opens the complete list when selected.
+
+## Changed
+
+- Integrate the Fladder 0.12.0 upstream baseline and Flutter 3.50.0.
+- Load favourites by media type and include favourites from libraries hidden in Home's latest-items section.
+- Page global search and favourites results. Load the selected library when switching libraries.
+
+## Fixed
+
+- Replay offline viewing data only to its original account and server. An older acknowledgement cannot overwrite a newer local update.
+- Preserve paused download data across restarts. Queue media before fetching optional thumbnails and store same-named subtitle tracks separately.
+- Wait for a timeline seek to finish before resuming, and discard stale callbacks after leaving playback or a room.
+
+## Known issues
+
+- This is a prerelease. Physical-device resume, in-place upgrades and cross-device playback still need acceptance testing. Older offline records without a verified source remain pending.
+
+
+# JMS 0.11.1-jms.59
+
+## Fixed
+
+- Revoke stale remote control immediately when receiving is disabled or disconnected, preventing unfinished player operations from updating newer state.
+- Reject new commands as temporarily unavailable after re-enabling receiving until an outstanding player operation settles, then restore availability.
+
+## Known issues
+
+- This is a test release; physical Android, Windows, Linux, Steam Deck, Tesla, real Jellyfin and previous-version upgrade acceptance remain incomplete.
+- Automated tests do not establish physical playback, GPU, audio, Flatpak Portal or cross-device acceptance.
+
+# JMS 0.11.1-jms.58
+
+## Added
+
+- Add same-account JMS device control from a phone, including device selection, play, pause, seeking and primary subtitles.
+- Receiving is off by default and requires explicit opt-in; closing the panel preserves the current opt-in, while restarting the application turns it off.
+
+## Changed
+
+- Bind remote commands to the device, item, media source and playback occurrence, rejecting expired, duplicate, foreign-account and stale-device input.
+- Distinguish sent commands from receiver confirmation, keeping timed-out results unknown without automatically replaying a possibly completed action.
+
+## Fixed
+
+- Prevent old asynchronous operations and progress reports from overwriting new state after account changes, replacement playback, stopping or disabling receiving.
+
+## Known issues
+
+- Remote control acceptance on real Jellyfin, a physical phone and a Tesla browser remains incomplete; two-browser verification is not vehicle acceptance.
+- Both clients need a JMS build supporting this remote protocol; only already-playing video and primary subtitles are controlled, and the receiver should remain open and active in the foreground.
+- Existing Web ASS, SSA, bitmap, burned-in and HLS subtitle limitations still apply, while native playback retains its existing subtitle path; remote control adds no format support, background service or ability to wake a suspended app or browser.
+- Physical Android, Windows, Linux and Steam Deck remote control, GPU, audio and real-media acceptance remain incomplete; Flatpak Portal, previous-version upgrades and physical cross-device SyncPlay require separate acceptance.
+
+## Update notes
+
+- The original .58 release updated Web only, without Android, Windows or Linux packages; native catch-up preparation on 2026-11-03 keeps 0.11.1-jms.58+67, does not redeploy Web, and has not published native candidates.
+- The Android candidate is planned as a test-key prerelease and cannot serve as an upgrade signed with the existing production key; Windows Setup remains unsigned; the Linux candidate is planned as a signed TEST with the formal Flatpak origin and automatic-update feed unchanged, subject to actual signing and publication records.
+- Receiving pauses during SyncPlay so room synchronization and remote control remain separate; account settings and existing subtitle fixes are preserved.
+
+# JMS 0.11.1-jms.57
+
+## Fixed
+
+- Keep a failed Web subtitle selection distinct from Off, confirm the applied selection at playback startup, and allow another selection after a failure.
+- Bind video and subtitles to the same media source identifier and stream index to avoid selecting the wrong subtitle when multiple sources arrive in a different order.
+- Confirm a replacement Web subtitle has loaded before removing the previous track, preserve the current subtitle on failure, and guard repeated input, dismissed menus, and stale playback sessions.
+
+## Known issues
+
+- Tesla vehicle and real two-device SyncPlay acceptance remain incomplete; the original Traditional and Simplified Chinese mismatch has not been confirmed on the vehicle.
+- Web text subtitles support SRT and VTT; ASS, SSA, bitmap, burned-in subtitle and HLS limitations remain, while native ASS and SSA paths are unchanged.
+
+## Update notes
+
+- This version updates the Web application and does not include Android, Windows, or Linux installation packages.
+- SyncPlay retains room synchronization and reload guards without independently changing the group stream after a subtitle selection failure.
+
+# JMS 0.11.1-jms.56
+
+## Fixed
+
+- Fixes SyncPlay waiting loops after subtitle changes when temporary renderer idle is mistaken for insufficient buffering, while preserving real cache-wait and stale-event protection.
+- Touch player backgrounds toggle the controls, which hide after ten idle seconds; held interactions and open menus keep controls available.
+- Failed home refreshes preserve existing content and allow retry, while stale responses cannot overwrite newer state.
+- Fixes animation and focus-resource cleanup after horizontal scrolling is cancelled or its page closes.
+
+## Known issues
+
+- Physical native decoding, live two-client Jellyfin, Steam Deck and Flatpak Portal acceptance remain incomplete.
+- Android stable releases remain subject to version-specific device and signing acceptance.
+
+## Update notes
+
+- The Windows installer is unsigned; Linux test packages do not change the production Flatpak update origin.
+- SyncPlay continues to coordinate manual chapter and segment seeks through the room, with per-device automatic skipping disabled during group playback.
+
+# JMS 0.11.1-jms.55
+
+## Fixed
+
+- Touch player backgrounds toggle the controls, which hide after ten idle seconds even when paused; held interactions and open menus keep controls available.
+- Failed home refreshes preserve existing content and allow another attempt, while stale responses cannot overwrite state after navigation or a newer refresh.
+- Fixes animation exceptions after horizontal scrolling is cancelled or its page closes, and cleans up focus resources owned by the list.
+
+## Known issues
+
+- Older Android installations that include test releases may still be unable to retrieve updates because historical releases have incomplete update metadata.
+- Linux Portal upgrades, physical Steam Deck operation and touch on physical devices still require validation in the corresponding environments.
+- SyncPlay continues to coordinate manual chapter and segment seeks through the room, with per-device automatic skipping disabled during group playback.
+
+## Update notes
+
+- This candidate preserves historical releases and the existing signed Linux update origin, without automatically changing the production origin.
+
+# JMS 0.11.1-jms.54
+
+## Added
+- Adds Previous Chapter and Next Chapter controls using video chapter metadata, with Steam Deck navigation hints.
+- Adds separate Off, Prompt only and Auto skip choices for opening and ending segments; prompts are the default and require explicit server start and end markers.
+- Uses one JMS launcher on Linux and Steam Deck, with automatic interface selection and manual Desktop or Handheld preferences.
+
+## Fixed
+- Keeps mobile Web controls available during touch interaction, menus and fullscreen transitions.
+- Prevents repeated automatic skips after manual replay, duplicate playback events or mode changes, and keeps prompts from stealing focus.
+
+## Known issues
+- SyncPlay uses manual chapter and segment seeks coordinated by the room; automatic skipping is disabled for individual participants.
+- Servers without reliable media-segment markers do not show opening or ending prompts; ordinary video chapters remain available.
+- Recovery after a denied SyncPlay media request remains a known limitation.
+- Physical Steam Deck Gaming Mode detection and KDE or Steam menu-cache behavior after upgrading an older version still require device validation.
+
+## Update notes
+- Hides the legacy Steam Deck launcher while preserving existing Steam shortcuts and --handheld activation; user-created shortcuts are not deleted.
+- Linux and Steam Deck retain the existing signed Flatpak update origin, with installation confirmed by the system.
+
+# JMS 0.11.1-jms.53
+
+## Fixed
+- Retries one failed early renderer initialization when playback is explicitly requested; concurrent requests share that retry and user stop prevents stale playback.
+- Records fixed, redacted startup failure phases and keeps the first failure class distinct from a retry failure.
+
+## Known issues
+- Physical Steam Deck playback and GPU combinations still need device validation. This candidate is not a stable release.
+
+# JMS 0.11.1-jms.52
+
+## Windows
+- Adds an explicit, validated isolated profile directory for diagnostic startup of the normal Windows binary. Ordinary startup keeps the existing installation and profile behavior.
+- Keeps settings, accounts, databases and caches inside that directory; isolated startup blocks native Seerr persistence and system integrations, and cannot launch a new process with the normal profile.
+
+# JMS 0.11.1-jms.51
+
+## Fixed
+- Keeps a successfully opened Flatpak Portal monitor waiting for meaningful update or current-state evidence when no notification has arrived.
+- Shows an error and keeps retry available after an actual Portal opening failure, without treating an unreported state as up to date.
+
+## Known issues
+- Physical Steam Deck devices, SteamOS Gaming Mode and real hardware combinations still require validation.
+
+## Update notes
+- Linux and Steam Deck continue using the signed Flatpak update origin, with installation confirmed by the system.
+
+# JMS 0.11.1-jms.50
+
+## Fixed
+- Waits for the latest renderer initialization and prevents stale loads or routes from replacing newer requests.
+- Shares pending native stop operations while preserving cancellation and sleep timer intent.
+- Keeps unattributed native messages as diagnostic context instead of treating them as confirmed current-playback failures.
+
+## Known issues
+- SteamOS, physical controllers and GPU network playback still require device validation.
+- Cross-device synchronization and all hardware combinations have not been fully verified.
+
+## Update notes
+- Linux and Steam Deck share the signed update origin, with installation still confirmed by the system.
+
+# JMS 0.11.1-jms.49
+
+## Added
+- Adds Flatpak Portal update checks, installation confirmation and progress, with automatic checks following the saved preference.
+- Linux and Steam Deck share the app ID and stable branch while retaining desktop and handheld launchers.
+- Keeps playback active after installation and offers reopening after playback ends; updates that add permissions use the system software center.
+
+## Fixed
+- Preserves explicit leave intent during reconnection and releases local playback while room departure is awaiting confirmation.
+- Preserves the latest player loading state and performs at most one initial room-position correction to avoid repeated seeks.
+
+## Known issues
+- Cross-device synchronization, physical Steam Deck, SteamOS Gaming Mode and native analog input have not been fully verified.
+- The existing Windows HDR10-to-SDR correction remains, while other HDR formats and all display hardware combinations have not been fully verified.
+
+## Update notes
+- Flatpak updates require the configured signed JMS origin; existing standalone installations must first confirm their origin and public-key trust.
+
+# JMS 0.11.1-jms.47
+
+## Added
+- Open Watch Together from the home screen or side navigation without first playing an arbitrary video.
+- Added directional controller navigation, visible focus and handheld layouts while retaining keyboard, mouse and touch input.
+
+## Changed
+- Windows mouse-wheel input accumulates into short continuous scrolling animations and responds immediately to direction changes.
+- Watch Together adjusts prebuffering and recovery using actual media buffers, with clear synchronization state while a slow participant catches up.
+- Windows uses an installer, Android retains the established production package signature, Arch-based Linux uses a native package, and Steam Deck uses a user-scoped Flatpak installation entry.
+
+## Fixed
+- Failed or missing movie details now offer retry and back instead of a blank page; retry waits for the bounded connection check.
+- When Linux cannot read system network status, use a bounded server reachability check instead of forcing media detail requests into offline caches.
+- Corrected HDR10-to-SDR conversion in the Windows software renderer without applying another conversion to SDR or inapplicable media.
+
+## Known issues
+- Controllers on Linux and Steam Deck currently require Steam Input keyboard mappings for directions, confirm and back; native analog axes are not implemented.
+- Some account and server combinations may still be unable to find a Watch Together room; network conditions, transcoding and device performance affect cross-device synchronization, and not every scenario has been accepted.
+- The Windows installer still has no publisher code signature; other HDR formats, physical Steam Deck hardware and all hardware combinations have not been fully verified.
+
+## Update notes
+- Older clients with test releases enabled may encounter incomplete update data; turn that option off temporarily or download the production installer once from the relevant platform release page.
+- The production Android package differs from the previous .dev test app; update with the installer for the relevant platform to retain existing accounts and settings.
+- On Steam Deck, open the Flatpak installer in a supporting software center in Desktop Mode; disabling SteamOS read-only protection is unnecessary, and a standalone bundle does not imply a configured automatic-update repository.
+
+# JMS 0.11.1-jms.45
+
+## Added
+- Watch together with separate accounts on the same Jellyfin server. Create a room in the video player or enter its six-digit code to synchronize playback, pause and seeking.
+- View participants and connection status, coordinate buffering, reconnect to confirm room state, and leave a room.
+
+## Changed
+- Watch Together uses normal playback speed and the Jellyfin room queue. Each participant can choose their own audio track, subtitles and volume.
+- Switching accounts or servers ends the previous synchronization connection so stale commands cannot affect playback under the new account.
+
+## Fixed
+- Improved Watch Together connection compatibility with Jellyfin servers that do not enable legacy authentication.
+
+## Known issues
+- Watch Together requires separate accounts on the same Jellyfin server, access to the video and SyncPlay permission. Cross-server rooms, anonymous viewers, offline videos, music, live TV, Android TV and the manually selected Native player are not supported.
+- Synchronization depends on network latency, transcoding and device performance. The Windows app and installer do not yet have a publisher code signature.
+
+## Update notes
+- The six-digit code locates a Jellyfin room; it is not a password or private-room protection. Other authorized clients on the server may still list the room. Each participant streams directly from Jellyfin without sharing login credentials.
+- Open an online video before selecting Watch Together in the player. Closing the room dialog keeps the connection; select Leave room or close the player to leave.
+- Prerelease updates are available for Android, Windows x64 and EndeavourOS/Arch x86_64. Upgrade over the existing installation to retain accounts and settings. After the private Web app updates, use a normal refresh to load the new version.
+
+# JMS 0.11.1-jms.44
+
+## Changed
+- The Traditional Chinese interface now uses bundled Noto Sans TC with consistent heading, body and button weights across platforms.
+- Refined line height and letter spacing make Chinese and English content easier to scan while preserving system text scaling.
+
+## Fixed
+- Details and playback screens retain the current language's typeface when colors are derived from movie or music artwork.
+
+## Known issues
+- The Windows app and installer do not yet have a publisher code signature.
+
+## Update notes
+- Fonts are included with the app and require no separate installation or online download. These changes apply to the interface; subtitles continue to use their existing settings.
+- Prerelease updates are available for Android, Windows x64 and EndeavourOS/Arch x86_64. Upgrade over the existing installation to retain accounts and settings. After the server updates the Web app, use a normal refresh to load the new version.
+
+# JMS 0.11.1-jms.43
+
+## Added
+- Enter subtitle offsets directly in seconds during playback, with two decimal places such as `0.01` or `-0.05` seconds.
+- Adjust subtitle timing with a slider and apply it when released. Primary and supported secondary subtitles can be adjusted separately, from −60 to +60 seconds.
+
+## Changed
+- Subtitle offsets and adjustment buttons now use seconds. Move subtitles earlier or later in 0.01-second steps, or reset the offset to zero.
+
+## Fixed
+- Typing an offset or using the slider with a keyboard no longer triggers playback, seeking, volume or screenshot shortcuts.
+- Failed offset changes restore the last confirmed display value. Switching media or making a subtitle track unavailable clears unapplied input and slider previews.
+- On mobile, the subtitle timing panel stays above the keyboard and supports scrolling.
+
+## Known issues
+- Subtitle timing controls require MPV. Android TV and the manually selected Native player are not yet supported. Android and Web support primary subtitle timing only.
+- ASS/SSA subtitles with effects and bitmap subtitles use native single-subtitle mode. The Web app supports text subtitles that it can load; subtitles burned into the video cannot be adjusted.
+- The Windows app and installer do not yet have a publisher code signature.
+
+## Update notes
+- Prerelease updates are available for Android, Windows x64 and EndeavourOS/Arch x86_64. Upgrade over the existing installation to retain accounts and settings.
+- After the server updates the Web app, use a normal refresh to load the new version.
+
+# JMS 0.11.1-jms.42
+
+## Added
+- Open the subtitle timing panel during playback to move subtitles earlier or later in 100 ms steps, within a range of ±60 seconds. Offsets can be reset to zero and reset automatically when switching media.
+- Native MPV can display two text subtitle tracks at once, with the secondary subtitles shown in a smaller font below the primary subtitles. Players with the required support can adjust the timing of each track independently.
+- Discord playback presence on Linux supports sharing public cover artwork. Sharing playback status, media titles and cover artwork each requires separate consent.
+
+## Changed
+- The Web app uses the service configuration supplied by the website deployment. Server URL input, server discovery and the website entry configuration editor are hidden. Username/password login and Quick Connect remain available.
+- If the website's service configuration is temporarily unavailable, the app shows a retry prompt and retains existing accounts and settings.
+
+## Fixed
+- Fixed loading of SRT text subtitles in the Web app, with primary subtitle timing adjustments applied immediately during playback.
+
+## Known issues
+- Subtitle timing controls require the MPV player option. Android TV and the manually selected Native player are not yet supported. The bundled MPV backend on Android supports primary subtitle timing only.
+- ASS/SSA subtitles with effects and bitmap subtitles use native single-subtitle mode. The Web app supports text subtitles that it can load; subtitles burned into the video cannot be adjusted.
+- The Windows app and installer do not yet have a publisher code signature.
+
+## Update notes
+- Prerelease updates are available for Android, Windows x64 and EndeavourOS/Arch x86_64. Keep existing accounts and settings; do not uninstall the app or clear its data.
+- After the server updates the Web app, use a normal refresh to load the new version.
+- Discord sharing is off by default. Media titles and cover artwork are not shared without separate consent.

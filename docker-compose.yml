@@ -1,0 +1,8 @@
+services:
+  jms:
+    build: .
+    image: jms:local
+    ports:
+      - 80:80
+    environment:
+      - FLADDER_WEBPATH=/

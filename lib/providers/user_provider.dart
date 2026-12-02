@@ -1,0 +1,544 @@
+import 'dart:async';
+
+import 'package:chopper/chopper.dart';
+import 'package:collection/collection.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:riverpod_annotation/riverpod_annotation.dart';
+
+import 'package:fladder/jellyfin/enum_models.dart';
+import 'package:fladder/jellyfin/jellyfin_open_api.enums.swagger.dart' as enums;
+import 'package:fladder/jellyfin/jellyfin_open_api.swagger.dart';
+import 'package:fladder/models/account_model.dart';
+import 'package:fladder/seerr/seerr_session_store.dart';
+import 'package:fladder/seerr/seerr_source.dart';
+import 'package:fladder/models/api_result.dart';
+import 'package:fladder/models/item_base_model.dart';
+import 'package:fladder/models/items/item_shared_models.dart';
+import 'package:fladder/models/library_filters_model.dart';
+import 'package:fladder/models/seerr_credentials_model.dart';
+import 'package:fladder/models/settings/home_settings_model.dart';
+import 'package:fladder/providers/api_provider.dart';
+import 'package:fladder/providers/image_provider.dart';
+import 'package:fladder/providers/jms_entry_provider.dart';
+import 'package:fladder/providers/service_provider.dart';
+import 'package:fladder/providers/shared_provider.dart';
+import 'package:fladder/providers/sync_provider.dart';
+import 'package:fladder/providers/video_player_provider.dart';
+import 'package:fladder/util/debouncer.dart';
+
+part 'user_provider.g.dart';
+
+@riverpod
+bool showSyncButtonProvider(Ref ref) {
+  final userCanSync =
+      ref.watch(userProvider.select((value) => value?.canDownload ?? false));
+  final hasSyncedItems =
+      ref.watch(syncProvider.select((value) => value.items.isNotEmpty));
+  return userCanSync || hasSyncedItems;
+}
+
+@Riverpod(keepAlive: true)
+class User extends _$User {
+  late final JellyService api = ref.read(jellyApiProvider);
+
+  set userState(AccountModel? account) {
+    final entry = account == null
+        ? null
+        : JmsEntrySettings(ref.read(sharedPreferencesProvider))
+            .forAccount(account);
+    final migrated = account == null
+        ? null
+        : entry != null
+            ? account
+            : migrateJmsSeerrSource(account);
+    state = migrated?.copyWith(lastUsed: DateTime.now());
+    if (migrated != null) {
+      ref.read(sharedUtilityProvider).updateAccountInfo(migrated);
+    }
+  }
+
+  Future<Response<bool>> quickConnect(String pin) async =>
+      api.quickConnect(pin);
+
+  /// Server policy is runtime-only and must never revive another login.
+  bool updateRuntimePolicyForAccount(AccountModel account, UserPolicy policy) {
+    if (state?.id != account.id || state?.credentials != account.credentials) {
+      return false;
+    }
+    state = state?.copyWith(policy: policy);
+    return true;
+  }
+
+  Future<Response<AccountModel>?> updateInformation() async {
+    if (state == null) return null;
+    try {
+      var response = await api.usersMeGet();
+      var quickConnectStatus = await api.quickConnectEnabled();
+      var systemConfiguration = await api.systemConfigurationGet();
+
+      final customConfig = await api.getCustomConfig();
+
+      var imageUrl = ref
+          .read(imageUtilityProvider)
+          .getUserImageUrl(response.body?.id ?? "");
+
+      final user = response.body;
+      if (user == null) return null;
+
+      if (response.isSuccessful && response.body != null) {
+        userState = state?.copyWith(
+          name: user.name ?? state?.name ?? "",
+          policy: user.policy,
+          avatar: imageUrl,
+          serverConfiguration: systemConfiguration.body,
+          userConfiguration: user.configuration,
+          quickConnectState: quickConnectStatus.body ?? false,
+          latestItemsExcludes: user.configuration?.latestItemsExcludes ?? [],
+          userSettings: customConfig.body,
+          libraryFilters: customConfig.body?.libraryFilters ?? state?.libraryFilters ?? [],
+          hasConfiguredPassword: user.hasConfiguredPassword ?? false,
+          hasPassword: user.hasPassword ?? false,
+        );
+        return response.copyWith(body: state);
+      }
+    } catch (e) {
+      return null;
+    }
+    return null;
+  }
+
+  void setRememberAudioSelections() async {
+    final newUserConfiguration = await api.updateRememberAudioSelections();
+    if (newUserConfiguration != null) {
+      userState = state?.copyWith(userConfiguration: newUserConfiguration);
+    }
+  }
+
+  void setRememberSubtitleSelections() async {
+    final newUserConfiguration = await api.updateRememberSubtitleSelections();
+    if (newUserConfiguration != null) {
+      userState = state?.copyWith(userConfiguration: newUserConfiguration);
+    }
+  }
+
+  void updateSubtitleLanguagePreference(String? language) async {
+    final currentUserConfiguration = state?.userConfiguration;
+    if (currentUserConfiguration == null) return;
+
+    final normalizedLanguage = language?.trim().toLowerCase();
+    final updated = currentUserConfiguration.copyWithWrapped(
+      subtitleLanguagePreference: Wrapped<String?>.value(
+          (normalizedLanguage?.isEmpty ?? true) ? null : normalizedLanguage),
+    );
+    final newUserConfiguration = await api.updateUserConfiguration(updated);
+    if (newUserConfiguration != null) {
+      userState = state?.copyWith(userConfiguration: newUserConfiguration);
+    }
+  }
+
+  void updateSubtitleMode(enums.SubtitlePlaybackMode? mode) async {
+    final currentUserConfiguration = state?.userConfiguration;
+    if (currentUserConfiguration == null) return;
+
+    final updated = currentUserConfiguration.copyWith(subtitleMode: mode);
+    final newUserConfiguration = await api.updateUserConfiguration(updated);
+    if (newUserConfiguration != null) {
+      userState = state?.copyWith(userConfiguration: newUserConfiguration);
+    }
+  }
+
+  void setBackwardSpeed(int value) {
+    final userSettings = state?.userSettings
+        ?.copyWith(skipBackDuration: Duration(seconds: value));
+    if (userSettings != null) {
+      updateCustomConfig(userSettings);
+    }
+  }
+
+  void setForwardSpeed(int value) {
+    final userSettings = state?.userSettings
+        ?.copyWith(skipForwardDuration: Duration(seconds: value));
+    if (userSettings != null) {
+      updateCustomConfig(userSettings);
+    }
+  }
+
+  Completer<Response<dynamic>>? _configCompleter;
+  (String, String, String)? _configAccount;
+  final debouncer = Debouncer(const Duration(seconds: 1));
+
+  (String, String, String)? _configIdentity(AccountModel? account) =>
+      account == null ? null : (account.id, account.credentials.serverId, account.credentials.url);
+
+  Future<Response<dynamic>> updateCustomConfig(UserSettings settings) async {
+    final user = state;
+    if (user == null) throw StateError('No account for user settings');
+    state = user.copyWith(userSettings: settings);
+
+    final identity = _configIdentity(user);
+    if (_configAccount != identity) {
+      _configCompleter?.completeError(StateError('User settings account changed'));
+      _configCompleter = null;
+    }
+    _configAccount = identity;
+    final request = _configCompleter ??= Completer<Response<dynamic>>();
+
+    debouncer.run(() async {
+      _configCompleter = null;
+      try {
+        if (_configIdentity(state) != identity) throw StateError('User settings account changed');
+        final response = await api.setCustomConfig(settings);
+        request.complete(response);
+      } catch (e, st) {
+        request.completeError(e, st);
+      }
+    });
+
+    return request.future;
+  }
+
+  Future<ApiResult> refreshMetaData(
+    String itemId, {
+    MetadataRefresh? metadataRefreshMode,
+    bool? replaceAllMetadata,
+    bool? replaceTrickplayImages,
+  }) async {
+    return api
+        .itemsItemIdRefreshPost(
+          itemId: itemId,
+          metadataRefreshMode: switch (metadataRefreshMode) {
+            MetadataRefresh.defaultRefresh => MetadataRefresh.defaultRefresh,
+            _ => MetadataRefresh.fullRefresh,
+          },
+          imageRefreshMode: switch (metadataRefreshMode) {
+            MetadataRefresh.defaultRefresh => MetadataRefresh.defaultRefresh,
+            _ => MetadataRefresh.fullRefresh,
+          },
+          replaceAllMetadata: switch (metadataRefreshMode) {
+            MetadataRefresh.fullRefresh => true,
+            _ => false,
+          },
+          replaceAllImages: switch (metadataRefreshMode) {
+            MetadataRefresh.fullRefresh => replaceAllMetadata,
+            MetadataRefresh.validation => replaceAllMetadata,
+            _ => false,
+          },
+          replaceTrickplayImages: switch (metadataRefreshMode) {
+            MetadataRefresh.fullRefresh => replaceTrickplayImages,
+            MetadataRefresh.validation => replaceTrickplayImages,
+            _ => false,
+          },
+        )
+        .apiResult;
+  }
+
+  Future<Response<UserData>?> setAsFavorite(
+      bool favorite, String itemId) async {
+    final response = await (favorite
+        ? api.usersUserIdFavoriteItemsItemIdPost(itemId: itemId)
+        : api.usersUserIdFavoriteItemsItemIdDelete(itemId: itemId));
+    return Response(response.base, UserData.fromDto(response.body));
+  }
+
+  Future<Response<UserData>?> markAsPlayed(bool enable, String itemId) async {
+    final response = await (enable
+        ? api.usersUserIdPlayedItemsItemIdPost(
+            itemId: itemId,
+            datePlayed: DateTime.now(),
+          )
+        : api.usersUserIdPlayedItemsItemIdDelete(
+            itemId: itemId,
+          ));
+    return Response(response.base, UserData.fromDto(response.body));
+  }
+
+  void clear() => userState = null;
+  void updateUser(AccountModel? user) => userState = user;
+  void loginUser(AccountModel? user) => state = user;
+  void setAuthMethod(Authentication method) =>
+      userState = state?.copyWith(authMethod: method);
+
+  Future<void> setSeerrServerUrl(String? value,
+      {bool serverProvided = false}) async {
+    final user = state;
+    if (user == null) return;
+    if (!serverProvided) {
+      await JmsEntrySettings(ref.read(sharedPreferencesProvider))
+          .markManualSeerr(user);
+      if (state == null || !state!.sameIdentity(user) || state!.credentials.url != user.credentials.url) return;
+    }
+    final previous = user.seerrCredentials ?? const SeerrCredentialsModel();
+    final nextUrl = (normalizeConfiguredSeerrSource(value) ?? '')
+        .replaceAll(RegExp(r'/+$'), '');
+    final changed =
+        previous.serverUrl.replaceAll(RegExp(r'/+$'), '') != nextUrl;
+    if (changed) {
+      await ref.read(seerrSessionStoreProvider).write(user, null);
+      final current = state;
+      if (current == null ||
+          !current.sameIdentity(user) ||
+          current.credentials.url != user.credentials.url ||
+          current.seerrCredentials?.serverUrl !=
+              user.seerrCredentials?.serverUrl) {
+        return;
+      }
+    }
+    final updated = previous.copyWith(
+        serverUrl: nextUrl,
+        linkedServerId: changed ? '' : previous.linkedServerId,
+        apiKey: changed ? '' : previous.apiKey,
+        sessionCookie: changed ? '' : previous.sessionCookie,
+        customHeaders: changed ? {} : previous.customHeaders);
+    userState = user.copyWith(seerrCredentials: updated);
+  }
+
+  Future<void> logoutSeerr() async {
+    final user = state;
+    if (user == null) return;
+    await ref.read(seerrSessionStoreProvider).write(user, null);
+    if (state?.sameIdentity(user) != true ||
+        state?.seerrCredentials?.serverUrl !=
+            user.seerrCredentials?.serverUrl) {
+      return;
+    }
+    final updated =
+        (state!.seerrCredentials ?? const SeerrCredentialsModel()).copyWith(
+      sessionCookie: "",
+    );
+    userState = state!.copyWith(seerrCredentials: updated);
+  }
+
+  void setSeerrApiKey(String? value) {
+    final user = state;
+    if (user == null) return;
+    final updated =
+        (user.seerrCredentials ?? const SeerrCredentialsModel()).copyWith(
+      apiKey: value?.trim() ?? "",
+    );
+    userState = user.copyWith(seerrCredentials: updated);
+  }
+
+  Future<void> setSeerrSessionCookie(String? value,
+      {bool persist = true}) async {
+    final user = state;
+    if (user == null) return;
+    if (persist) await ref.read(seerrSessionStoreProvider).write(user, value);
+    final current = state;
+    if (current == null ||
+        !current.sameIdentity(user) ||
+        current.seerrCredentials?.serverUrl !=
+            user.seerrCredentials?.serverUrl) {
+      return;
+    }
+    final updated =
+        (current.seerrCredentials ?? const SeerrCredentialsModel()).copyWith(
+      sessionCookie: value?.trim() ?? "",
+    );
+    userState = current.copyWith(seerrCredentials: updated);
+  }
+
+  Future<void> bindSeerrAccount(String source) async {
+    final user = state;
+    if (user == null || user.credentials.serverId.isEmpty) return;
+    final settings = JmsEntrySettings(ref.read(sharedPreferencesProvider));
+    final provided = settings.isServerProvided(user) &&
+        settings.forAccount(user)?.config.seerrBaseUrl == source;
+    final previous = user.seerrCredentials;
+    final updated = user.copyWith(
+        seerrCredentials: SeerrCredentialsModel(
+            serverUrl: source,
+            apiKey: previous?.serverUrl == source ? previous!.apiKey : '',
+            sessionCookie: previous?.serverUrl == source &&
+                    previous?.apiKey.isEmpty == true
+                ? previous!.sessionCookie
+                : '',
+            customHeaders: previous?.serverUrl == source
+                ? previous!.customHeaders
+                : const {},
+            linkedServerId: user.credentials.serverId),
+        seerrRequestsEnabled: true);
+    userState = updated;
+    if (provided) await settings.markAutomaticSeerr(updated, source);
+  }
+
+  void setSeerrCustomHeaders(Map<String, String> headers) {
+    final user = state;
+    if (user == null) return;
+    final updated =
+        (user.seerrCredentials ?? const SeerrCredentialsModel()).copyWith(
+      customHeaders: headers,
+    );
+    userState = user.copyWith(seerrCredentials: updated);
+  }
+
+  void clearSeerrCustomHeaders() {
+    final user = state;
+    if (user == null) return;
+    final updated =
+        (user.seerrCredentials ?? const SeerrCredentialsModel()).copyWith(
+      customHeaders: {},
+    );
+    userState = user.copyWith(seerrCredentials: updated);
+  }
+
+  void addSearchQuery(String value) {
+    if (value.isEmpty) return;
+    final newList = state?.searchQueryHistory.toList() ?? [];
+    if (newList.contains(value)) {
+      newList.remove(value);
+    }
+    newList.add(value);
+    userState = state?.copyWith(searchQueryHistory: newList);
+  }
+
+  void removeSearchQuery(String value) {
+    userState = state?.copyWith(
+      searchQueryHistory: state?.searchQueryHistory ?? []
+        ..remove(value)
+        ..take(50),
+    );
+  }
+
+  void clearSearchQuery() {
+    userState = state?.copyWith(searchQueryHistory: []);
+  }
+
+  Future<void> logoutUser() async {
+    await ref.read(videoPlayerProvider).stop();
+    if (state == null) return;
+    userState = null;
+  }
+
+  Future<void> forceLogoutUser(AccountModel account) async {
+    userState = account;
+    await api.sessionsLogoutPost();
+    userState = null;
+  }
+
+  @override
+  AccountModel? build() {
+    return null;
+  }
+
+  void _writeSavedFilters({List<LibraryFiltersModel>? local, List<LibraryFiltersModel>? server}) {
+    final user = state;
+    if (user == null) return;
+    final settings = server == null ? user.userSettings : (user.userSettings ?? UserSettings()).copyWith(libraryFilters: server);
+    userState = user.copyWith(libraryFilters: local ?? user.libraryFilters, userSettings: settings);
+    if (server != null && settings != null) {
+      unawaited(updateCustomConfig(settings).then<void>((_) {}, onError: (Object _, StackTrace _) {}));
+    }
+  }
+
+  void removeFilter(LibraryFiltersModel model) {
+    final user = state;
+    if (user == null) return;
+    final server = user.userSettings?.libraryFilters;
+    _writeSavedFilters(
+      local: user.libraryFilters.where((filter) => filter.id != model.id).toList(),
+      server: server?.any((filter) => filter.id == model.id) == true
+          ? server!.where((filter) => filter.id != model.id).toList()
+          : null,
+    );
+  }
+
+  void saveFilter(LibraryFiltersModel model) {
+    final user = state;
+    if (user == null) return;
+    final server = user.userSettings?.libraryFilters;
+    final isLocal = user.libraryFilters.any((filter) => filter.id == model.id) || server == null;
+    final target = [...(isLocal ? user.libraryFilters : server)];
+    final index = target.indexWhere((filter) => filter.id == model.id);
+    if (index == -1) {
+      target.add(model);
+    } else {
+      target[index] = model;
+    }
+    _writeSavedFilters(local: isLocal ? target : null, server: isLocal ? null : target);
+  }
+
+  void hideFilterFromSideBar(LibraryFiltersModel model) {
+    saveFilter(model.copyWith(showInSideBar: false, sortKeys: {...model.placements, FilterSortKey.sideBar: false}));
+  }
+
+  void setFilterOnHome(String id, {required bool showOnHome}) {
+    final filter = state?.savedLibraryFilters.firstWhereOrNull((filter) => filter.id == id);
+    if (filter == null || (filter.placements[FilterSortKey.dashboard] == true) == showOnHome) return;
+    saveFilter(filter.copyWith(showOnHome: showOnHome, sortKeys: {...filter.placements, FilterSortKey.dashboard: showOnHome}));
+  }
+
+  void deleteAllFilters() => _writeSavedFilters(
+        local: [],
+        server: state?.userSettings?.libraryFilters.isNotEmpty == true ? [] : null,
+      );
+
+  String? createDownloadUrl(ItemBaseModel item) => Uri.encodeFull(
+      "${state?.credentials.url}/Items/${item.id}/Download?api_key=${state?.credentials.token}");
+
+  Future<void> createNewUser(
+    String userName,
+    String password, {
+    required bool enableAllFolders,
+    required List<String> enabledFolders,
+  }) async {
+    final newUser = (await api.createNewUser(
+      CreateUserByName(name: userName, password: password),
+    ))
+        .body;
+    if (newUser == null) return;
+    await api.setUserPolicy(
+      id: newUser.id ?? "",
+      policy: newUser.policy?.copyWith(
+        enableAllFolders: enableAllFolders,
+        enabledFolders: enabledFolders,
+      ),
+    );
+  }
+
+  void toggleIncognitoMode() {
+    final currentMode = state?.incognitoMode;
+    userState =
+        state?.copyWith(incognitoMode: currentMode == true ? null : true);
+  }
+
+  void updateFilterSortOrder(FilterSortKey key, List<String> newOrder) {
+    final currentSortOrder = state?.userSettings?.filterSortOrder ?? {};
+    final updatedSortOrder = Map<FilterSortKey, List<String>>.from(currentSortOrder);
+    updatedSortOrder[key] = newOrder;
+
+    final userSettings = state?.userSettings?.copyWith(filterSortOrder: updatedSortOrder);
+    if (userSettings != null) {
+      updateCustomConfig(userSettings);
+    }
+  }
+
+  void setDashboardSorting(List<DashboardSorting> items) {
+    final currentSorting = state?.userSettings?.dashboardSorting ?? {};
+
+    final updatedSorting = <DashboardSorting, bool>{
+      for (final item in items) item: currentSorting[item] ?? true,
+    };
+
+    final newUserSettings = state?.userSettings?.copyWith(pDashboardSorting: updatedSorting);
+
+    if (newUserSettings != null) {
+      state = state?.copyWith(userSettings: newUserSettings);
+      updateCustomConfig(newUserSettings);
+    }
+  }
+
+  void setDashboardEnabled(List<DashboardSorting> enabledItems) {
+    final currentSorting = state?.userSettings?.dashboardSorting ?? {};
+
+    final updatedSorting = <DashboardSorting, bool>{
+      for (final key in currentSorting.keys) key: enabledItems.contains(key),
+    };
+
+    final newUserSettings = state?.userSettings?.copyWith(pDashboardSorting: updatedSorting);
+
+    if (newUserSettings != null) {
+      state = state?.copyWith(userSettings: newUserSettings);
+      updateCustomConfig(newUserSettings);
+    }
+  }
+}

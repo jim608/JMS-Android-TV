@@ -1,0 +1,176 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>com.jim608.jms</id>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>GPL-3.0-only</project_license>
+  <name>JMS</name>
+  <summary>A Jellyfin client with Seerr requests and offline downloads</summary>
+  <description>
+    <p>JMS connects to your Jellyfin server to browse and play your media library.
+      It is based on Fladder and includes Seerr media requests and issue reports.</p>
+    <ul>
+      <li>Video playback with subtitles and ambient lighting</li>
+      <li>Offline media downloads and settings backup</li>
+      <li>Multiple server accounts and secure Seerr session storage</li>
+      <li>Optional Discord playback status sharing</li>
+    </ul>
+    <p>Enter your own service addresses in the application. Linux Flatpak updates
+      are managed by Flatpak.</p>
+  </description>
+  <launchable type="desktop-id">com.jim608.jms.desktop</launchable>
+  <url type="homepage">https://github.com/jim608/JMS-Android</url>
+  <url type="bugtracker">https://github.com/jim608/JMS-Linux/issues</url>
+  <developer id="io.github.jim608">
+    <name>Jim608</name>
+  </developer>
+  <content_rating type="oars-1.1"/>
+  <releases>
+    <release version="0.12.1-jms.66" date="2026-11-28">
+      <description>
+        <p>Shows queued offline downloads immediately and allows cancellation before transfer starts.</p>
+        <p>Remembers subtitle timing per track, adds Watch Together to TV navigation, and preserves titles when refreshing Seerr requests.</p>
+        <p>Clarifies the configured Flatpak update source and where to get a signed prerelease.</p>
+      </description>
+    </release>
+    <release version="0.12.1-jms.65" date="2026-11-28">
+      <description>
+        <ul>
+          <li>Preserves interrupted downloads and video resume positions.</li>
+          <li>Cancels pending playback and restores room entry after clock recovery.</li>
+        </ul>
+      </description>
+    </release>
+    <release version="0.12.1-jms.64" date="2026-11-27">
+      <description>
+        <ul>
+          <li>Opens downloaded series details offline and orders episodes by number.</li>
+          <li>Keeps playback actions and episode numbers visible at larger text sizes.</li>
+          <li>Fits chapter controls in landscape and keeps text subtitles above the toolbar.</li>
+        </ul>
+      </description>
+    </release>
+    <release version="0.12.1-jms.63" date="2026-11-26">
+      <description>
+        <ul>
+          <li>Plays downloaded videos directly while offline.</li>
+          <li>Skips unavailable episodes in offline TV playback.</li>
+          <li>Includes Fladder 0.12.1 translation and MPV looping updates.</li>
+        </ul>
+      </description>
+    </release>
+    <release version="0.12.0-jms.62" date="2026-11-19">
+      <description>
+        <ul>
+          <li>Fixes a gray screen when opening media details for series and episodes.</li>
+          <li>Shows available movie versions and audio tracks for titles without subtitles.</li>
+          <li>Fixes the initial General pane in desktop settings.</li>
+        </ul>
+      </description>
+    </release>
+    <release version="0.12.0-jms.61" date="2026-11-19">
+      <description>
+        <p>Features one title at a time on Home and adds a classic interface option in the theme settings.</p>
+        <p>Improves keyboard search, library navigation, audio and subtitle selection, and settings at larger text sizes.</p>
+      </description>
+    </release>
+    <release version="0.12.0-jms.60" date="2026-11-18">
+      <description>
+        <p>Integrates Fladder 0.12.0 and adds saved library filters to Home.</p>
+        <p>Improves favourites, search, offline synchronisation and paused downloads.</p>
+        <p>Prerelease; physical-device and previous-version upgrade acceptance remain incomplete.</p>
+      </description>
+    </release>
+    <release version="0.11.1-jms.59" date="2026-11-12">
+      <description>
+        <p>Revoke stale remote control on disconnect and block new commands until outstanding player operations settle.</p>
+        <p>Test release; physical device, Portal and previous-version upgrade acceptance remain incomplete.</p>
+      </description>
+    </release>
+    <release version="0.11.1-jms.58" date="2026-11-03">
+      <description>
+        <p>Adds same-account JMS device control for playing video, including
+          play, pause, seeking and primary subtitle selection.</p>
+        <p>Receiving requires explicit opt-in while JMS remains open and active.
+          Remote input pauses during SyncPlay and preserves existing subtitle handling.</p>
+        <p>Prepares the native .58 catch-up candidate; physical Steam Deck and
+          formal-origin Portal upgrade acceptance remain incomplete.</p>
+      </description>
+    </release>
+    <release version="0.11.1-jms.56" date="2026-10-30">
+      <description>
+        <p>Avoids SyncPlay waiting loops after subtitle changes while preserving real cache waits.</p>
+        <p>Includes recent touch controls, home refresh retry and list lifecycle improvements.</p>
+      </description>
+    </release>
+    <release version="0.11.1-jms.55" date="2026-10-29">
+      <description>
+        <p>Improves touch control visibility and preserves controls during interactions.</p>
+        <p>Preserves home content after refresh failures and supports retry while
+          preventing stale responses from replacing newer state.</p>
+        <p>Fixes horizontal list animation cancellation and cleans up owned focus resources.</p>
+      </description>
+    </release>
+    <release version="0.11.1-jms.54" date="2026-10-28">
+      <description>
+        <p>Adds chapter navigation, explicit opening and ending skip preferences,
+          and a single Linux launcher with automatic or manual interface selection.</p>
+        <p>Improves touch controls and controller accessibility while preserving
+          room-coordinated manual seeking during SyncPlay.</p>
+      </description>
+    </release>
+    <release version="0.11.1-jms.53" date="2026-10-27">
+      <description>
+        <p>Retries one failed early renderer initialization on explicit playback,
+          preserves stop and replacement intent, and records safe startup failure phases.</p>
+      </description>
+    </release>
+    <release version="0.11.1-jms.51" date="2026-10-26">
+      <description>
+        <p>Keeps a successfully opened Flatpak update monitor waiting for meaningful
+          update or current-state evidence, while preserving retry after an opening failure.</p>
+      </description>
+    </release>
+    <release version="0.11.1-jms.50" date="2026-10-25">
+      <description>
+        <p>Coordinates renderer reinitialization, cancellation and native stop operations.
+          Keeps stale playback attempts from opening obsolete routes.</p>
+      </description>
+    </release>
+    <release version="0.11.1-jms.49" date="2026-10-25">
+      <description>
+        <p>Adds Flatpak update monitoring and user-confirmed installation.
+          Keeps desktop and handheld launchers on the same app and update origin.</p>
+      </description>
+    </release>
+    <release version="0.11.1-jms.48" date="2026-10-25">
+      <description>
+        <p>Improves network playback startup and local SyncPlay subtitle selection.
+          Adds user-controlled playback diagnostics and stable dual-subtitle placement.</p>
+      </description>
+    </release>
+    <release version="0.11.1-jms.47" date="2026-10-24">
+      <description>
+        <p>Updates the JMS interface, playback controls and desktop integration.</p>
+      </description>
+    </release>
+    <release version="0.11.1-jms.35" date="2026-10-04">
+      <description>
+        <p>Adds a Linux x86_64 Flatpak package with bundled media libraries and
+          secure desktop session storage.</p>
+      </description>
+    </release>
+  </releases>
+  <recommends>
+    <internet>always</internet>
+  </recommends>
+  <categories>
+    <category>AudioVideo</category>
+    <category>Player</category>
+  </categories>
+  <keywords>
+    <keyword>Jellyfin</keyword>
+    <keyword>Seerr</keyword>
+    <keyword>streaming</keyword>
+    <keyword>video</keyword>
+  </keywords>
+</component>

@@ -1,0 +1,58 @@
+name: Flutter checks
+
+on:
+  push:
+    branches:
+      - jms
+  pull_request:
+    branches:
+      - develop
+  workflow_dispatch:
+
+jobs:
+  linting:
+    name: Linting & Formatting
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4.1.1
+
+      - name: Fetch version info
+        run: |
+          # Extract flutter_version from .fvmrc
+          FLUTTER_VERSION=$(jq -r '.flutter' .fvmrc)
+          echo "FLUTTER_VERSION=${FLUTTER_VERSION}" >> "$GITHUB_ENV"
+        shell: bash
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2.16.0
+        with:
+          channel: "stable"
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          cache: true
+          cache-key: "flutter-:os:-:channel:-:version:-:arch:-:hash:"
+          cache-path: "${{ runner.tool_cache }}/flutter/:channel:-:version:-:arch:"
+
+      - name: Get dependencies
+        run: flutter pub get --enforce-lockfile
+
+      - name: Generate localizations
+        run: flutter gen-l10n
+
+      - name: Analyze Flutter
+        run: flutter analyze --no-pub
+
+      - name: Verify Discord consent and local IPC
+        run: >-
+          flutter test test/discord_presence_test.dart
+          test/discord_presence_provider_test.dart
+          test/discord_presence_settings_widget_test.dart
+          test/discord_ipc_client_test.dart test/discord_transport_test.dart
+          --no-pub
+
+      - name: Verify Seerr UI and cache lifecycle
+        run: >-
+          flutter test test/jms_seerr_ui_test.dart --no-pub --reporter expanded
+          --dart-define=JMS_SEERR_SOURCE=https://jellyseerr.jms.example.invalid

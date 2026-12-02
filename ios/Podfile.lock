@@ -1,0 +1,22 @@
+PODS:
+  - Flutter (1.0.0)
+  - pip (0.0.1):
+    - Flutter
+
+DEPENDENCIES:
+  - Flutter (from `Flutter`)
+  - pip (from `.symlinks/plugins/pip/ios`)
+
+EXTERNAL SOURCES:
+  Flutter:
+    :path: Flutter
+  pip:
+    :path: ".symlinks/plugins/pip/ios"
+
+SPEC CHECKSUMS:
+  Flutter: 71a624a5bc0c04062bf19101d501e466baf2fb47
+  pip: 5101b81f04fb1b418bcdf6f15cb5cd0d08092cd7
+
+PODFILE CHECKSUM: 7d1321873e418e836277c3b4fc359cb548a76f92
+
+COCOAPODS: 1.16.2

@@ -1,0 +1,176 @@
+plugins {
+    id "com.android.application"
+    id "org.jetbrains.kotlin.android"
+    id "org.jetbrains.kotlin.plugin.compose"
+    // The Flutter Gradle Plugin must be applied after the Android and Kotlin Gradle plugins.
+    id "dev.flutter.flutter-gradle-plugin"
+}
+
+def keystoreProperties = new Properties()
+def useJmsTestSigning = System.getenv('JMS_TEST_SIGNING') == 'true'
+def useJmsUnsignedCandidate = System.getenv('JMS_UNSIGNED_CANDIDATE') == 'true'
+if (useJmsUnsignedCandidate && useJmsTestSigning) {
+    throw new GradleException('Unsigned candidates cannot use JMS test signing')
+}
+if (!useJmsUnsignedCandidate) {
+    def keystorePropertiesFile = file('key.properties')
+    if (keystorePropertiesFile.exists()) {
+        keystoreProperties.load(new FileInputStream(keystorePropertiesFile))
+    }
+}
+
+def localProperties = new Properties()
+def localPropertiesFile = rootProject.file('local.properties')
+if (localPropertiesFile.exists()) {
+    localPropertiesFile.withReader('UTF-8') { reader ->
+        localProperties.load(reader)
+    }
+}
+
+def flutterVersionCode = localProperties.getProperty('flutter.versionCode')
+if (flutterVersionCode == null) {
+    flutterVersionCode = '1'
+}
+
+def flutterVersionName = localProperties.getProperty('flutter.versionName')
+if (flutterVersionName == null) {
+    flutterVersionName = '1.0'
+}
+
+android {
+    packagingOptions {
+        jniLibs {
+            pickFirsts += [
+                    "lib/x86_64/libc++_shared.so",
+                    "lib/arm64-v8a/libc++_shared.so",
+                    "lib/armeabi-v7a/libc++_shared.so",
+                    "lib/x86/libc++_shared.so",
+
+            ]
+        }
+    }
+    namespace = "nl.jknaapen.fladder"
+    compileSdk = 37
+    ndkVersion = flutter.ndkVersion
+
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
+        // Required for java 8+ library desugaring (flutter_local_notifications and others)
+        coreLibraryDesugaringEnabled true
+    }
+
+    buildFeatures {
+        compose = true
+    }
+
+    defaultConfig {
+        applicationId = "com.jim608.jms"
+        minSdkVersion flutter.minSdkVersion
+        targetSdk = 37
+        versionCode = flutter.versionCode
+        versionName = flutter.versionName
+    }
+
+    if (!useJmsUnsignedCandidate) {
+        signingConfigs {
+            release {
+                storeFile file('keystore.jks')
+                keyAlias keystoreProperties['keyAlias']
+                keyPassword keystoreProperties['keyPassword']
+                storePassword keystoreProperties['storePassword']
+            }
+        }
+    }
+    buildTypes {
+        release {
+            minifyEnabled true
+            shrinkResources true
+            proguardFiles getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro"
+            if (!useJmsUnsignedCandidate) {
+                signingConfig = useJmsTestSigning ? signingConfigs.debug : signingConfigs.release
+            }
+
+            packagingOptions {
+                resources {
+                    excludes += ["assets/dexopt/baseline.prof", "assets/dexopt/baseline.profm"]
+                }
+            }
+        }
+        profile {
+            debuggable false
+        }
+    }
+
+    if (useJmsUnsignedCandidate) {
+        // Remove AGP's default debug signing too. No variant may open a keystore.
+        buildTypes.configureEach { signingConfig = null }
+    }
+
+    flavorDimensions "default"
+    productFlavors {
+        development {
+            dimension "default"
+            applicationIdSuffix ".dev"
+        }
+        production {
+            dimension "default"
+            applicationIdSuffix ""
+        }
+        television {
+            dimension "default"
+            versionCode = 100000 + flutter.versionCode
+        }
+    }
+}
+
+androidComponents.onVariants(androidComponents.selector().all()) { variant ->
+    if (variant.flavorName == "television") {
+        // A pickFirst rule would keep Intel libc++ even when this variant excludes Intel.
+        variant.packaging.jniLibs.pickFirsts.set(["lib/armeabi-v7a/libc++_shared.so", "lib/arm64-v8a/libc++_shared.so"])
+        variant.packaging.jniLibs.excludes.addAll(["lib/x86/**", "lib/x86_64/**"])
+    }
+}
+
+kotlin {
+    compilerOptions {
+        jvmTarget = org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17
+    }
+}
+
+flutter {
+    source = "../.."
+}
+
+dependencies {
+    testImplementation 'junit:junit:4.13.2'
+    // Same WorkManager runtime used by the existing media background downloader.
+    implementation 'androidx.work:work-runtime-ktx:2.9.0'
+    def composeBom = platform('androidx.compose:compose-bom:2025.12.00')
+    implementation composeBom
+    androidTestImplementation composeBom
+    implementation('androidx.compose.material3:material3')
+    implementation('androidx.compose.ui:ui-tooling-preview')
+    debugImplementation('androidx.compose.ui:ui-tooling')
+    implementation('androidx.activity:activity-compose:1.12.1')
+
+    // Required for Java 8+ desugaring used by some libraries
+    coreLibraryDesugaring 'com.android.tools:desugar_jdk_libs:2.1.4'
+
+    // Media3 (ExoPlayer)
+    def media3_version = "1.11.1"
+    implementation("androidx.media3:media3-exoplayer:$media3_version")
+    implementation("androidx.media3:media3-session:$media3_version")
+    implementation("androidx.media3:media3-ui:$media3_version")
+
+    implementation("androidx.media3:media3-exoplayer-dash:$media3_version")
+    implementation("androidx.media3:media3-exoplayer-hls:$media3_version")
+    implementation("org.jellyfin.media3:media3-ffmpeg-decoder:1.9.0+1")
+    implementation("io.github.peerless2012:ass-media:0.5.1")
+
+    //UI
+    implementation("io.github.rabehx:iconsax-compose:0.0.5")
+    implementation("io.coil-kt.coil3:coil-compose:3.3.0")
+    implementation("io.coil-kt.coil3:coil-network-okhttp:3.3.0")
+    implementation("com.materialkolor:material-kolor:4.0.5")
+}
