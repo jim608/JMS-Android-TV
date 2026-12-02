@@ -1,33 +1,31 @@
-# JMS 0.12.1-jms.69
+# JMS 0.12.1-jms.70
 
 ## 繁體中文 / Traditional Chinese
 
-### 調整
+### 新增
 
-- 電視首頁頂部新增「動漫（ANIME）」和「影集（SERIES）」兩個分頁，可用遙控器直接切換。各分頁只列出帳號可存取的對應媒體庫。
+- 電視的「設定 → 播放器」新增環境光選項。開啟後，播放器會從影片取樣，替畫面外側的黑邊補光。可調整光暈強度和擴散範圍。
 
 ### 修正
 
-- 播放轉碼影片時，切換字幕或選「關閉字幕」會從目前進度繼續播放。原本已暫停的影片會保持暫停。
-- 伺服器已將所選字幕燒入轉碼畫面時，電視播放器會停用該軌的本機字幕，避免同一句字幕顯示兩次。
-- 系統安裝器回報更新失敗時，JMS 會顯示失敗狀態，以及 Android 提供的原因，例如儲存空間不足。返回 JMS 後會核對已安裝的版本。
+- 電視原生播放器按播放進度繪製目前的 ASS 字幕，減少開啟影片時預先產生的字幕點陣圖。保留 ASS 樣式和動畫。
+- 減少電視播放器重複初始化與傳送相同播放狀態的工作。
 
-### 更新注意事項
+### 已知問題
 
-- 若電視上的舊版 JMS 安裝更新後仍顯示舊版本，可從 USB 開啟本版的電視 APK，選「更新」以保留登入和設定。
+- Chromecast with Google TV 4K 實機的 ASS 流暢度仍待複測。
 
 ## English
 
-### Changed
+### Added
 
-- The TV home screen has separate Anime and Series tabs. Each tab shows titles from the corresponding libraries available to your account.
+- TV settings now include Ambient Light. It samples the video to light the bars around the picture. You can adjust the intensity and spread.
 
 ### Fixed
 
-- Switching subtitles or selecting Off during transcoded playback resumes the video at its current position. A paused video stays paused.
-- When the server burns the selected subtitle into the video, the TV player suppresses its local copy so the same line appears only once.
-- If the system installer rejects an update, JMS shows the failure and reports reasons such as insufficient storage when Android supplies them. JMS checks the installed version when you return.
+- The native TV player renders ASS subtitles at the current playback position. It allocates fewer subtitle bitmaps when opening a video and retains ASS styling and animation.
+- Reduced repeated player initialization and duplicate playback updates on TV.
 
-### Update notes
+### Known issues
 
-- If your TV still shows an older JMS version after an update attempt, open this release's TV APK from a USB drive and choose Update to keep your sign-in and settings.
+- ASS playback performance on a physical Chromecast with Google TV 4K still needs verification.

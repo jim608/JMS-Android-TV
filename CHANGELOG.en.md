@@ -1,3 +1,18 @@
+# JMS 0.12.1-jms.70
+
+## Added
+
+- TV settings now include Ambient Light. It samples the video to light the bars around the picture. You can adjust the intensity and spread.
+
+## Fixed
+
+- The native TV player renders ASS subtitles at the current playback position. It allocates fewer subtitle bitmaps when opening a video and retains ASS styling and animation.
+- Reduced repeated player initialization and duplicate playback updates on TV.
+
+## Known issues
+
+- ASS playback performance on a physical Chromecast with Google TV 4K still needs verification.
+
 # JMS 0.12.1-jms.69
 
 ## Changed
