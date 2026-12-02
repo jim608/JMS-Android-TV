@@ -58,6 +58,7 @@ class HomeBannerWidget extends ConsumerWidget {
           items: posters,
           onSelect: onSelect,
           maxHeight: maxHeight,
+          cinematic: ref.watch(modernTvInterfaceProvider),
         ),
       _ => const SizedBox.shrink(),
     };

@@ -8,6 +8,7 @@ import 'package:iconsax_plus/iconsax_plus.dart';
 import 'package:fladder/models/item_base_model.dart';
 import 'package:fladder/models/items/series_model.dart';
 import 'package:fladder/providers/items/series_details_provider.dart';
+import 'package:fladder/providers/settings/home_settings_provider.dart';
 import 'package:fladder/providers/user_provider.dart';
 import 'package:fladder/routes/auto_router.gr.dart';
 import 'package:fladder/screens/details_screens/components/media_stream_information.dart';
@@ -48,6 +49,7 @@ class _SeriesDetailScreenState extends ConsumerState<SeriesDetailScreen> {
   @override
   Widget build(BuildContext context) {
     final details = ref.watch(providerId);
+    final tv = ref.watch(modernTvInterfaceProvider);
     final wrapAlignment =
         AdaptiveLayout.viewSizeOf(context) != ViewSize.phone ? WrapAlignment.start : WrapAlignment.center;
 
@@ -75,6 +77,9 @@ class _SeriesDetailScreenState extends ConsumerState<SeriesDetailScreen> {
       content: (detailsContext, padding) => details != null
           ? [
               OverviewHeader(
+                summary: tv && details.overview.summary.isNotEmpty
+                    ? ExpandingText(text: details.overview.summary, showTitle: false)
+                    : null,
                 hasBackdrop: details.images?.hasBackdrop == true,
                 name: details.name,
                 image: details.images,
@@ -112,6 +117,9 @@ class _SeriesDetailScreenState extends ConsumerState<SeriesDetailScreen> {
                         await ref.read(userProvider.notifier).setAsFavorite(!details.userData.isFavourite, details.id);
                       },
                       selected: details.userData.isFavourite,
+                      label: tv
+                          ? (details.userData.isFavourite ? context.localized.removeAsFavorite : context.localized.addAsFavorite)
+                          : null,
                       selectedIcon: IconsaxPlusBold.heart,
                       icon: IconsaxPlusLinear.heart,
                     ),
@@ -171,7 +179,7 @@ class _SeriesDetailScreenState extends ConsumerState<SeriesDetailScreen> {
                     : null,
                 communityRating: details.overview.communityRating,
               ),
-              if (details.overview.summary.isNotEmpty)
+              if (!tv && details.overview.summary.isNotEmpty)
                 Padding(
                   padding: padding,
                   child: Builder(builder: (context) {

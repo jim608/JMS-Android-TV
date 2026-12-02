@@ -1,41 +1,33 @@
-# JMS 0.12.1-jms.66
+# JMS 0.12.1-jms.67
 
 ## 繁體中文 / Traditional Chinese
 
-### 新增
-
-- 主字幕與次字幕可分別記住校時。下次用同一帳號播放同一影片版本與字幕軌時，JMS 會套用已儲存的偏移量。
-- 電視版展開的頂部導覽列加入「一起看」，可用遙控器進入，返回時焦點會回到入口。
-
 ### 調整
 
-- 重新整理 Seerr「我的點片」會保留已取得的片名，只查詢新項目或上次查詢失敗的項目。切換帳號或語言會使用各自的片名。
-- Linux 更新頁會顯示目前設定的 Flatpak 來源是否有更新，並提供 GitHub 預發行頁和簽署安裝檔的選擇說明。
-
-### 修正
-
-- 離線下載入列後立即顯示排隊狀態，開始傳輸前即可取消。重複點擊同一項目會沿用原任務。
+- 電視首頁以大幅劇照呈現精選影片，可直接播放或開啟詳情。頂部可切換首頁、電影、影集與收藏。
+- 使用遙控器逐排瀏覽影片時，焦點會標示目前選取的封面。從影片詳情返回時，焦點會回到原本的封面。
+- 電視隨選播放控制列會顯示播放進度與剩餘時間。
 
 ### 已知問題
 
-- 本版為預發行。實體電視遙控器、裝置離線下載與播放及桌面原地升級仍待實機驗證。
+- 實體電視的遙控器操作與影音播放仍待驗證。
+
+### 更新注意事項
+
+- Android TV 與 Google TV 使用同一個 universal APK，支援 Android 7.0 以上的 ARM 32 位元及 64 位元系統。已安裝電視版 .66 的使用者，可開啟「接收測試版」取得更新。
 
 ## English
 
-### Added
-
-- Remember primary and secondary subtitle timing independently. JMS restores the saved offset when the same account plays the same edition and subtitle track again.
-- Open Watch Together from the expanded TV navigation bar with a remote. Focus returns to the entry when you go back.
-
 ### Changed
 
-- Refreshing My Requests in Seerr keeps resolved titles and only looks up new or previously failed items. Each account and language has its own titles.
-- The Linux update page identifies the configured Flatpak source, links to GitHub prereleases and explains how to choose a signed installer.
-
-### Fixed
-
-- Offline downloads show as queued immediately and can be cancelled before the transfer starts. Selecting the same download again reuses the queued task.
+- The TV home screen features full-width artwork with shortcuts to play a title or open its details. The top navigation offers Home, Movies, Series and Favorites.
+- The remote highlights the selected cover as you browse. Returning from title details restores focus to the same cover.
+- The on-demand TV player displays playback progress and remaining time.
 
 ### Known issues
 
-- This is a prerelease. Physical TV remotes, offline downloads and playback on devices, and in-place desktop upgrades still need device testing.
+- Remote control and playback on physical TVs still need testing.
+
+### Update notes
+
+- Android TV and Google TV use the same universal APK for 32-bit and 64-bit ARM systems running Android 7.0 or later. If you already use TV version .66, enable prerelease updates to receive this version.

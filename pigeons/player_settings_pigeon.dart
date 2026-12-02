@@ -25,6 +25,7 @@ class PlayerSettings {
   final Screensaver screensaver;
   final bool refreshRateSwitching;
   final bool lowResourceMode;
+  final bool modernTvInterface;
 
   const PlayerSettings({
     required this.enableTunneling,
@@ -39,6 +40,7 @@ class PlayerSettings {
     required this.screensaver,
     required this.refreshRateSwitching,
     required this.lowResourceMode,
+    required this.modernTvInterface,
   });
 }
 

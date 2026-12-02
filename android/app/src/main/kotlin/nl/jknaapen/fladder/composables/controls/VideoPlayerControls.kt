@@ -4,6 +4,7 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.LocalActivity
 import androidx.annotation.OptIn
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -24,6 +25,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.foundation.layout.wrapContentWidth
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -53,8 +55,11 @@ import androidx.compose.ui.input.key.KeyEvent
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlayer
@@ -79,6 +84,7 @@ import nl.jknaapen.fladder.composables.dialogs.SubtitlePicker
 import nl.jknaapen.fladder.composables.shared.CurrentTime
 import nl.jknaapen.fladder.objects.PlayerSettingsObject
 import nl.jknaapen.fladder.objects.VideoPlayerObject
+import nl.jknaapen.fladder.objects.useModernVodHud
 import nl.jknaapen.fladder.utility.ImmersiveSystemBars
 import nl.jknaapen.fladder.utility.defaultSelected
 import nl.jknaapen.fladder.utility.keyEvent
@@ -105,12 +111,14 @@ fun CustomVideoControls(
     val interactionSource = remember { MutableInteractionSource() }
 
     val isTVMode by VideoPlayerObject.implementation.isTVMode.collectAsState(false)
+    val settings by PlayerSettingsObject.settings.collectAsState()
+    val modernTvHud = settings.useModernVodHud(liveTv = isTVMode)
 
     val activity = LocalActivity.current
 
     val buffering by VideoPlayerObject.buffering.collectAsState(true)
     val playing by VideoPlayerObject.playing.collectAsState(false)
-    val controlsPadding = 32.dp
+    val controlsPadding = if (modernTvHud) 48.dp else 32.dp
 
     ImmersiveSystemBars(isImmersive = !showControls)
 
@@ -255,7 +263,7 @@ fun CustomVideoControls(
                 modifier = Modifier
                     .fillMaxWidth()
             ) {
-                Row(
+                if (!modernTvHud) Row(
                     modifier = Modifier
                         .fillMaxWidth()
                         .wrapContentHeight()
@@ -320,7 +328,7 @@ fun CustomVideoControls(
                             brush = Brush.linearGradient(
                                 colors = listOf(
                                     Color.Black.copy(alpha = 0f),
-                                    Color.Black.copy(alpha = 0.9f),
+                                    Color.Black.copy(alpha = if (modernTvHud) 0.98f else 0.9f),
                                 ),
                                 start = Offset(0f, 0f),
                                 end = Offset(0f, Float.POSITIVE_INFINITY)
@@ -330,6 +338,7 @@ fun CustomVideoControls(
                         .displayCutoutPadding()
                         .padding(top = 8.dp, bottom = controlsPadding)
                 ) {
+                    if (modernTvHud) TvNowPlaying()
                     ProgressBar(
                         modifier = Modifier,
                         exoPlayer, bottomControlFocusRequester, ::updateLastInteraction
@@ -349,7 +358,7 @@ fun CustomVideoControls(
                                 showSpeedDialog = true
                             }
                         )
-                        PlaybackButtons(exoPlayer, bottomControlFocusRequester) {
+                        PlaybackButtons(exoPlayer, bottomControlFocusRequester, modernTvHud) {
                             updateLastInteraction()
                         }
                         RightButtons(showAudioDialog, showSubDialog)
@@ -410,6 +419,33 @@ fun CustomVideoControls(
     }
 }
 
+@Composable
+private fun TvNowPlaying() {
+    val data by VideoPlayerObject.implementation.playbackData.collectAsState(null)
+    val item = data?.currentItem ?: return
+    Row(
+        modifier = Modifier.fillMaxWidth().padding(top = 24.dp, bottom = 8.dp),
+        verticalAlignment = Alignment.Bottom,
+        horizontalArrangement = Arrangement.spacedBy(16.dp),
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(
+                item.title,
+                style = MaterialTheme.typography.headlineLarge,
+                fontWeight = FontWeight.Bold,
+                color = Color.White,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+            item.subTitle?.takeIf { it.isNotBlank() && it != item.title }?.let { subtitle ->
+                Text(subtitle, style = MaterialTheme.typography.titleMedium, color = Color.White.copy(alpha = 0.84f),
+                    maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+        }
+        CurrentTime()
+    }
+}
+
 @kotlin.OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun ChapterNavigation(player: ExoPlayer, onInteraction: () -> Unit) {
@@ -459,6 +495,7 @@ private fun ChapterNavigation(player: ExoPlayer, onInteraction: () -> Unit) {
 fun PlaybackButtons(
     player: ExoPlayer,
     bottomControlFocusRequester: FocusRequester,
+    modernTvHud: Boolean = false,
     onPause: () -> Unit,
 ) {
     val state by VideoPlayerObject.videoPlayerState.collectAsState(null)
@@ -471,6 +508,7 @@ fun PlaybackButtons(
     val previousVideo = playbackData?.previousVideo
 
     val isPlaying = state?.playing ?: false
+    var playFocused by remember { mutableStateOf(false) }
 
     val isTVMode by VideoPlayerObject.implementation.isTVMode.collectAsState(false)
 
@@ -509,7 +547,11 @@ fun PlaybackButtons(
                     Icon(
                         Iconsax.Outline.Refresh,
                         modifier = Modifier.size(42.dp),
-                        contentDescription = "Backwards",
+                        contentDescription = if (modernTvHud) {
+                            val seconds = backwardSpeed.inWholeSeconds.toInt()
+                            pluralStringResource(androidx.media3.ui.R.plurals.exo_controls_rewind_by_amount_description,
+                                seconds, seconds)
+                        } else "Backwards",
                     )
                     Text(
                         "-${backwardSpeed.inWholeSeconds}",
@@ -521,8 +563,13 @@ fun PlaybackButtons(
         CustomButton(
             modifier = Modifier
                 .focusRequester(bottomControlFocusRequester)
-                .defaultSelected(true),
+                .defaultSelected(true)
+                .then(if (modernTvHud && playFocused) Modifier.border(3.dp, Color.White, CircleShape)
+                    .padding(6.dp) else if (modernTvHud) Modifier.padding(6.dp) else Modifier),
+            onFocused = { playFocused = it },
             enableScaledFocus = true,
+            backgroundColor = if (modernTvHud) Color.White.copy(alpha = 0.9f) else Color.White.copy(alpha = 0.1f),
+            foreGroundColor = if (modernTvHud) Color.Black else Color.White,
             onClick = {
                 if (player.isPlaying) {
                     player.pause()
@@ -535,7 +582,9 @@ fun PlaybackButtons(
             Icon(
                 if (isPlaying) Iconsax.Filled.Pause else Iconsax.Filled.Play,
                 modifier = Modifier.size(45.dp),
-                contentDescription = if (isPlaying) "Pause" else "Play",
+                contentDescription = if (modernTvHud) stringResource(if (isPlaying)
+                    androidx.media3.ui.R.string.exo_controls_pause_description else androidx.media3.ui.R.string.exo_controls_play_description)
+                    else if (isPlaying) "Pause" else "Play",
             )
         }
         if (!isTVMode) {
@@ -553,7 +602,11 @@ fun PlaybackButtons(
                 ) {
                     Icon(
                         Iconsax.Outline.Refresh,
-                        contentDescription = "Forward",
+                        contentDescription = if (modernTvHud) {
+                            val seconds = forwardSpeed.inWholeSeconds.toInt()
+                            pluralStringResource(androidx.media3.ui.R.plurals.exo_controls_fastforward_by_amount_description,
+                                seconds, seconds)
+                        } else "Forward",
                         modifier = Modifier
                             .size(42.dp)
                             .scale(scaleX = -1f, scaleY = 1f),

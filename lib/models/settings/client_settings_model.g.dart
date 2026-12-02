@@ -70,6 +70,7 @@ _ClientSettingsModel _$ClientSettingsModelFromJson(
   usePosterForLibrary: json['usePosterForLibrary'] as bool? ?? false,
   useSystemIME: json['useSystemIME'] as bool? ?? false,
   useTVExpandedLayout: json['useTVExpandedLayout'] as bool? ?? false,
+  preferTVSideNavigation: json['preferTVSideNavigation'] as bool? ?? false,
   forceLeanBackMode: json['forceLeanBackMode'] as bool? ?? false,
   lowResourceMode:
       $enumDecodeNullable(_$LowResourceModeEnumMap, json['lowResourceMode']) ??
@@ -127,6 +128,7 @@ Map<String, dynamic> _$ClientSettingsModelToJson(
   'usePosterForLibrary': instance.usePosterForLibrary,
   'useSystemIME': instance.useSystemIME,
   'useTVExpandedLayout': instance.useTVExpandedLayout,
+  'preferTVSideNavigation': instance.preferTVSideNavigation,
   'forceLeanBackMode': instance.forceLeanBackMode,
   'lowResourceMode': _$LowResourceModeEnumMap[instance.lowResourceMode]!,
   'handheldModePreference':

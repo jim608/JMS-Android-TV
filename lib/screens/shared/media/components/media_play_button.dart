@@ -39,7 +39,17 @@ class MediaPlayButton extends ConsumerWidget {
     final showRestart = progress != 0 && showRestartOption;
     final classic = ref.watch(classicInterfaceProvider);
     final smallRadius = const Radius.circular(4);
-    final theme = Theme.of(context);
+    final ambient = Theme.of(context);
+    final tv = ref.watch(modernTvInterfaceProvider);
+    final theme = tv
+        ? ambient.copyWith(colorScheme: ambient.colorScheme.copyWith(
+            primary: const Color(0xFFF7FAF8),
+            onPrimary: const Color(0xFF101615),
+            primaryContainer: const Color(0xFF263132),
+            onPrimaryContainer: Colors.white,
+          ))
+        : ambient;
+    final outerRadius = Radius.circular(tv ? 40 : 16);
     final strings = context.localized;
     final movie = item is MovieModel && !classic ? item : null;
     final label = movie == null ? item?.playButtonLabel(strings) ?? '' : (progress > 0 ? strings.resumeVideo : strings.playLabel);
@@ -70,7 +80,7 @@ class MediaPlayButton extends ConsumerWidget {
       );
     }
 
-    return AnimatedFadeSize(
+    final button = AnimatedFadeSize(
       duration: const Duration(milliseconds: 250),
       child: onPressed == null
           ? const SizedBox.shrink(key: ValueKey('empty'))
@@ -92,6 +102,7 @@ class MediaPlayButton extends ConsumerWidget {
                       theme: theme,
                       classic: classic,
                       smallRadius: smallRadius,
+                      outerRadius: outerRadius,
                       showRestart: showRestart,
                     ),
                   ),
@@ -106,11 +117,13 @@ class MediaPlayButton extends ConsumerWidget {
                       theme: theme,
                       classic: classic,
                       smallRadius: smallRadius,
+                      outerRadius: outerRadius,
                     ),
                   ),
               ],
             ),
     );
+    return tv ? Theme(data: theme, child: button) : button;
   }
 }
 
@@ -125,6 +138,7 @@ class _PlayButton extends StatelessWidget {
   final bool classic;
   final Radius smallRadius;
   final bool showRestart;
+  final Radius outerRadius;
 
   const _PlayButton({
     required this.onPressed,
@@ -137,14 +151,15 @@ class _PlayButton extends StatelessWidget {
     required this.classic,
     required this.smallRadius,
     required this.showRestart,
+    required this.outerRadius,
   });
 
   @override
   Widget build(BuildContext context) {
     final position = PositionProvider.of(context);
     final borderRadius = BorderRadiusDirectional.horizontal(
-      start: position == PositionContext.first ? const Radius.circular(16) : smallRadius,
-      end: showRestart || position == PositionContext.last ? smallRadius : const Radius.circular(16),
+      start: position == PositionContext.first ? outerRadius : smallRadius,
+      end: showRestart || position == PositionContext.last ? smallRadius : outerRadius,
     ).resolve(classic ? TextDirection.ltr : Directionality.of(context));
 
     return FocusButton(
@@ -199,6 +214,7 @@ class _PlayButton extends StatelessWidget {
 }
 
 class _RestartButton extends StatelessWidget {
+  final Radius outerRadius;
   final Function(bool restart)? onPressed;
   final Function(bool restart)? onLongPressed;
   final bool forceFocusOutline;
@@ -207,6 +223,7 @@ class _RestartButton extends StatelessWidget {
   final Radius smallRadius;
 
   const _RestartButton({
+    required this.outerRadius,
     required this.onPressed,
     required this.onLongPressed,
     required this.forceFocusOutline,
@@ -219,8 +236,8 @@ class _RestartButton extends StatelessWidget {
   Widget build(BuildContext context) {
     final position = PositionProvider.of(context);
     final borderRadius = BorderRadiusDirectional.horizontal(
-      start: position == PositionContext.first ? const Radius.circular(16) : smallRadius,
-      end: position == PositionContext.last ? const Radius.circular(16) : smallRadius,
+      start: position == PositionContext.first ? outerRadius : smallRadius,
+      end: position == PositionContext.last ? outerRadius : smallRadius,
     ).resolve(classic ? TextDirection.ltr : Directionality.of(context));
 
     return FocusButton(

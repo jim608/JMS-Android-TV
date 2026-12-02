@@ -116,6 +116,7 @@ abstract class ClientSettingsModel with _$ClientSettingsModel {
     @Default(false) bool usePosterForLibrary,
     @Default(false) bool useSystemIME,
     @Default(false) bool useTVExpandedLayout,
+    @Default(false) bool preferTVSideNavigation,
     @Default(false) bool forceLeanBackMode,
     @Default(LowResourceMode.auto) LowResourceMode lowResourceMode,
     @Default(HandheldModePreference.auto) HandheldModePreference handheldModePreference,

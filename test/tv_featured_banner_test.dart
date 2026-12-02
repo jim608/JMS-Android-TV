@@ -1,0 +1,225 @@
+import 'package:auto_route/auto_route.dart';
+import 'package:fladder/models/account_model.dart';
+import 'package:fladder/models/credentials_model.dart';
+import 'package:fladder/providers/user_provider.dart';
+import 'package:fladder/routes/auto_router.gr.dart';
+import 'package:fladder/jellyfin/jellyfin_open_api.swagger.dart' as dto;
+import 'package:fladder/localization_delegates.dart';
+import 'package:fladder/models/item_base_model.dart';
+import 'package:fladder/models/items/movie_model.dart';
+import 'package:fladder/models/settings/home_settings_model.dart';
+import 'package:fladder/providers/settings/home_settings_provider.dart';
+import 'package:fladder/screens/dashboard/home_banner_widget.dart';
+import 'package:fladder/screens/shared/media/tv_slider_banner.dart';
+import 'package:fladder/util/adaptive_layout/adaptive_layout.dart';
+import 'package:fladder/util/adaptive_layout/adaptive_layout_model.dart';
+import 'package:fladder/util/focus_provider.dart';
+import 'package:fladder/util/poster_defaults.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+
+MovieModel movie(String id, {double progress = 0}) => MovieModel.fromBaseDto(
+  dto.BaseItemDto(
+    id: id,
+    name: '電影 $id',
+    originalTitle: 'Original $id',
+    productionYear: 2026,
+    genres: const ['懸疑'],
+    userData: dto.UserItemDataDto(playedPercentage: progress),
+  ),
+  null,
+);
+
+const zhHant = Locale.fromSubtags(languageCode: 'zh', scriptCode: 'Hant');
+
+Future<void> mount(
+  WidgetTester tester,
+  List<ItemBaseModel> items, {
+  ValueChanged<ItemBaseModel>? onSelect,
+  bool modern = true,
+  double textScale = 1,
+  bool denyPlayback = false,
+}) async {
+  tester.view.devicePixelRatio = 1;
+  tester.view.physicalSize = const Size(960, 540);
+  final home = Builder(
+    builder: (context) => MediaQuery(
+      data: MediaQuery.of(context).copyWith(disableAnimations: true, textScaler: TextScaler.linear(textScale)),
+      child: AdaptiveLayout(
+        data: const AdaptiveLayoutModel(
+          viewSize: ViewSize.television,
+          inputDevice: InputDevice.dPad,
+          layoutMode: LayoutMode.dual,
+          platform: TargetPlatform.android,
+          isDesktop: false,
+          sideBarWidth: 0,
+          topBarHeight: 0,
+          statusBarHeight: 0,
+          controller: {},
+          posterDefaults: PosterDefaults(size: 240, ratio: 0.55),
+        ),
+        child: Scaffold(
+          body: ListView(
+            children: [
+              Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: TextButton(onPressed: () {}, child: const Text('上方導覽')),
+              ),
+              HomeBannerWidget(posters: items, onSelect: onSelect ?? (_) {}),
+              Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: TextButton(onPressed: () {}, child: const Text('下方片列')),
+              ),
+            ],
+          ),
+        ),
+      ),
+    ),
+  );
+  final router = denyPlayback
+      ? RootStackRouter.build(
+          routes: [
+            NamedRouteDef(name: 'Home', path: '/', builder: (_, _) => home),
+            NamedRouteDef(
+              name: DetailsRoute.name,
+              path: '/details',
+              builder: (_, data) => Scaffold(body: Text(data.argsAs<DetailsRouteArgs>().id)),
+            ),
+          ],
+        )
+      : null;
+  if (router != null) {
+    addTearDown(() async {
+      await tester.pumpWidget(const SizedBox.shrink());
+      router.dispose();
+    });
+  }
+  await tester.pumpWidget(
+    ProviderScope(
+      overrides: [
+        modernTvInterfaceProvider.overrideWithValue(modern),
+        homeSettingsProvider.overrideWith(
+          (ref) => HomeSettingsNotifier(ref)..initialize(HomeSettingsModel(homeBanner: HomeBanner.tvSliderBanner)),
+        ),
+        if (denyPlayback)
+          userProvider.overrideWithBuild(
+            (ref, _) => AccountModel(
+              id: 'guest',
+              name: 'Guest',
+              avatar: '',
+              lastUsed: DateTime.utc(2026),
+              credentials: CredentialsModel(),
+              policy: const dto.UserPolicy(
+                authenticationProviderId: 'fixture',
+                passwordResetProviderId: 'fixture',
+                enableMediaPlayback: false,
+              ),
+            ),
+          ),
+      ],
+      child: router != null
+          ? MaterialApp.router(
+              routerConfig: router.config(),
+              locale: zhHant,
+              supportedLocales: const [zhHant],
+              localizationsDelegates: FladderLocalizations.localizationsDelegates,
+            )
+          : MaterialApp(
+              home: home,
+              locale: zhHant,
+              supportedLocales: const [zhHant],
+              localizationsDelegates: FladderLocalizations.localizationsDelegates,
+            ),
+    ),
+  );
+  await tester.pumpAndSettle();
+}
+
+void main() {
+  testWidgets('TV remote reaches each featured action and can leave the banner vertically', (tester) async {
+    addTearDown(tester.view.reset);
+    final selected = <String>[];
+    await mount(tester, [movie('A', progress: 38), movie('B')], onSelect: (item) => selected.add(item.id));
+    expect(find.text('電影 A'), findsOneWidget);
+    expect(find.text('Original A'), findsOneWidget);
+    expect(find.textContaining('38%'), findsOneWidget);
+    expect(find.textContaining('懸疑'), findsOneWidget);
+    bool focused(String name) => tester
+        .state<FocusButtonState>(
+          find.descendant(of: find.byKey(ValueKey('tv-feature-$name')), matching: find.byType(FocusButton)),
+        )
+        .focusNode
+        .hasPrimaryFocus;
+    Future<void> press(LogicalKeyboardKey key) async {
+      await tester.sendKeyEvent(key);
+      await tester.pumpAndSettle();
+    }
+
+    expect(focused('play'), isTrue);
+    await press(LogicalKeyboardKey.arrowUp);
+    expect(Focus.of(tester.element(find.text('上方導覽'))).hasFocus, isTrue);
+    await press(LogicalKeyboardKey.arrowDown);
+    expect(focused('play'), isTrue);
+    await press(LogicalKeyboardKey.arrowDown);
+    expect(Focus.of(tester.element(find.text('下方片列'))).hasFocus, isTrue);
+    await press(LogicalKeyboardKey.arrowUp);
+    await press(LogicalKeyboardKey.arrowRight);
+    expect(focused('details'), isTrue);
+    await press(LogicalKeyboardKey.arrowRight);
+    expect(focused('previous'), isTrue);
+    await press(LogicalKeyboardKey.enter);
+    expect(find.text('電影 B'), findsOneWidget);
+    await press(LogicalKeyboardKey.arrowRight);
+    expect(focused('next'), isTrue);
+    await press(LogicalKeyboardKey.select);
+    expect(find.text('電影 A'), findsOneWidget);
+    expect(selected, ['B', 'A']);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('refresh preserves the featured ID and handles one or zero items', (tester) async {
+    addTearDown(tester.view.reset);
+    await mount(tester, [movie('A'), movie('B')], textScale: 2);
+    await tester.tap(find.byKey(const ValueKey('tv-feature-next')));
+    await tester.pumpAndSettle();
+    await mount(tester, [movie('B'), movie('C')], textScale: 2);
+    expect(find.text('電影 B'), findsOneWidget);
+    expect(find.text('1 / 2'), findsOneWidget);
+    await mount(tester, [movie('C')], textScale: 2);
+    expect(find.text('電影 C'), findsOneWidget);
+    expect(find.byKey(const ValueKey('tv-feature-next')), findsNothing);
+    await mount(tester, []);
+    expect(find.byKey(const ValueKey('tv-feature-play')), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('a restricted account can enter and return from the selected film details', (tester) async {
+    addTearDown(tester.view.reset);
+    await mount(tester, [movie('A'), movie('B')], denyPlayback: true);
+    expect(find.byKey(const ValueKey('tv-feature-play')), findsNothing);
+    await tester.tap(find.byKey(const ValueKey('tv-feature-next')));
+    await tester.pumpAndSettle();
+    final details = tester.state<FocusButtonState>(
+      find.descendant(of: find.byKey(const ValueKey('tv-feature-details')), matching: find.byType(FocusButton)),
+    );
+    details.focusNode.requestFocus();
+    await tester.pumpAndSettle();
+    await tester.sendKeyEvent(LogicalKeyboardKey.select);
+    await tester.pumpAndSettle();
+    expect(find.text('B'), findsOneWidget);
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(find.text('電影 B'), findsOneWidget);
+    expect(details.focusNode.hasPrimaryFocus, isTrue);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('an explicitly selected TV slider also retains its classic presentation', (tester) async {
+    addTearDown(tester.view.reset);
+    await mount(tester, [movie('A')], modern: false);
+    expect(tester.widget<TVSliderBanner>(find.byType(TVSliderBanner)).cinematic, isFalse);
+    expect(find.byKey(const ValueKey('tv-feature-details')), findsNothing);
+  });
+}

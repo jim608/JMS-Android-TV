@@ -7,6 +7,8 @@ import 'package:dynamic_color/dynamic_color.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:iconsax_plus/iconsax_plus.dart';
 
+import 'package:fladder/jellyfin/jellyfin_open_api.enums.swagger.dart' as jelly;
+import 'package:fladder/l10n/generated/app_localizations.dart';
 import 'package:fladder/models/item_base_model.dart';
 import 'package:fladder/models/items/channel_model.dart';
 import 'package:fladder/models/items/episode_model.dart';
@@ -14,12 +16,14 @@ import 'package:fladder/providers/low_resource_provider.dart';
 import 'package:fladder/providers/settings/client_settings_provider.dart';
 import 'package:fladder/screens/details_screens/components/overview_header.dart';
 import 'package:fladder/screens/shared/media/components/media_header.dart';
+import 'package:fladder/screens/shared/media/components/poster_image.dart';
 import 'package:fladder/screens/shared/media/components/poster_overlays.dart';
 import 'package:fladder/theme.dart';
 import 'package:fladder/util/adaptive_layout/adaptive_layout.dart';
 import 'package:fladder/util/fladder_image.dart';
 import 'package:fladder/util/focus_provider.dart';
 import 'package:fladder/util/item_base_model/item_base_model_extensions.dart';
+import 'package:fladder/util/item_base_model/play_item_helpers.dart';
 import 'package:fladder/util/localization_helper.dart';
 import 'package:fladder/widgets/shared/animated_visibility.dart';
 import 'package:fladder/widgets/shared/clickable_text.dart';
@@ -28,6 +32,115 @@ import 'package:fladder/widgets/shared/item_actions.dart';
 import 'package:fladder/widgets/shared/modal_bottom_sheet.dart';
 
 const Duration _kAnimationDuration = Duration(milliseconds: 200);
+
+class TVLandscapePoster extends ConsumerWidget {
+  const TVLandscapePoster({
+    required this.poster,
+    required this.width,
+    required this.showSyncStatus,
+    required this.showRemainingTime,
+    this.imagePriority,
+    this.onFocused,
+    super.key,
+  });
+
+  final ItemBaseModel poster;
+  final double width;
+  final bool showSyncStatus;
+  final bool showRemainingTime;
+  final List<jelly.ImageType>? imagePriority;
+  final Function(ItemBaseModel)? onFocused;
+
+  String _subtitle(AppLocalizations l10n) {
+    if (showRemainingTime) {
+      final total = poster.overview.runTime;
+      final position = poster.userData.playBackPosition;
+      if (total != null && position > Duration.zero && position < total && !poster.watched) {
+        final minutes = ((total - position).inMicroseconds / Duration.microsecondsPerMinute).ceil();
+        final remaining = l10n.jmsSleepRemaining(l10n.minutesShort(minutes));
+        if (poster case final EpisodeModel episode when episode.episode > 0) {
+          return '${episode.seasonEpisodeLabel(l10n)} · $remaining';
+        }
+        return remaining;
+      }
+    }
+    return poster is EpisodeModel ? poster.label(l10n) ?? '' : poster.subText ?? poster.subTextShort(l10n) ?? poster.type.label(l10n);
+  }
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final text = Theme.of(context).textTheme;
+    final reduceMotion =
+        MediaQuery.disableAnimationsOf(context) ||
+        ref.watch(lowResourceModeProvider);
+    return SizedBox(
+      width: width,
+      child: Focus(
+        canRequestFocus: false,
+        skipTraversal: true,
+        onFocusChange: (focused) {
+          if (focused) onFocused?.call(poster);
+        },
+        child: Builder(
+          builder: (context) {
+            final focused = Focus.of(context).hasFocus;
+            return Padding(
+              padding: const EdgeInsets.fromLTRB(4, 6, 4, 0),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Expanded(
+                    child: AnimatedScale(
+                      scale: focused ? 1.035 : 1,
+                      duration: reduceMotion
+                          ? Duration.zero
+                          : const Duration(milliseconds: 150),
+                      curve: Curves.easeOutCubic,
+                      child: PosterImage(
+                        poster: poster,
+                        placeholder: const _TVPosterPlaceholder(),
+                        playVideo: (_) => poster.play(context, ref),
+                        imagePriority:
+                            imagePriority ??
+                            const [
+                              jelly.ImageType.backdrop,
+                              jelly.ImageType.thumb,
+                              jelly.ImageType.primary,
+                            ],
+                        showSyncStatus: showSyncStatus,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    poster.title,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: text.titleMedium?.copyWith(
+                      fontSize: 18,
+                      height: 1.25,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  Text(
+                    _subtitle(context.localized),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: text.bodyMedium?.copyWith(
+                      fontSize: 15,
+                      height: 1.3,
+                      color: Theme.of(context).colorScheme.onSurfaceVariant,
+                    ),
+                  ),
+                ],
+              ),
+            );
+          },
+        ),
+      ),
+    );
+  }
+}
 
 class TVPosterRow extends ConsumerStatefulWidget {
   final List<ItemBaseModel> posters;

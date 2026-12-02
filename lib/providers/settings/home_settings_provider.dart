@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/legacy.dart';
 
 import 'package:fladder/models/settings/home_settings_model.dart';
+import 'package:fladder/providers/arguments_provider.dart';
 import 'package:fladder/providers/shared_provider.dart';
 import 'package:fladder/util/adaptive_layout/adaptive_layout.dart';
 
@@ -14,10 +15,17 @@ final classicInterfaceProvider = Provider<bool>((ref) => ref.watch(
       homeSettingsProvider.select((settings) => settings.useClassicBannerStyle),
     ));
 
+final modernTvInterfaceProvider = Provider<bool>((ref) =>
+    ref.watch(argumentsStateProvider.select((args) => args.leanBackMode || args.htpcMode)) &&
+    !ref.watch(classicInterfaceProvider));
+
 class HomeSettingsNotifier extends StateNotifier<HomeSettingsModel> {
-  HomeSettingsNotifier(this.ref) : super(HomeSettingsModel.defaultModel());
+  HomeSettingsNotifier(this.ref)
+      : super(HomeSettingsModel.defaultModel(htpcMode: ref.read(argumentsStateProvider).htpcMode));
 
   final Ref ref;
+
+  void initialize(HomeSettingsModel settings) => super.state = settings;
 
   @override
   set state(HomeSettingsModel value) {

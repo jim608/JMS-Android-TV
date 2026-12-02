@@ -24,9 +24,9 @@ abstract class HomeSettingsModel with _$HomeSettingsModel {
     @JsonKey(unknownEnumValue: HomeNextUp.separate) @Default(HomeNextUp.separate) HomeNextUp nextUp,
   }) = _HomeSettingsModel;
 
-  static HomeSettingsModel defaultModel() {
+  static HomeSettingsModel defaultModel({bool htpcMode = false}) {
     return HomeSettingsModel(
-      homeBanner: leanBackMode ? HomeBanner.tvSliderBanner : HomeBanner.carousel,
+      homeBanner: leanBackMode || htpcMode ? HomeBanner.tvSliderBanner : HomeBanner.carousel,
     );
   }
 

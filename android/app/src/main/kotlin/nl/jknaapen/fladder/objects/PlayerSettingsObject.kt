@@ -12,6 +12,9 @@ import nl.jknaapen.fladder.utility.toExoPlayerFit
 import kotlin.time.DurationUnit
 import kotlin.time.toDuration
 
+// Live TV has a programme guide and its own controls, including on a television.
+internal fun PlayerSettings?.useModernVodHud(liveTv: Boolean) = this?.modernTvInterface == true && !liveTv
+
 object PlayerSettingsObject : PlayerSettingsPigeon {
     val settings: MutableStateFlow<PlayerSettings?> = MutableStateFlow(null)
     val subtitleSettings: MutableStateFlow<SubtitleSettings?> = MutableStateFlow(null)

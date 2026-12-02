@@ -31,13 +31,16 @@ import 'package:fladder/screens/dashboard/home_banner_widget.dart';
 import 'package:fladder/screens/dashboard/music_dashboard_screen.dart';
 import 'package:fladder/screens/home_screen.dart';
 import 'package:fladder/screens/shared/media/poster_row.dart';
+import 'package:fladder/screens/shared/media/tv_slider_banner.dart';
 import 'package:fladder/screens/shared/nested_scaffold.dart';
 import 'package:fladder/screens/shared/nested_sliver_appbar.dart';
+import 'package:fladder/theme.dart';
 import 'package:fladder/util/adaptive_layout/adaptive_layout.dart';
 import 'package:fladder/util/focus_provider.dart';
 import 'package:fladder/util/list_padding.dart';
 import 'package:fladder/util/localization_helper.dart';
 import 'package:fladder/util/sliver_list_padding.dart';
+import 'package:fladder/util/themes_data.dart';
 import 'package:fladder/widgets/navigation_scaffold/components/background_image.dart';
 import 'package:fladder/widgets/shared/pinch_poster_zoom.dart';
 import 'package:fladder/widgets/shared/poster_size_slider.dart';
@@ -118,21 +121,32 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return _buildDashboard(context);
-  }
-
-  Widget _buildDashboard(BuildContext context) {
     if (ref.watch(musicDashboardModeProvider)) {
       return const MusicDashboardScreen();
     }
+    final modernTV = ref.watch(modernTvInterfaceProvider);
+    final dashboard = _buildDashboard(context, modernTV: modernTV);
+    if (!modernTV) return dashboard;
+    return Theme(
+      data: ThemesData.maybeOf(context)?.dark ??
+          FladderTheme.theme(FladderTheme.defaultScheme(Brightness.dark), DynamicSchemeVariant.tonalSpot,
+              locale: Localizations.localeOf(context)),
+      child: dashboard,
+    );
+  }
 
-    final padding = AdaptiveLayout.adaptivePadding(context);
-    final bannerType = ref.watch(homeSettingsProvider.select((value) => value.homeBanner));
+  Widget _buildDashboard(BuildContext context, {required bool modernTV}) {
+    final padding = AdaptiveLayout.adaptivePadding(
+      context,
+      horizontalPadding: modernTV ? TVSliderBanner.contentInset(MediaQuery.sizeOf(context).width) : 12,
+    );
     final dashboardData = ref.watch(dashboardProvider);
     final views = ref.watch(viewsProvider);
     final savedFilters = ref.watch(libraryFiltersByKeyProvider(FilterSortKey.dashboard));
     final homeSettings = ref.watch(homeSettingsProvider);
-    final homeBanner = ref.watch(homeSettingsProvider.select((value) => value.homeBanner)) != HomeBanner.hide;
+    final bannerType = homeSettings.homeBanner;
+    final homeBanner = bannerType != HomeBanner.hide;
+    final featuredBanner = modernTV && bannerType == HomeBanner.tvSliderBanner;
     final resumeVideo = dashboardData.resumeVideo;
     final resumeAudio = dashboardData.resumeAudio;
     final resumeBooks = dashboardData.resumeBooks;
@@ -143,12 +157,18 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
 
     final allResume = [...resumeVideo, ...resumeAudio, ...resumeBooks].toList();
 
-    final homeCarouselItems = switch (homeSettings.carouselSettings) {
+    final configuredItems = switch (homeSettings.carouselSettings) {
       HomeCarouselSettings.nextUp => dashboardData.nextUp,
       HomeCarouselSettings.combined => [...allResume, ...dashboardData.nextUp],
       HomeCarouselSettings.cont => allResume,
     };
 
+    final homeCarouselItems = featuredBanner
+        ? _featuredItems(configuredItems, dashboardSorting[DashboardSorting.recentlyAdded] == true
+            ? views.dashboardViews.where((view) => view.collectionType != CollectionType.livetv)
+                .expand((view) => view.recentlyAdded)
+            : const <ItemBaseModel>[])
+        : configuredItems;
     final showsBanner = homeBanner && homeCarouselItems.isNotEmpty;
 
     final loadedSections = dashboardData.loadedSections;
@@ -165,23 +185,25 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
     final useTVExpandedLayout = ref.watch(clientSettingsProvider.select((value) => value.useTVExpandedLayout));
 
     return NestedScaffold(
-      background: ValueListenableBuilder<ItemBaseModel?>(
-        valueListenable: selectedPoster,
-        builder: (_, value, _) {
-          return BackgroundImage(
-            images: (value != null
-                    ? [value]
-                    : [
-                        ...homeCarouselItems,
-                        ...dashboardData.nextUp,
-                        ...allResume,
-                      ])
-                .map((e) => e.images)
-                .nonNulls
-                .toList(),
-          );
-        },
-      ),
+      background: modernTV
+          ? const SizedBox.expand(child: ColoredBox(color: TVSliderBanner.canvasColor))
+          : ValueListenableBuilder<ItemBaseModel?>(
+              valueListenable: selectedPoster,
+              builder: (_, value, _) {
+                return BackgroundImage(
+                  images: (value != null
+                          ? [value]
+                          : [
+                              ...homeCarouselItems,
+                              ...dashboardData.nextUp,
+                              ...allResume,
+                            ])
+                      .map((e) => e.images)
+                      .nonNulls
+                      .toList(),
+                );
+              },
+            ),
       body: PullToRefresh(
         refreshKey: _refreshIndicatorKey,
         contextRefresh: false,
@@ -193,7 +215,8 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
             controller: AdaptiveLayout.scrollOf(context, HomeTabs.dashboard),
             physics: const AlwaysScrollableScrollPhysics(),
             slivers: [
-              if (bannerType != HomeBanner.detailedBanner) const DefaultSliverTopBadding(),
+              if (bannerType != HomeBanner.detailedBanner && !(featuredBanner && showsBanner))
+                const DefaultSliverTopBadding(),
               if (viewSize == ViewSize.phone)
                 NestedSliverAppBar(
                   route: LibrarySearchRoute(),
@@ -213,7 +236,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                   ),
                 ),
               },
-              if (AdaptiveLayout.of(context).isDesktop)
+              if (!modernTV && AdaptiveLayout.of(context).isDesktop)
                 const SliverToBoxAdapter(
                   child: Row(
                     mainAxisAlignment: MainAxisAlignment.end,
@@ -245,6 +268,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                             tvMode: useTVExpandedLayout,
                             contentPadding: padding,
                             label: context.localized.dashboardContinueWatching,
+                            showRemainingTime: true,
                             posters: resumeVideo,
                           ),
                         if (resumeAudio.isNotEmpty &&
@@ -277,6 +301,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                             tvMode: useTVExpandedLayout,
                             contentPadding: padding,
                             label: context.localized.dashboardContinue,
+                            showRemainingTime: true,
                             posters: [...allResume, ...dashboardData.nextUp],
                           ),
                       ],
@@ -349,12 +374,26 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                       child: SizedBox(height: 16),
                     ),
                   ),
+              if (modernTV && AdaptiveLayout.of(context).isDesktop)
+                const SliverToBoxAdapter(
+                  child: Align(alignment: AlignmentDirectional.centerEnd, child: PosterSizeWidget()),
+                ),
               const DefaultSliverBottomPadding(),
             ],
           ),
         ),
       ),
     );
+  }
+
+  List<ItemBaseModel> _featuredItems(List<ItemBaseModel> configured, Iterable<ItemBaseModel> recentlyAdded) {
+    final candidates = configured.isNotEmpty
+        ? configured
+        : recentlyAdded.where((item) => const {
+              FladderItemType.movie, FladderItemType.series, FladderItemType.episode,
+            }.contains(item.type)).take(12);
+    final seen = <String>{};
+    return candidates.where((item) => seen.add(item.id)).toList();
   }
 }
 

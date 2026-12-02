@@ -4,7 +4,9 @@ import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:fladder/localization_delegates.dart';
+import 'package:fladder/models/settings/arguments_model.dart';
 import 'package:fladder/models/settings/home_settings_model.dart';
+import 'package:fladder/providers/arguments_provider.dart';
 import 'package:fladder/providers/settings/home_settings_provider.dart';
 import 'package:fladder/providers/shared_provider.dart';
 import 'package:fladder/screens/settings/client_sections/client_settings_theme.dart';
@@ -15,6 +17,39 @@ import 'package:fladder/util/adaptive_layout/adaptive_layout_model.dart';
 import 'package:fladder/util/poster_defaults.dart';
 
 void main() {
+  test('modern television presentation follows TV mode and the classic preference', () {
+    for (final (args, classic, expected) in [
+      (ArgumentsModel(), false, false),
+      (ArgumentsModel(handheldMode: true), false, false),
+      (ArgumentsModel(htpcMode: true), false, true),
+      (ArgumentsModel(leanBackMode: true), false, true),
+      (ArgumentsModel(leanBackMode: true), true, false),
+    ]) {
+      final container = ProviderContainer(overrides: [
+        argumentsStateProvider.overrideWith((_) => args),
+        classicInterfaceProvider.overrideWithValue(classic),
+      ]);
+      addTearDown(container.dispose);
+      expect(container.read(modernTvInterfaceProvider), expected);
+    }
+  });
+
+  test('TV defaults apply only when a banner preference is missing', () async {
+    SharedPreferences.setMockInitialValues({});
+    final prefs = await SharedPreferences.getInstance();
+    final store = SharedHelper(sharedPreferences: prefs);
+    expect(store.readHomeSettings(htpcMode: true).homeBanner, HomeBanner.tvSliderBanner);
+    expect(store.homeSettings.homeBanner, HomeBanner.carousel);
+    await prefs.setString('homeSettings', '{"nextUp":"combined"}');
+    final partial = store.readHomeSettings(htpcMode: true);
+    expect(partial.homeBanner, HomeBanner.tvSliderBanner);
+    expect(partial.nextUp, HomeNextUp.combined);
+    await prefs.setString('homeSettings', '{"homeBanner":"hide"}');
+    expect(store.readHomeSettings(htpcMode: true).homeBanner, HomeBanner.hide);
+    await prefs.setInt('homeSettings', 1);
+    expect(store.readHomeSettings(htpcMode: true).homeBanner, HomeBanner.tvSliderBanner);
+  });
+
   testWidgets('interface setting honors older preferences and stays available for every banner mode', (tester) async {
     SharedPreferences.setMockInitialValues({
       'homeSettings': '{"useClassicBannerStyle":true,"homeBanner":"hide","nextUp":"combined"}',

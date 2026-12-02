@@ -90,6 +90,7 @@ class OverviewHeader extends ConsumerWidget {
     final classic = ref.watch(classicInterfaceProvider);
     final alignTitleStart = !classic && !isPhone && logoAlignment == Alignment.bottomCenter;
     final compactHeader = !classic && !hasBackdrop;
+    final tv = ref.watch(modernTvInterfaceProvider);
     final headerPadding = padding ?? EdgeInsets.zero;
 
     final crossAlignment = !isPhone ? CrossAxisAlignment.start : CrossAxisAlignment.stretch;
@@ -98,13 +99,13 @@ class OverviewHeader extends ConsumerWidget {
 
     return ConstrainedBox(
       constraints: BoxConstraints(
-        minHeight: minHeight ?? (compactHeader ? 0 : fullHeight),
+        minHeight: minHeight ?? (compactHeader ? 0 : tv ? fullHeight * .88 : fullHeight),
       ),
       child: Padding(
         padding: compactHeader || minHeight == null
             ? headerPadding + EdgeInsets.only(
                 top: MediaQuery.paddingOf(context).top + AdaptiveLayout.of(context).topBarHeight + kToolbarHeight + 24,
-                bottom: compactHeader ? 16 : 0,
+                bottom: tv ? 24 : compactHeader ? 16 : 0,
               )
             : headerPadding,
         child: Column(
@@ -207,8 +208,19 @@ class OverviewHeader extends ConsumerWidget {
                   ),
               ],
             ),
-            ?summary,
-            if (AdaptiveLayout.viewSizeOf(context) <= ViewSize.phone)
+            if (summary != null)
+              ConstrainedBox(constraints: BoxConstraints(maxWidth: tv ? 720 : double.infinity), child: summary),
+            if (tv)
+              FocusRow(
+                ensureVisibleAlignment: .85,
+                child: Wrap(
+                  spacing: 12,
+                  runSpacing: 10,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [?mainButton, ?centerButtons],
+                ),
+              )
+            else if (AdaptiveLayout.viewSizeOf(context) <= ViewSize.phone)
               Column(
                 mainAxisSize: MainAxisSize.min,
                 spacing: 6,
@@ -254,6 +266,7 @@ class OverviewHeader extends ConsumerWidget {
                   ),
                 ),
               ),
+            if (tv && streamOptions != null) streamOptions,
           ],
         ),
       ),

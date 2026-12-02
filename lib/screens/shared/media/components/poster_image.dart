@@ -39,6 +39,7 @@ class PosterImage extends ConsumerWidget {
   final Function(ItemBaseModel oldItem)? onItemRemoved;
   final Function(Function() action, ItemBaseModel item)? onPressed;
   final List<jelly.ImageType>? imagePriority;
+  final Widget? placeholder;
   final Function(bool focus)? onFocusChanged;
   final bool showSyncStatus;
 
@@ -54,6 +55,7 @@ class PosterImage extends ConsumerWidget {
     this.onPressed,
     this.onUserDataChanged,
     this.imagePriority,
+    this.placeholder,
     this.onFocusChanged,
     this.showSyncStatus = false,
     super.key,
@@ -121,7 +123,8 @@ class PosterImage extends ConsumerWidget {
           ),
           child: FladderImage(
             image: _resolveImage(),
-            placeHolder: PosterPlaceholder(item: poster),
+            placeHolder: placeholder ?? PosterPlaceholder(item: poster),
+            imageErrorBuilder: placeholder == null ? null : (_, _, _) => placeholder!,
           ),
         ),
         overlays: [

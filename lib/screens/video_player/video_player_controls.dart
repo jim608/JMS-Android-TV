@@ -22,6 +22,7 @@ import 'package:fladder/models/settings/video_player_settings.dart';
 import 'package:fladder/providers/pip_provider.dart';
 import 'package:fladder/providers/primary_subtitle_selection_provider.dart';
 import 'package:fladder/providers/settings/client_settings_provider.dart';
+import 'package:fladder/providers/settings/home_settings_provider.dart';
 import 'package:fladder/providers/settings/video_player_settings_provider.dart';
 import 'package:fladder/providers/user_provider.dart';
 import 'package:fladder/providers/video_player_provider.dart';
@@ -350,6 +351,7 @@ class _DesktopControlsState extends ConsumerState<DesktopControls> {
   }
 
   Widget topButtons(BuildContext context) {
+    final tv = ref.watch(modernTvInterfaceProvider);
     final currentItem = ref.watch(playBackModel.select((value) => value?.item));
     final titleStyle = AdaptiveLayout.viewSizeOf(context) >= ViewSize.desktop
         ? Theme.of(context).textTheme.titleLarge
@@ -388,7 +390,9 @@ class _DesktopControlsState extends ConsumerState<DesktopControls> {
                         size: 24,
                       ),
                     ),
-                    if (currentItem != null)
+                    if (tv)
+                      const Spacer()
+                    else if (currentItem != null)
                       Expanded(
                         child: currentItem.getPosters?.logo == null
                             ? Text(
@@ -430,6 +434,7 @@ class _DesktopControlsState extends ConsumerState<DesktopControls> {
       final playing = ref.watch(mediaPlaybackProvider.select((state) => state.playing));
       final bitRateOptions = ref.watch(playBackModel.select((value) => value?.bitRateOptions));
       final isPhone = AdaptiveLayout.viewSizeOf(context) == ViewSize.phone;
+      final tv = ref.watch(modernTvInterfaceProvider);
       return Container(
         decoration: BoxDecoration(
             gradient: LinearGradient(
@@ -442,7 +447,9 @@ class _DesktopControlsState extends ConsumerState<DesktopControls> {
         )),
         child: Padding(
           padding: MediaQuery.paddingOf(context).add(
-            EdgeInsets.symmetric(horizontal: isPhone ? 8 : 16).copyWith(bottom: 12),
+            tv
+                ? EdgeInsets.fromLTRB(MediaQuery.sizeOf(context).width * .05, 20, MediaQuery.sizeOf(context).width * .05, 24)
+                : EdgeInsets.symmetric(horizontal: isPhone ? 8 : 16).copyWith(bottom: 12),
           ),
           child: Column(
             children: [
@@ -600,12 +607,13 @@ class _DesktopControlsState extends ConsumerState<DesktopControls> {
       builder: (context, ref, child) {
         final playbackModel = ref.watch(playBackModel);
         final item = playbackModel?.item;
+        final tv = ref.watch(modernTvInterfaceProvider);
         final viewport = MediaQuery.sizeOf(context);
         final controllerMode = AdaptiveLayout.of(context).controllerMode;
         final inlineChapters = !controllerMode && viewport.height <= 420 && viewport.width >= 600;
         final chapterButtons = ChapterNavigationControls(controllerMode: controllerMode);
         final List<String?> details = [
-          if (AdaptiveLayout.of(context).isDesktop) item?.label(context.localized),
+          if (!tv && AdaptiveLayout.of(context).isDesktop) item?.label(context.localized),
           context.localized.endsAt(DateTime.now().add(Duration(
             milliseconds: (mediaPlayback.duration.inMilliseconds - mediaPlayback.position.inMilliseconds) ~/
                 ref.read(playbackRateProvider),
@@ -616,6 +624,16 @@ class _DesktopControlsState extends ConsumerState<DesktopControls> {
           mainAxisAlignment: MainAxisAlignment.center,
           crossAxisAlignment: CrossAxisAlignment.center,
           children: [
+            if (tv && item != null)
+              Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: Text(
+                  item.windowTitle(context.localized),
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: Theme.of(context).textTheme.headlineMedium?.copyWith(fontWeight: FontWeight.bold),
+                ),
+              ),
             if (!inlineChapters) chapterButtons,
             Row(
               children: [

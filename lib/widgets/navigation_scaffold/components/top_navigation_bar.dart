@@ -8,8 +8,11 @@ import 'package:iconsax_plus/iconsax_plus.dart';
 import 'package:fladder/models/settings/client_settings_model.dart';
 import 'package:fladder/providers/settings/client_settings_provider.dart';
 import 'package:fladder/providers/settings/home_settings_provider.dart';
+import 'package:fladder/providers/user_provider.dart';
 import 'package:fladder/routes/auto_router.dart';
 import 'package:fladder/routes/auto_router.gr.dart';
+import 'package:fladder/screens/shared/fladder_icon.dart';
+import 'package:fladder/screens/video_player/components/syncplay_dialog.dart';
 import 'package:fladder/util/adaptive_layout/adaptive_layout.dart';
 import 'package:fladder/util/focus_provider.dart';
 import 'package:fladder/util/localization_helper.dart';
@@ -19,16 +22,18 @@ import 'package:fladder/widgets/navigation_scaffold/components/destination_model
 import 'package:fladder/widgets/navigation_scaffold/components/navigation_button.dart';
 import 'package:fladder/widgets/navigation_scaffold/components/settings_user_icon.dart';
 import 'package:fladder/widgets/navigation_scaffold/components/syncplay_navigation_button.dart';
+import 'package:fladder/widgets/navigation_scaffold/components/tv_navigation_tabs.dart';
 import 'package:fladder/widgets/shared/custom_tooltip.dart';
 import 'package:fladder/widgets/shared/horizontal_list.dart';
 import 'package:fladder/widgets/shared/remote_control_entry.dart';
+import 'package:fladder/widgets/shared/syncplay_home_entry.dart';
 
 final topBarNode = FocusScopeNode(debugLabel: 'topBarScope');
 
 FocusNode? _lastContentFocus;
 final _contentScopeNode = FocusScopeNode(debugLabel: 'topBarContentScope');
 
-class TopNavigationBar extends ConsumerWidget {
+class TopNavigationBar extends ConsumerStatefulWidget {
   final int currentIndex;
   final List<DestinationModel> destinations;
   final String currentLocation;
@@ -44,8 +49,34 @@ class TopNavigationBar extends ConsumerWidget {
   });
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final barHeight = 55.0;
+  ConsumerState<TopNavigationBar> createState() => _TopNavigationBarState();
+}
+
+class _TopNavigationBarState extends ConsumerState<TopNavigationBar> {
+  final _contentGate = FocusNode(canRequestFocus: false, skipTraversal: true);
+  final _homeTab = FocusNode(debugLabel: 'TV home tab');
+
+  @override
+  void didUpdateWidget(TopNavigationBar oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.currentLocation != widget.currentLocation && widget.currentLocation == DashboardRoute.name &&
+        !_contentGate.descendantsAreFocusable && topBarNode.hasFocus) {
+      _homeTab.requestFocus();
+    }
+  }
+
+  @override
+  void dispose() {
+    _homeTab.dispose();
+    _contentGate.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final modernTv = ref.watch(modernTvInterfaceProvider);
+    final showBar = !modernTv || widget.currentLocation != DetailsRoute.name;
+    final barHeight = showBar ? (modernTv ? 68.0 : 55.0) : 0.0;
 
     final height = barHeight + (MediaQuery.paddingOf(context).top + 12);
     final classic = ref.watch(classicInterfaceProvider);
@@ -55,7 +86,7 @@ class TopNavigationBar extends ConsumerWidget {
     final useBlurredBackground = ref.watch(clientSettingsProvider.select(
           (value) => value.backgroundImage == BackgroundType.blurred && value.enableBlurEffects,
         )) &&
-        !topBarNoBlurRoutes.contains(currentLocation);
+        !topBarNoBlurRoutes.contains(widget.currentLocation);
 
     final adaptiveLayout = AdaptiveLayout.of(context);
 
@@ -63,35 +94,41 @@ class TopNavigationBar extends ConsumerWidget {
       padding: EdgeInsets.only(top: MediaQuery.paddingOf(context).top),
       child: Stack(
         children: [
-          RepaintBoundary(
-            child: FocusScope(
-              node: _contentScopeNode,
-              child: Actions(
-                actions: <Type, Action<Intent>>{
-                  DirectionalFocusIntent: CallbackAction<DirectionalFocusIntent>(
-                    onInvoke: (intent) {
-                      final current = primaryFocus;
-                      if (current == null) return null;
+          Listener(
+            onPointerDown: (_) => _contentGate.descendantsAreFocusable = true,
+            child: Focus.withExternalFocusNode(
+              focusNode: _contentGate,
+              child: RepaintBoundary(
+                child: FocusScope(
+                  node: _contentScopeNode,
+                  child: Actions(
+                    actions: <Type, Action<Intent>>{
+                      DirectionalFocusIntent: CallbackAction<DirectionalFocusIntent>(
+                        onInvoke: (intent) {
+                          final current = primaryFocus;
+                          if (current == null) return null;
 
-                      if (intent.direction == TraversalDirection.up) {
-                        final handled = current.focusInDirection(TraversalDirection.up);
-                        if (!handled) {
-                          _lastContentFocus = current;
-                          _focusTopBar();
-                        }
-                      } else {
-                        current.focusInDirection(intent.direction);
-                      }
-                      return null;
+                          if (intent.direction == TraversalDirection.up) {
+                            final handled = current.focusInDirection(TraversalDirection.up);
+                            if (!handled && showBar) {
+                              _lastContentFocus = current;
+                              _focusTopBar();
+                            }
+                          } else {
+                            current.focusInDirection(intent.direction);
+                          }
+                          return null;
+                        },
+                      ),
                     },
+                    child: AdaptiveLayoutBuilder(
+                      adaptiveLayout: adaptiveLayout.copyWith(
+                        statusBarHeight: adaptiveLayout.statusBarHeight + barHeight,
+                        topBarHeight: showBar ? adaptiveLayout.statusBarHeight + barHeight : adaptiveLayout.topBarHeight,
+                      ),
+                      child: (context) => widget.child,
+                    ),
                   ),
-                },
-                child: AdaptiveLayoutBuilder(
-                  adaptiveLayout: adaptiveLayout.copyWith(
-                    statusBarHeight: adaptiveLayout.statusBarHeight + barHeight,
-                    topBarHeight: adaptiveLayout.statusBarHeight + barHeight,
-                  ),
-                  child: (context) => child,
                 ),
               ),
             ),
@@ -100,10 +137,10 @@ class TopNavigationBar extends ConsumerWidget {
             top: 0,
             start: 0,
             end: 0,
-            height: height / 1.3,
+            height: showBar ? height / 1.3 : 0,
             child: RepaintBoundary(
               child: IgnorePointer(
-                child: useBlurredBackground
+                child: !modernTv && useBlurredBackground
                     ? ShaderMask(
                         shaderCallback: (bounds) {
                           return LinearGradient(
@@ -128,9 +165,9 @@ class TopNavigationBar extends ConsumerWidget {
                             begin: Alignment.topCenter,
                             end: Alignment.bottomCenter,
                             colors: [
-                              Theme.of(context).colorScheme.surface.withAlpha(255),
-                              Theme.of(context).colorScheme.surface.withAlpha(175),
-                              Theme.of(context).colorScheme.surface.withAlpha(0),
+                              (modernTv ? Colors.black : colors.surface).withAlpha(modernTv ? 170 : 255),
+                              (modernTv ? Colors.black : colors.surface).withAlpha(modernTv ? 90 : 175),
+                              (modernTv ? Colors.black : colors.surface).withAlpha(0),
                             ],
                           ),
                         ),
@@ -138,11 +175,14 @@ class TopNavigationBar extends ConsumerWidget {
               ),
             ),
           ),
-          RepaintBoundary(
+          Visibility(
+            visible: showBar,
+            maintainState: true,
+            child: RepaintBoundary(
             child: FocusScope(
               node: topBarNode,
               child: FocusTraversalGroup(
-                policy: _TopBarTraversalPolicy(),
+                policy: _TopBarTraversalPolicy(_contentGate),
                 child: Align(
                   alignment: Alignment.topCenter,
                   child: Container(
@@ -152,7 +192,7 @@ class TopNavigationBar extends ConsumerWidget {
                       padding: const EdgeInsets.symmetric(horizontal: 12),
                       child: Padding(
                         padding: const EdgeInsets.only(top: 8),
-                        child: Row(
+                        child: modernTv ? _modernHeader(context) : Row(
                           mainAxisAlignment: MainAxisAlignment.spaceBetween,
                           crossAxisAlignment: CrossAxisAlignment.center,
                           mainAxisSize: MainAxisSize.max,
@@ -171,9 +211,9 @@ class TopNavigationBar extends ConsumerWidget {
                                   mainAxisAlignment: MainAxisAlignment.center,
                                   mainAxisSize: MainAxisSize.max,
                                   children: [
-                                    ...destinations.mapIndexed(
+                                    ...widget.destinations.mapIndexed(
                                       (index, destination) {
-                                        final isActive = currentIndex == index;
+                                        final isActive = widget.currentIndex == index;
                                         final icon = isActive ? destination.selectedIcon : destination.icon;
                                         final foreground = classic
                                             ? (isActive ? colors.primary : null)
@@ -224,21 +264,7 @@ class TopNavigationBar extends ConsumerWidget {
                             ),
                             const SyncPlayNavigationButton(tooltipPosition: TooltipPosition.bottom),
                             const RemoteControlEntry(),
-                            NavigationButton(
-                              label: context.localized.settings,
-                              selected: currentLocation.contains(const SettingsRoute().routeName),
-                              selectedIcon: const Icon(IconsaxPlusBold.setting_3),
-                              horizontal: true,
-                              expanded: false,
-                              icon: const ExcludeFocusTraversal(child: SettingsUserIcon()),
-                              onPressed: () {
-                                if (AdaptiveLayout.layoutModeOf(context) == LayoutMode.single) {
-                                  context.router.push(const SettingsRoute());
-                                } else {
-                                  context.router.push(const ClientSettingsRoute());
-                                }
-                              },
-                            ),
+                            _settingsButton(context),
                           ],
                         ),
                       ),
@@ -247,15 +273,145 @@ class TopNavigationBar extends ConsumerWidget {
                 ),
               ),
             ),
+            ),
           )
         ],
       ),
     );
   }
 
+  Widget _settingsButton(BuildContext context) => NavigationButton(
+    label: context.localized.settings,
+    selected: widget.currentLocation.contains(const SettingsRoute().routeName),
+    selectedIcon: const Icon(IconsaxPlusBold.setting_3),
+    horizontal: true,
+    expanded: false,
+    icon: const ExcludeFocusTraversal(child: SettingsUserIcon()),
+    onPressed: () => context.router.push(
+      AdaptiveLayout.layoutModeOf(context) == LayoutMode.single
+          ? const SettingsRoute()
+          : const ClientSettingsRoute(),
+    ),
+  );
+
+  Widget _modernHeader(BuildContext context) {
+    final args = context.router.current.args;
+    final types = args is LibrarySearchRouteArgs ? args.types : null;
+    final selectedType = types?.entries
+        .where((entry) => entry.value)
+        .singleOrNull
+        ?.key;
+    final horizontalPadding = (MediaQuery.sizeOf(context).width * .035).clamp(
+      8.0,
+      52.0,
+    );
+    final theme = Theme.of(context);
+    final darkColors = theme.brightness == Brightness.dark
+        ? theme.colorScheme
+        : ColorScheme.fromSeed(
+            seedColor: theme.colorScheme.primary,
+            brightness: Brightness.dark,
+          );
+    return Padding(
+      padding: EdgeInsets.symmetric(horizontal: horizontalPadding),
+      child: NavigationToolbar(
+        middleSpacing: 12,
+        leading: Semantics(
+          image: true,
+          label: 'JMS',
+          child: const SizedBox(
+            width: 86,
+            child: OverflowBox(
+              minWidth: 128,
+              maxWidth: 128,
+              minHeight: 128,
+              maxHeight: 128,
+              child: FladderIconOutlined(size: 128, color: Colors.white),
+            ),
+          ),
+        ),
+        middle: Focus(
+          canRequestFocus: false,
+          onFocusChange: (focused) {
+            if (!focused) {
+              Future.microtask(() {
+                if (mounted) _contentGate.descendantsAreFocusable = true;
+              });
+            }
+          },
+          child: TvNavigationTabs(
+            homeFocus: _homeTab,
+            destinations: widget.destinations,
+            currentIndex: widget.currentIndex,
+            selectedType: selectedType,
+            onNavigate: (route) {
+              final router = context.router;
+              if (router.current.name == route.routeName && router.current.args == route.args) return;
+              _lastContentFocus = null;
+              if (route is DashboardRoute) {
+                router.navigate(route);
+              } else if (router.current.name == DashboardRoute.name) {
+                router.push(route);
+              } else {
+                router.replace(route);
+              }
+            },
+          ),
+        ),
+        trailing: Theme(
+          data: theme.copyWith(
+            colorScheme: darkColors,
+            iconTheme: theme.iconTheme.copyWith(color: darkColors.onSurface),
+          ),
+          child: DecoratedBox(
+            decoration: const ShapeDecoration(
+              color: Color(0xDF152020),
+              shape: StadiumBorder(),
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                IconButton(
+                  tooltip: context.localized.search,
+                  icon: const Icon(IconsaxPlusLinear.search_normal_1),
+                  onPressed: () => context.router.push(LibrarySearchRoute()),
+                ),
+                _moreMenu(context),
+                _settingsButton(context),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _moreMenu(BuildContext context) {
+    final signedIn = ref.watch(userProvider.select((account) => account != null));
+    final destination = widget.currentIndex < 0 ? null : widget.destinations.elementAtOrNull(widget.currentIndex);
+    final contextualAction = destination?.floatingActionButton;
+    return SyncPlayHomeEntry(
+      builder: (menuContext, openRoom) => PopupMenuButton<VoidCallback>(
+        tooltip: context.localized.moreOptions,
+        icon: Icon(Icons.more_horiz, color: Theme.of(menuContext).colorScheme.onSurface),
+        onSelected: (action) => action(),
+        itemBuilder: (_) => [
+          for (final entry in widget.destinations)
+            if (entry.route is! DashboardRoute && entry.route is! FavouritesRoute && entry.action != null)
+              PopupMenuItem(value: () => entry.action!(), child: Text(entry.label)),
+          if (contextualAction != null && (destination?.route is FavouritesRoute || destination?.route is SeerrRoute))
+            PopupMenuItem(value: () => contextualAction.onPressed(), child: Text('${destination!.label} · ${contextualAction.title}')),
+          PopupMenuItem(value: openRoom, child: Text(SyncPlayStrings.of(context).title)),
+          if (signedIn)
+            PopupMenuItem(value: () => showRemoteControlDialog(context), child: Text(RemoteControlStrings(context).title)),
+        ],
+      ),
+    );
+  }
+
   AdaptiveFab actionButton(BuildContext context) {
-    return ((currentIndex >= 0 && currentIndex < destinations.length)
-            ? destinations[currentIndex].floatingActionButton
+    return ((widget.currentIndex >= 0 && widget.currentIndex < widget.destinations.length)
+            ? widget.destinations[widget.currentIndex].floatingActionButton
             : null) ??
         AdaptiveFab(
           context: context,
@@ -283,14 +439,14 @@ void _focusTopBar() {
 
 bool _focusFirstInContent() {
   for (final descendant in _contentScopeNode.descendants) {
-    if (descendant.canRequestFocus && !descendant.skipTraversal && _isLaidOut(descendant)) {
+    if (_usableContentFocus(descendant)) {
       descendant.requestFocus();
       return true;
     }
   }
   WidgetsBinding.instance.addPostFrameCallback((_) {
     for (final descendant in _contentScopeNode.descendants) {
-      if (descendant.canRequestFocus && !descendant.skipTraversal && _isLaidOut(descendant)) {
+      if (_usableContentFocus(descendant)) {
         descendant.requestFocus();
         return;
       }
@@ -299,8 +455,13 @@ bool _focusFirstInContent() {
   return false;
 }
 
+bool _usableContentFocus(FocusNode node) =>
+    node is! FocusScopeNode && node.canRequestFocus && !node.skipTraversal && _isLaidOut(node) &&
+    (ModalRoute.isCurrentOf(node.context!) ?? true);
+
 class _TopBarTraversalPolicy extends ReadingOrderTraversalPolicy {
-  _TopBarTraversalPolicy() : super(requestFocusCallback: railAwareRequestFocus);
+  _TopBarTraversalPolicy(this.contentGate) : super(requestFocusCallback: railAwareRequestFocus);
+  final FocusNode contentGate;
 
   @override
   bool inDirection(FocusNode currentNode, TraversalDirection direction) {
@@ -308,7 +469,8 @@ class _TopBarTraversalPolicy extends ReadingOrderTraversalPolicy {
       return false;
     }
     if (direction == TraversalDirection.down) {
-      if (_lastContentFocus != null && _isLaidOut(_lastContentFocus!)) {
+      contentGate.descendantsAreFocusable = true;
+      if (_lastContentFocus != null && _usableContentFocus(_lastContentFocus!)) {
         _lastContentFocus!.requestFocus();
         _lastContentFocus = null;
         return true;
@@ -344,7 +506,15 @@ class _TopBarTraversalPolicy extends ReadingOrderTraversalPolicy {
         return true;
       }
 
-      requestFocusCallback(sorted[nextIndex]);
+      final next = sorted[nextIndex];
+      requestFocusCallback(next);
+      final context = next.context;
+      final switchingTab = context?.findAncestorWidgetOfExactType<TvNavigationTabs>() != null;
+      // A pushed route normally claims focus. Keep lateral repeats on the tabs until the viewer moves down.
+      contentGate.descendantsAreFocusable = !switchingTab;
+      if (switchingTab) {
+        context!.findAncestorWidgetOfExactType<TextButton>()?.onPressed?.call();
+      }
       return true;
     }
     return super.inDirection(currentNode, direction);

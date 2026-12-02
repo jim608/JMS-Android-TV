@@ -12,6 +12,7 @@ import 'package:fladder/models/settings/home_settings_model.dart';
 import 'package:fladder/models/settings/subtitle_settings_model.dart';
 import 'package:fladder/models/settings/video_player_settings.dart';
 import 'package:fladder/providers/api_provider.dart';
+import 'package:fladder/providers/arguments_provider.dart';
 import 'package:fladder/providers/jms_entry_provider.dart';
 import 'package:fladder/providers/service_provider.dart';
 import 'package:fladder/providers/settings/book_viewer_settings_provider.dart';
@@ -67,7 +68,8 @@ class SharedUtility extends SharedHelper {
   Future<bool?> loadSettings() async {
     try {
       _ref.read(clientSettingsProvider.notifier).initialize(clientSettings);
-      _ref.read(homeSettingsProvider.notifier).state = homeSettings;
+      final home = readHomeSettings(htpcMode: _ref.read(argumentsStateProvider).htpcMode);
+      _ref.read(homeSettingsProvider.notifier).initialize(home);
       _ref.read(videoPlayerSettingsProvider.notifier).state =
           videoPlayerSettings;
       _ref.read(subtitleSettingsProvider.notifier).state = subtitleSettings;
@@ -274,13 +276,19 @@ class SharedHelper {
   set clientSettings(ClientSettingsModel settings) =>
       unawaited(saveClientSettings(settings));
 
-  HomeSettingsModel get homeSettings {
+  HomeSettingsModel get homeSettings => readHomeSettings();
+
+  HomeSettingsModel readHomeSettings({bool htpcMode = false}) {
+    final defaults = HomeSettingsModel.defaultModel(htpcMode: htpcMode);
     try {
-      return HomeSettingsModel.fromJson(jsonDecode(
-          sharedPreferences.getString(SharedKeys._homeSettingsKey) ?? ""));
+      final saved = sharedPreferences.getString(SharedKeys._homeSettingsKey);
+      if (saved == null) return defaults;
+      final json = jsonDecode(saved) as Map<String, dynamic>;
+      json['homeBanner'] ??= defaults.homeBanner.name;
+      return HomeSettingsModel.fromJson(json);
     } catch (e) {
       log(e.toString());
-      return HomeSettingsModel.defaultModel();
+      return defaults;
     }
   }
 

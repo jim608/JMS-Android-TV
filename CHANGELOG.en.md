@@ -1,3 +1,19 @@
+# JMS 0.12.1-jms.67
+
+## Changed
+
+- The TV home screen features full-width artwork with shortcuts to play a title or open its details. The top navigation offers Home, Movies, Series and Favorites.
+- The remote highlights the selected cover as you browse. Returning from title details restores focus to the same cover.
+- The on-demand TV player displays playback progress and remaining time.
+
+## Known issues
+
+- Remote control and playback on physical TVs still need testing.
+
+## Update notes
+
+- Android TV and Google TV use the same universal APK for 32-bit and 64-bit ARM systems running Android 7.0 or later. If you already use TV version .66, enable prerelease updates to receive this version.
+
 # JMS 0.12.1-jms.66
 
 ## Added

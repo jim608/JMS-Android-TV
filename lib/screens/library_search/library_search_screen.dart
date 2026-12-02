@@ -89,6 +89,9 @@ class LibrarySearchScreen extends ConsumerStatefulWidget {
     super.key,
   });
 
+  Key? get tvCategoryKey => key is ValueKey<FladderItemType> ? key : null;
+  bool get autofocusSearch => parentId == null && favourites == null && savedFilterId == null && tvCategoryKey == null;
+
   @override
   ConsumerState<ConsumerStatefulWidget> createState() => _LibrarySearchScreenState();
 }
@@ -101,7 +104,7 @@ class _LibrarySearchScreenState extends ConsumerState<LibrarySearchScreen> {
 
   bool loadOnStart = false;
 
-  Key get uniqueKey => Key(widget.savedFilterId == null
+  Key get uniqueKey => widget.tvCategoryKey ?? Key(widget.savedFilterId == null
       ? widget.parentId?.join(',') ?? 'EmptySearch'
       : 'saved-filter-${widget.savedFilterId}');
   StateNotifierProvider<LibrarySearchNotifier, LibrarySearchModel> get providerKey =>
@@ -158,7 +161,6 @@ class _LibrarySearchScreenState extends ConsumerState<LibrarySearchScreen> {
         ? null
         : ref.watch(userLibraryFilters.select((filters) => filters.where((filter) => filter.id == savedFilterId).firstOrNull));
     final missingSavedFilter = savedFilterId != null && saved == null;
-    final isEmptySearchScreen = widget.parentId == null && widget.favourites == null && savedFilterId == null;
     final librarySearchResults = ref.watch(providerKey);
     final postersList = missingSavedFilter
         ? const <ItemBaseModel>[]
@@ -674,7 +676,7 @@ class _LibrarySearchScreenState extends ConsumerState<LibrarySearchScreen> {
                                     menuActions: menuActions,
                                     librarySearchResults: librarySearchResults,
                                     quickActions: generateQuickActions(true),
-                                    isEmptySearchScreen: isEmptySearchScreen,
+                                    isEmptySearchScreen: widget.autofocusSearch,
                                     refreshKey: refreshKey,
                                     uniqueKey: uniqueKey,
                                     libraryProvider: libraryProvider,

@@ -12,6 +12,7 @@ import 'package:fladder/models/settings/arguments_model.dart';
 import 'package:fladder/models/settings/client_settings_model.dart';
 import 'package:fladder/models/settings/key_combinations.dart';
 import 'package:fladder/providers/arguments_provider.dart';
+import 'package:fladder/providers/settings/home_settings_provider.dart';
 import 'package:fladder/providers/shared_provider.dart';
 import 'package:fladder/providers/sync_provider.dart';
 import 'package:fladder/providers/update_notifications_provider.dart';
@@ -22,6 +23,10 @@ import 'package:fladder/util/debouncer.dart';
 final clientSettingsProvider = StateNotifierProvider<ClientSettingsNotifier, ClientSettingsModel>((ref) {
   return ClientSettingsNotifier(ref);
 });
+
+final tvTopNavigationProvider = Provider<bool>((ref) => ref.watch(modernTvInterfaceProvider)
+    ? !ref.watch(clientSettingsProvider.select((settings) => settings.preferTVSideNavigation))
+    : ref.watch(clientSettingsProvider.select((settings) => settings.useTVExpandedLayout)));
 
 class ClientSettingsNotifier extends StateNotifier<ClientSettingsModel> {
   ClientSettingsNotifier(this.ref) : super(ClientSettingsModel.defaultModel());
@@ -127,7 +132,11 @@ class ClientSettingsNotifier extends StateNotifier<ClientSettingsModel> {
 
   Future<void> closeDirectory() => DirectoryBookmark().closeDirectory(syncPathKey);
 
-  void setExpandedTVLayout(bool value) => state = state.copyWith(useTVExpandedLayout: value);
+  void setExpandedTVLayout(bool value) {
+    state = ref.read(modernTvInterfaceProvider)
+        ? state.copyWith(preferTVSideNavigation: !value)
+        : state.copyWith(useTVExpandedLayout: value);
+  }
 
   void setHandheldModePreference(HandheldModePreference value) => state = state.copyWith(handheldModePreference: value);
 
@@ -144,5 +153,7 @@ class ClientSettingsNotifier extends StateNotifier<ClientSettingsModel> {
           leanBackMode: newLeanBackMode,
           htpcMode: newLeanBackMode,
         ));
+    final home = ref.read(sharedUtilityProvider).readHomeSettings(htpcMode: newLeanBackMode);
+    ref.read(homeSettingsProvider.notifier).initialize(home);
   }
 }

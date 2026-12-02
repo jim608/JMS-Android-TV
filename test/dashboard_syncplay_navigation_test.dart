@@ -41,6 +41,7 @@ import 'package:fladder/widgets/navigation_scaffold/components/navigation_button
 import 'package:fladder/widgets/navigation_scaffold/components/side_navigation_bar.dart';
 import 'package:fladder/widgets/navigation_scaffold/components/syncplay_navigation_button.dart';
 import 'package:fladder/widgets/navigation_scaffold/components/top_navigation_bar.dart';
+import 'package:fladder/widgets/navigation_scaffold/components/tv_navigation_tabs.dart';
 import 'package:fladder/widgets/navigation_scaffold/navigation_scaffold.dart';
 import 'package:fladder/widgets/shared/controller_navigation.dart';
 import 'package:fladder/widgets/shared/syncplay_home_entry.dart';
@@ -180,6 +181,7 @@ void main() {
     FocusNode? contentFocus,
     bool signedIn = true,
     bool? classic,
+    bool modernTv = false,
   }) async {
     tester.view.physicalSize = size;
     tester.view.devicePixelRatio = 1;
@@ -191,6 +193,7 @@ void main() {
     addTearDown(() => messenger.setMockMethodCallHandler(
         const MethodChannel('window_manager'), null));
     final container = ProviderContainer(overrides: [
+      if (modernTv) modernTvInterfaceProvider.overrideWithValue(true),
       if (classic != null) classicInterfaceProvider.overrideWithValue(classic),
       userProvider.overrideWith(() => _User(signedIn)),
       jellyfinWebSocketProvider.overrideWith((_) => const Stream.empty()),
@@ -216,7 +219,12 @@ void main() {
       for (final tab in HomeTabs.values)
         DestinationModel(
           label: tab.name,
-          route: tab == HomeTabs.dashboard ? const DashboardRoute() : null,
+          route: switch (tab) {
+            HomeTabs.dashboard => const DashboardRoute(),
+            HomeTabs.library => const LibraryRoute(),
+            HomeTabs.favorites => const FavouritesRoute(),
+            _ => null,
+          },
           icon: Icon(tab.icon),
           selectedIcon: Icon(tab.selectedIcon),
           action: () {},
@@ -224,17 +232,49 @@ void main() {
     ];
     final observer = ControllerFocusObserver(enabled: () => true);
     final router = RootStackRouter.build(routes: [
-      NamedRouteDef(
-        name: DashboardRoute.name,
-        path: '/',
-        builder: (context, data) => NavigationScaffold(
-          currentRouteName: DashboardRoute.name,
-          destinations: destinations,
-            nestedChild: contentFocus == null
-                ? const DashboardScreen()
-                : Focus(focusNode: contentFocus, child: const DashboardScreen()),
+      if (modernTv)
+        NamedRouteDef(
+          name: HomeRoute.name,
+          path: '/',
+          builder: (_, _) => AutoRouter(
+            inheritNavigatorObservers: false,
+            builder: (context, child) => NavigationScaffold(
+              currentRouteName: context.router.current.name,
+              destinations: destinations,
+              nestedChild: child,
+            ),
+          ),
+          children: [
+            NamedRouteDef(
+              name: DashboardRoute.name,
+              path: '',
+              builder: (_, _) => Focus(focusNode: contentFocus, child: const Text('dashboard content')),
+            ),
+            NamedRouteDef(
+              name: LibrarySearchRoute.name,
+              path: 'library',
+              builder: (context, data) {
+                final type = data.argsAs<LibrarySearchRouteArgs>().types!.keys.single.name;
+                return Center(child: TextButton(key: ValueKey(type),
+                    onPressed: () => context.router.push(DetailsRoute(id: type)), child: Text(type)));
+              },
+            ),
+            NamedRouteDef(name: DetailsRoute.name, path: 'details', builder: (context, _) =>
+              Center(child: TextButton(onPressed: () => context.router.maybePop(), child: const Text('Back to category')))),
+          ],
+        )
+      else
+        NamedRouteDef(
+          name: DashboardRoute.name,
+          path: '/',
+          builder: (context, data) => NavigationScaffold(
+            currentRouteName: DashboardRoute.name,
+            destinations: destinations,
+              nestedChild: contentFocus == null
+                  ? const DashboardScreen()
+                  : Focus(focusNode: contentFocus, child: const DashboardScreen()),
+          ),
         ),
-      ),
     ]);
     addTearDown(() async {
       await tester.pumpWidget(const SizedBox.shrink());
@@ -294,7 +334,7 @@ void main() {
     ));
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
-    expect(find.byType(DashboardScreen), findsOneWidget);
+    expect(modernTv ? find.text('dashboard content') : find.byType(DashboardScreen), findsOneWidget);
     expect(find.byType(MusicDashboardScreen),
         music ? findsOneWidget : findsNothing);
     return container;
@@ -329,6 +369,77 @@ void main() {
   }
   Finder entryInk() =>
       find.descendant(of: entry(), matching: find.byType(InkWell)).first;
+
+  testWidgets('modern TV tabs use filtered library routes and return focus to content', (tester) async {
+    final contentFocus = FocusNode();
+    addTearDown(contentFocus.dispose);
+    await dashboard(tester,
+        modernTv: true, television: true, controller: true, size: const Size(960, 540), contentFocus: contentFocus);
+    contentFocus.requestFocus();
+    await tester.pump();
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowUp);
+    await tester.pump();
+    expect(topBarNode.hasFocus, isTrue);
+    final home = find.widgetWithText(TextButton, 'Home');
+    expect(FocusManager.instance.primaryFocus!.rect.contains(tester.getCenter(home)), isTrue);
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+    await tester.pumpAndSettle();
+    final movieFocus = FocusManager.instance.primaryFocus!;
+    expect(topBarNode.hasFocus, isTrue);
+    expect(movieFocus.rect.contains(tester.getCenter(find.text('Movies'))), isTrue);
+    expect(find.text('movie'), findsOneWidget);
+    final router = tester.element(find.byType(TvNavigationTabs)).router;
+    expect(router.stackData.map((data) => data.name), [DashboardRoute.name, LibrarySearchRoute.name]);
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+    await tester.pumpAndSettle();
+    expect(FocusManager.instance.primaryFocus!.rect.contains(tester.getCenter(find.text('movie'))), isTrue);
+    final selectedCard = FocusManager.instance.primaryFocus;
+    expect(selectedCard?.context?.findAncestorWidgetOfExactType<TextButton>()?.key, const ValueKey('movie'),
+        reason: 'Content focus should be on the selected card: $selectedCard');
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.pumpAndSettle();
+    expect(router.current.name, DetailsRoute.name);
+    expect(find.byType(TvNavigationTabs), findsNothing);
+    await tester.tap(find.text('Back to category'));
+    await tester.pumpAndSettle();
+    expect(find.byType(TvNavigationTabs), findsOneWidget);
+    expect(FocusManager.instance.primaryFocus, same(selectedCard));
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowUp);
+    await tester.pumpAndSettle();
+    expect(FocusManager.instance.primaryFocus, same(movieFocus));
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+    await tester.pumpAndSettle();
+    expect(find.text('series'), findsOneWidget);
+    expect(topBarNode.hasFocus, isTrue);
+    expect(tester.widget<TvNavigationTabs>(find.byType(TvNavigationTabs)).selectedType, FladderItemType.series);
+    expect(router.stackData.length, 2);
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowLeft);
+    await tester.pump();
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+    await tester.pumpAndSettle();
+    expect(find.text('series'), findsOneWidget);
+    expect(router.stackData.length, 2);
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(find.text('dashboard content'), findsOneWidget);
+    expect(router.stackData.length, 1);
+    expect(tester.widget<TvNavigationTabs>(find.byType(TvNavigationTabs)).currentIndex, 0);
+    if (topBarNode.hasFocus) {
+      expect(FocusManager.instance.primaryFocus!.rect.contains(tester.getCenter(home)), isTrue);
+    }
+    expect(find.descendant(of: find.byType(TvNavigationTabs), matching: find.byType(TextButton)), findsNWidgets(4));
+    await tester.tap(find.byTooltip('More options'));
+    await tester.pumpAndSettle();
+    expect(find.text(HomeTabs.library.name), findsOneWidget);
+    final room = find.text(SyncPlayStrings.of(tester.element(find.byType(TvNavigationTabs))).title);
+    expect(room, findsOneWidget);
+    await tester.tap(room);
+    await tester.pumpAndSettle();
+    expect(find.byType(SyncPlayDialog), findsOneWidget);
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+  });
 
   for (final rtl in [false, true]) {
     testWidgets('TV top navigation opens one watch room and restores D-pad focus, rtl=$rtl', (tester) async {

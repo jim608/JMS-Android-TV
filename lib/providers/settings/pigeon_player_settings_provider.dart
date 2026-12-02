@@ -10,6 +10,7 @@ import 'package:fladder/models/items/media_segments_model.dart';
 import 'package:fladder/models/settings/video_player_settings.dart';
 import 'package:fladder/providers/low_resource_provider.dart';
 import 'package:fladder/providers/settings/client_settings_provider.dart';
+import 'package:fladder/providers/settings/home_settings_provider.dart';
 import 'package:fladder/providers/settings/video_player_settings_provider.dart';
 import 'package:fladder/providers/user_provider.dart';
 import 'package:fladder/src/player_settings_helper.g.dart' as pigeon;
@@ -30,6 +31,7 @@ final pigeonPlayerSettingsSyncProvider = Provider<void>((ref) {
         pigeon.PlayerSettings(
           enableTunneling: value.enableTunneling,
           lowResourceMode: ref.read(lowResourceModeProvider),
+          modernTvInterface: ref.read(modernTvInterfaceProvider),
           screensaver: switch (value.screensaver) {
             Screensaver.disabled => pigeon.Screensaver.disabled,
             Screensaver.dvd => pigeon.Screensaver.dvd,
@@ -93,6 +95,7 @@ final pigeonPlayerSettingsSyncProvider = Provider<void>((ref) {
   ref.listen(clientSettingsProvider, (_, _) => sendSettings());
   ref.listen(videoPlayerSettingsProvider, (_, _) => sendSettings());
   ref.listen(lowResourceModeProvider, (_, _) => sendSettings());
+  ref.listen(modernTvInterfaceProvider, (_, _) => sendSettings());
 
   sendSettings();
 });

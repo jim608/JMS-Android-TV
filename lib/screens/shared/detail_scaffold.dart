@@ -8,6 +8,7 @@ import 'package:palette_generator_master/palette_generator_master.dart';
 import 'package:fladder/models/item_base_model.dart';
 import 'package:fladder/models/items/images_models.dart';
 import 'package:fladder/providers/settings/client_settings_provider.dart';
+import 'package:fladder/providers/settings/home_settings_provider.dart';
 import 'package:fladder/providers/sync/sync_provider_helpers.dart';
 import 'package:fladder/providers/sync_provider.dart';
 import 'package:fladder/providers/user_provider.dart';
@@ -23,6 +24,7 @@ import 'package:fladder/util/jms_smooth_scroll.dart';
 import 'package:fladder/util/localization_helper.dart';
 import 'package:fladder/util/refresh_state.dart';
 import 'package:fladder/util/router_extension.dart';
+import 'package:fladder/util/themes_data.dart';
 import 'package:fladder/widgets/navigation_scaffold/components/settings_user_icon.dart';
 import 'package:fladder/widgets/shared/item_actions.dart';
 import 'package:fladder/widgets/shared/modal_bottom_sheet.dart';
@@ -167,6 +169,9 @@ class _DetailScaffoldState extends ConsumerState<DetailScaffold> {
   @override
   Widget build(BuildContext context) {
     final size = MediaQuery.sizeOf(context);
+    final tvVideo = ref.watch(modernTvInterfaceProvider) &&
+        const {FladderItemType.movie, FladderItemType.series, FladderItemType.episode}.contains(widget.item?.type);
+    final fullBleed = tvVideo || widget.posterFillsContent;
     final isRtl = Directionality.of(context) == TextDirection.rtl;
     final horizontalBasePadding = size.width / 25;
     final safeArea = MediaQuery.paddingOf(context);
@@ -178,7 +183,7 @@ class _DetailScaffoldState extends ConsumerState<DetailScaffold> {
     final topBarPadding = AdaptiveLayout.of(context).topBarHeight;
     final directionalSidePadding =
         EdgeInsetsDirectional.only(start: sideBarPadding);
-    final horizontalPadding = 16.0;
+    final horizontalPadding = tvVideo ? size.width * .05 : 16.0;
     final contentPadding = EdgeInsets.only(
       left: isRtl
           ? horizontalBasePadding
@@ -192,7 +197,7 @@ class _DetailScaffoldState extends ConsumerState<DetailScaffold> {
         .add(EdgeInsets.only(top: topBarPadding))
         .add(EdgeInsets.symmetric(horizontal: horizontalPadding, vertical: 12));
 
-    return ThemeOverwrite(
+    final detail = ThemeOverwrite(
       color: dominantColor,
       child: (context) => PullToRefresh(
         onRefresh: () async {
@@ -224,10 +229,10 @@ class _DetailScaffoldState extends ConsumerState<DetailScaffold> {
                         width: size.width,
                         child: FladderImage(
                           image: backgroundImage,
-                          blurOnly: !widget.posterFillsContent,
+                          blurOnly: !fullBleed,
                         ),
                       ),
-                      if (backgroundImage != null && !widget.posterFillsContent)
+                      if (backgroundImage != null && !fullBleed)
                         Align(
                           alignment: Alignment.topCenter,
                           child: Padding(
@@ -266,6 +271,20 @@ class _DetailScaffoldState extends ConsumerState<DetailScaffold> {
                                     ),
                                   ),
                                 ),
+                              ),
+                            ),
+                          ),
+                        ),
+                      if (tvVideo && backgroundImage != null)
+                        SizedBox(
+                          width: size.width,
+                          height: maxHeight,
+                          child: const DecoratedBox(
+                            decoration: BoxDecoration(
+                              gradient: LinearGradient(
+                                begin: AlignmentDirectional.centerStart,
+                                end: AlignmentDirectional.centerEnd,
+                                colors: [Color(0xDC050A0B), Color(0x82050A0B), Colors.transparent],
                               ),
                             ),
                           ),
@@ -337,7 +356,16 @@ class _DetailScaffoldState extends ConsumerState<DetailScaffold> {
                 ),
               ),
               //Top row buttons
-              if (AdaptiveLayout.inputDeviceOf(context) != InputDevice.dPad)
+              if (tvVideo && AdaptiveLayout.inputDeviceOf(context) == InputDevice.dPad)
+                Padding(
+                  padding: topRowPadding,
+                  child: FilledButton.tonalIcon(
+                    onPressed: () => context.router.popBack(),
+                    icon: const BackButtonIcon(),
+                    label: Text(MaterialLocalizations.of(context).backButtonTooltip),
+                  ),
+                )
+              else if (AdaptiveLayout.inputDeviceOf(context) != InputDevice.dPad)
                 IconTheme(
                   data: IconThemeData(
                       color: Theme.of(context).colorScheme.onSurface),
@@ -494,6 +522,15 @@ class _DetailScaffoldState extends ConsumerState<DetailScaffold> {
           ),
         ),
       ),
+    );
+    if (!tvVideo || Theme.brightnessOf(context) == Brightness.dark) return detail;
+    return Theme(
+      data: ThemesData.maybeOf(context)?.dark ?? FladderTheme.theme(
+        FladderTheme.defaultScheme(Brightness.dark),
+        DynamicSchemeVariant.tonalSpot,
+        locale: Localizations.localeOf(context),
+      ),
+      child: detail,
     );
   }
 }

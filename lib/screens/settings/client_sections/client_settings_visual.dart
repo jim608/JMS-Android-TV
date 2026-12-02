@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:fladder/l10n/generated/app_localizations.dart';
 import 'package:fladder/models/settings/client_settings_model.dart';
 import 'package:fladder/providers/settings/client_settings_provider.dart';
+import 'package:fladder/providers/settings/home_settings_provider.dart';
 import 'package:fladder/screens/settings/settings_list_tile.dart';
 import 'package:fladder/screens/settings/widgets/settings_label_divider.dart';
 import 'package:fladder/screens/settings/widgets/settings_list_group.dart';
@@ -21,6 +22,11 @@ List<Widget> buildClientSettingsVisual(
   TextEditingController libraryPageSizeController,
 ) {
   final clientSettings = ref.watch(clientSettingsProvider);
+  final modernTv = ref.watch(modernTvInterfaceProvider);
+  final tvLayoutSwitch = modernTv ? clientSettings.preferTVSideNavigation : clientSettings.useTVExpandedLayout;
+  void setTvLayout(bool enabled) =>
+      ref.read(clientSettingsProvider.notifier).setExpandedTVLayout(modernTv ? !enabled : enabled);
+
   Locale currentLocale = WidgetsBinding.instance.platformDispatcher.locale;
   return settingsListGroup(
     context,
@@ -95,13 +101,12 @@ List<Widget> buildClientSettingsVisual(
       ),
       if (AdaptiveLayout.viewSizeOf(context) == ViewSize.television)
         SettingsListTile(
-          label: Text(context.localized.enableNewTVLayout),
-          subLabel: Text(context.localized.enableNewTVLayoutDesc),
-          onTap: () =>
-              ref.read(clientSettingsProvider.notifier).setExpandedTVLayout(!clientSettings.useTVExpandedLayout),
+          label: Text(modernTv ? context.localized.sideBar : context.localized.enableNewTVLayout),
+          subLabel: modernTv ? null : Text(context.localized.enableNewTVLayoutDesc),
+          onTap: () => setTvLayout(!tvLayoutSwitch),
           trailing: Switch(
-            value: clientSettings.useTVExpandedLayout,
-            onChanged: (value) => ref.read(clientSettingsProvider.notifier).setExpandedTVLayout(value),
+            value: tvLayoutSwitch,
+            onChanged: setTvLayout,
           ),
         ),
       SettingsListTileEnum(

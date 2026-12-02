@@ -2,10 +2,14 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:intl/intl.dart';
 
 import 'package:fladder/models/item_base_model.dart';
 import 'package:fladder/models/items/episode_model.dart';
+import 'package:fladder/models/items/movie_model.dart';
+import 'package:fladder/models/items/series_model.dart';
 import 'package:fladder/models/items/watched_state.dart';
+import 'package:fladder/providers/user_provider.dart';
 import 'package:fladder/screens/details_screens/components/overview_header.dart';
 import 'package:fladder/screens/shared/media/components/media_header.dart';
 import 'package:fladder/screens/shared/media/components/media_play_button.dart';
@@ -30,11 +34,16 @@ class TVSliderBanner extends ConsumerStatefulWidget {
   final List<ItemBaseModel> items;
   final Function(ItemBaseModel selected) onSelect;
   final double maxHeight;
+  final bool cinematic;
+
+  static const canvasColor = Color(0xFF080B0C);
+  static double contentInset(double width) => (width * 0.051).clamp(16, 112).toDouble();
 
   const TVSliderBanner({
     required this.items,
     required this.onSelect,
     required this.maxHeight,
+    this.cinematic = false,
     super.key,
   });
 
@@ -49,6 +58,15 @@ class _FocusedFullBannerState extends ConsumerState<TVSliderBanner> {
   ItemBaseModel get _currentItem => widget.items[_currentIndex];
 
   bool _hasFocus = false;
+
+  @override
+  void didUpdateWidget(TVSliderBanner oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (identical(widget.items, oldWidget.items)) return;
+    final previous = oldWidget.items.elementAtOrNull(_currentIndex)?.id;
+    final index = widget.items.indexWhere((item) => item.id == previous);
+    _currentIndex = index < 0 ? 0 : index;
+  }
 
   void _navigateLeft() {
     setState(() {
@@ -109,9 +127,33 @@ class _FocusedFullBannerState extends ConsumerState<TVSliderBanner> {
 
   @override
   Widget build(BuildContext context) {
+    if (widget.items.isEmpty) return const SizedBox.shrink();
     final radius = FladderTheme.largeShape.borderRadius;
 
     final isDpad = AdaptiveLayout.inputDeviceOf(context) == InputDevice.dPad;
+    if (widget.cinematic) {
+      final item = _currentItem;
+      final canPlay = ref.watch(userProvider.select((account) => account?.policy?.enableMediaPlayback != false));
+      void details() => item.navigateTo(context, ref: ref);
+      void actions() => _showBottomSheet(context);
+      void contextMenu(TapDownDetails details) => _showContextMenu(context, details.globalPosition);
+      return GestureDetector(
+        excludeFromSemantics: true,
+        behavior: HitTestBehavior.opaque,
+        onTap: details,
+        onLongPress: actions,
+        onSecondaryTapDown: contextMenu,
+        child: _FeaturedBanner(
+          item: item, index: _currentIndex, count: widget.items.length, autoFocus: isDpad,
+          onPlay: canPlay && item.playAble ? () => item.play(context, ref) : null,
+          onDetails: details, onLongPress: actions, onSecondaryTapDown: contextMenu,
+          onStep: (delta) {
+            setState(() => _currentIndex = (_currentIndex + delta) % widget.items.length);
+            widget.onSelect(_currentItem);
+          },
+        ),
+      );
+    }
 
     return Padding(
       padding: const EdgeInsets.all(16),
@@ -119,8 +161,8 @@ class _FocusedFullBannerState extends ConsumerState<TVSliderBanner> {
         height: widget.maxHeight * 1.3,
         child: FocusButton(
           onTap: () => isDpad ? _currentItem.play(context, ref) : _currentItem.navigateTo(context),
-          onLongPress: () => _showBottomSheet(context, ref),
-          onSecondaryTapDown: (details) => _showContextMenu(context, ref, details.globalPosition),
+          onLongPress: () => _showBottomSheet(context),
+          onSecondaryTapDown: (details) => _showContextMenu(context, details.globalPosition),
           visualizeFocus: false,
           autoFocus: isDpad,
           borderRadius: radius,
@@ -228,35 +270,376 @@ class _FocusedFullBannerState extends ConsumerState<TVSliderBanner> {
     );
   }
 
-  void _showBottomSheet(BuildContext context, WidgetRef ref) {
+  void _showBottomSheet(BuildContext context) {
+    // Capture the item before a dashboard refresh can replace the selection under an open menu.
+    final item = _currentItem;
+    final actions = _actionsFor(item);
     showBottomSheetPill(
       context: context,
-      item: _currentItem,
+      item: item,
       content: (scrollContext, scrollController) => ListView(
         shrinkWrap: true,
         controller: scrollController,
-        children: _currentItem
-            .generateActions(
-              context,
-              ref,
-            )
-            .listTileItems(scrollContext, useIcons: true),
+        children: actions.listTileItems(scrollContext, useIcons: true),
       ),
     );
   }
 
-  Future<void> _showContextMenu(BuildContext context, WidgetRef ref, Offset globalPos) async {
+  Future<void> _showContextMenu(BuildContext context, Offset globalPos) async {
     final position = RelativeRect.fromLTRB(globalPos.dx, globalPos.dy, globalPos.dx, globalPos.dy);
     await showMenu(
       context: context,
       position: position,
-      items: _currentItem
-          .generateActions(
-            context,
-            ref,
-          )
-          .popupMenuItems(useIcons: true),
+      items: _actionsFor(_currentItem).popupMenuItems(useIcons: true),
     );
+  }
+
+  List<ItemAction> _actionsFor(ItemBaseModel item) {
+    final denied = widget.cinematic && ref.read(userProvider)?.policy?.enableMediaPlayback == false;
+    return item.generateActions(
+      context, ref,
+      exclude: {if (denied) ItemActions.play},
+      otherActions: [
+        if (widget.cinematic && !denied && item.playAble && item.progress > 0)
+          ItemActionButton(
+            icon: const Icon(Icons.replay_rounded),
+            label: Text(context.localized.restart),
+            action: () => item.play(context, ref, startPosition: Duration.zero),
+          ),
+      ],
+    );
+  }
+}
+
+class _FeaturedBanner extends StatelessWidget {
+  final ItemBaseModel item;
+  final int index;
+  final int count;
+  final bool autoFocus;
+  final VoidCallback? onPlay;
+  final VoidCallback onDetails;
+  final VoidCallback onLongPress;
+  final GestureTapDownCallback onSecondaryTapDown;
+  final ValueChanged<int> onStep;
+
+  const _FeaturedBanner({
+    required this.item,
+    required this.index,
+    required this.count,
+    required this.autoFocus,
+    required this.onPlay,
+    required this.onDetails,
+    required this.onLongPress,
+    required this.onSecondaryTapDown,
+    required this.onStep,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final strings = context.localized;
+    final material = MaterialLocalizations.of(context);
+    final theme = Theme.of(context);
+    final size = MediaQuery.sizeOf(context);
+    final reduceMotion = MediaQuery.disableAnimationsOf(context);
+    final original = switch (item) {
+      MovieModel(:final originalTitle) || SeriesModel(:final originalTitle) => originalTitle.trim(),
+      _ => '',
+    };
+    final info = item.overview;
+    final genres = info.genres.isNotEmpty ? info.genres : info.genreItems.map((genre) => genre.name);
+    final year = info.productionYear ?? info.yearAired;
+    final minutes = info.runTime?.inMinutes;
+    final metadata = [
+      item.type.label(strings),
+      if (item case EpisodeModel episode) episode.episodeLabel(strings),
+      if (year != null) year.toString(),
+      ...genres.where((name) => name.isNotEmpty).take(2),
+      if (minutes != null && minutes > 0) strings.minutesShort(minutes),
+      if (info.parentalRating?.isNotEmpty == true) info.parentalRating!,
+      if (!item.watched && item.progress > 0 && item.progress < 100)
+        NumberFormat.percentPattern(strings.localeName).format(item.progress / 100)
+      else if (item.watchedState(strings) case PartiallyPlayed(:final label))
+        label
+      else if (item.watched)
+        strings.played,
+    ].join('  ·  ');
+    final controls = Wrap(
+      spacing: 6,
+      runSpacing: 4,
+      children: [
+        if (onPlay != null)
+          _FeaturedButton(
+            key: const ValueKey('tv-feature-play'),
+            label: switch (item) {
+              MovieModel() || EpisodeModel() => item.progress > 0 ? strings.resumeVideo : strings.playLabel,
+              _ => item.playButtonLabel(strings),
+            },
+            icon: Icons.play_arrow_rounded,
+            primary: true,
+            autoFocus: autoFocus,
+            onTap: onPlay!,
+            onLongPress: onLongPress,
+            onSecondaryTapDown: onSecondaryTapDown,
+          ),
+        _FeaturedButton(
+          key: const ValueKey('tv-feature-details'),
+          label: strings.showDetails,
+          icon: Icons.info_outline_rounded,
+          autoFocus: autoFocus && onPlay == null,
+          onTap: onDetails,
+          onLongPress: onLongPress,
+          onSecondaryTapDown: onSecondaryTapDown,
+        ),
+      ],
+    );
+    final pager = Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Semantics(
+          label: material.tabLabel(tabIndex: index + 1, tabCount: count),
+          excludeSemantics: true,
+          child: Text(
+            [index + 1, count].map(material.formatDecimal).join(' / '),
+            style: theme.textTheme.labelLarge?.copyWith(color: Colors.white70),
+          ),
+        ),
+        const SizedBox(width: 8),
+        _FeaturedButton(
+          key: const ValueKey('tv-feature-previous'),
+          label: material.previousPageTooltip,
+          icon: Icons.chevron_left_rounded,
+          iconOnly: true,
+          onTap: () => onStep(-1),
+        ),
+        _FeaturedButton(
+          key: const ValueKey('tv-feature-next'),
+          label: material.nextPageTooltip,
+          icon: Icons.chevron_right_rounded,
+          iconOnly: true,
+          onTap: () => onStep(1),
+        ),
+      ],
+    );
+    final inset = TVSliderBanner.contentInset(size.width);
+    return ConstrainedBox(
+      constraints: BoxConstraints(minHeight: size.height * 0.62),
+      child: Stack(
+        alignment: AlignmentDirectional.bottomStart,
+        children: [
+          Positioned.fill(
+            child: DecoratedBox(
+              decoration: const BoxDecoration(gradient: LinearGradient(colors: [Color(0xFF162625), Color(0xFF253A39)])),
+              child: AnimatedSwitcher(
+                duration: reduceMotion ? Duration.zero : const Duration(milliseconds: 240),
+                layoutBuilder: (current, previous) => Stack(fit: StackFit.expand, children: [...previous, ?current]),
+                child: FladderImage(
+                  key: ValueKey(item.id),
+                  image: item.tvPosterLarge,
+                  alignment: const Alignment(0.20, -0.12),
+                  decodeHeight: (size.height * MediaQuery.devicePixelRatioOf(context)).clamp(520, 1080).round(),
+                  frameBuilder: reduceMotion ? (_, child, _, _) => child : null,
+                  imageErrorBuilder: (_, _, _) => const SizedBox.shrink(),
+                ),
+              ),
+            ),
+          ),
+          const Positioned.fill(
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  begin: AlignmentDirectional.centerStart,
+                  end: AlignmentDirectional.centerEnd,
+                  colors: [Color(0xE804090B), Color(0xA6040A0B), Color(0x1404090B)],
+                  stops: [0, 0.38, 0.82],
+                ),
+              ),
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: Alignment.topCenter,
+                    end: Alignment.bottomCenter,
+                    colors: [Color(0x6604090B), Colors.transparent, Colors.transparent, TVSliderBanner.canvasColor],
+                    stops: [0, 0.27, 0.63, 1],
+                  ),
+                ),
+              ),
+            ),
+          ),
+          Padding(
+            padding: EdgeInsets.fromLTRB(
+              inset,
+              AdaptiveLayout.of(context).topBarHeight + MediaQuery.paddingOf(context).top + 12,
+              inset,
+              12,
+            ),
+            child: LayoutBuilder(
+              builder: (context, bounds) {
+                final narrow = bounds.maxWidth < MediaQuery.textScalerOf(context).scale(535);
+                return Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Container(width: 23, height: 2, color: const Color(0xFF9EE8D3)),
+                        const SizedBox(width: 9),
+                        Flexible(
+                          child: Text(
+                            strings.recommended,
+                            style: theme.textTheme.labelLarge?.copyWith(
+                              color: const Color(0xFFD1EFE4),
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    ConstrainedBox(
+                      constraints: BoxConstraints(maxWidth: bounds.maxWidth * (narrow ? 1 : 0.72)),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Semantics(
+                            header: true,
+                            child: Text(
+                              item.title,
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                              style: theme.textTheme.headlineLarge?.copyWith(
+                                color: Colors.white,
+                                fontWeight: FontWeight.w800,
+                                fontSize: (size.width * 0.053).clamp(34, 95).toDouble(),
+                                height: 1.15,
+                              ),
+                            ),
+                          ),
+                          if (original.isNotEmpty && original != item.title)
+                            Text(
+                              original,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: theme.textTheme.labelLarge?.copyWith(color: Colors.white70, letterSpacing: 2.2),
+                            ),
+                          const SizedBox(height: 8),
+                          Text(
+                            metadata,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: theme.textTheme.bodyMedium?.copyWith(color: const Color(0xFFDFE4E2)),
+                          ),
+                          if (info.summary.isNotEmpty) ...[
+                            const SizedBox(height: 4),
+                            Text(
+                              info.summary,
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                              style: theme.textTheme.bodyLarge?.copyWith(color: Colors.white),
+                            ),
+                          ],
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 10),
+                    if (count <= 1)
+                      controls
+                    else if (narrow)
+                      Column(crossAxisAlignment: CrossAxisAlignment.start, children: [controls, pager])
+                    else
+                      Row(
+                        children: [
+                          Expanded(child: controls),
+                          const SizedBox(width: 8),
+                          pager,
+                        ],
+                      ),
+                  ],
+                );
+              },
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _FeaturedButton extends StatelessWidget {
+  final String label;
+  final IconData icon;
+  final bool iconOnly;
+  final bool primary;
+  final bool autoFocus;
+  final VoidCallback onTap;
+  final VoidCallback? onLongPress;
+  final GestureTapDownCallback? onSecondaryTapDown;
+
+  const _FeaturedButton({
+    super.key,
+    required this.label,
+    required this.icon,
+    required this.onTap,
+    this.iconOnly = false,
+    this.primary = false,
+    this.autoFocus = false,
+    this.onLongPress,
+    this.onSecondaryTapDown,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final radius = BorderRadius.circular(100);
+    final color = primary ? TVSliderBanner.canvasColor : Colors.white;
+    final button = Theme(
+      data: theme.copyWith(colorScheme: theme.colorScheme.copyWith(primary: Colors.white)),
+      child: Semantics(
+        button: true,
+        child: FocusButton(
+          autoFocus: autoFocus,
+          darkOverlay: false,
+          borderRadius: radius,
+          onTap: onTap,
+          onLongPress: onLongPress,
+          onSecondaryTapDown: onSecondaryTapDown,
+          child: Padding(
+            padding: const EdgeInsets.all(5),
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                color: primary ? const Color(0xFFF7FAF8) : const Color(0xE0243031),
+                borderRadius: radius,
+                border: Border.all(color: primary ? Colors.white : Colors.white30),
+              ),
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(minHeight: 40, minWidth: 40),
+                child: Padding(
+                  padding: EdgeInsets.symmetric(horizontal: iconOnly ? 6 : 16, vertical: 6),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Icon(icon, color: color, size: 22, semanticLabel: iconOnly ? label : null),
+                      if (!iconOnly) ...[
+                        const SizedBox(width: 5),
+                        Flexible(
+                          child: Text(
+                            label,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: theme.textTheme.titleMedium?.copyWith(color: color, fontWeight: FontWeight.w700),
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    return iconOnly ? Tooltip(message: label, excludeFromSemantics: true, child: button) : button;
   }
 }
 

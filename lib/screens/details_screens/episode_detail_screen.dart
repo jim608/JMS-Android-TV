@@ -8,6 +8,7 @@ import 'package:intl/intl.dart';
 
 import 'package:fladder/models/item_base_model.dart';
 import 'package:fladder/providers/items/episode_details_provider.dart';
+import 'package:fladder/providers/settings/home_settings_provider.dart';
 import 'package:fladder/providers/user_provider.dart';
 import 'package:fladder/routes/auto_router.gr.dart';
 import 'package:fladder/screens/details_screens/components/media_stream_information.dart';
@@ -47,6 +48,7 @@ class _ItemDetailScreenState extends ConsumerState<EpisodeDetailScreen> {
   @override
   Widget build(BuildContext context) {
     final details = ref.watch(providerInstance);
+    final tv = ref.watch(modernTvInterfaceProvider);
     final seasonDetails = details.series;
     final episodeDetails = details.episode;
     final wrapAlignment =
@@ -77,6 +79,9 @@ class _ItemDetailScreenState extends ConsumerState<EpisodeDetailScreen> {
       content: (detailsContext, padding) => seasonDetails != null && episodeDetails != null
           ? [
               OverviewHeader(
+                summary: tv && episodeDetails.overview.summary.isNotEmpty
+                    ? ExpandingText(text: episodeDetails.overview.summary, showTitle: false)
+                    : null,
                 hasBackdrop: backdropImages?.hasBackdrop == true,
                 name: details.series?.name ?? "",
                 image: seasonDetails.images,
@@ -116,6 +121,9 @@ class _ItemDetailScreenState extends ConsumerState<EpisodeDetailScreen> {
                             .setAsFavorite(!(episodeDetails.userData.isFavourite), episodeDetails.id);
                       },
                       selected: episodeDetails.userData.isFavourite,
+                      label: tv
+                          ? (episodeDetails.userData.isFavourite ? context.localized.removeAsFavorite : context.localized.addAsFavorite)
+                          : null,
                       selectedIcon: IconsaxPlusBold.heart,
                       icon: IconsaxPlusLinear.heart,
                     ),
@@ -179,7 +187,7 @@ class _ItemDetailScreenState extends ConsumerState<EpisodeDetailScreen> {
                       )
                     : null,
               ),
-              if (episodeDetails.overview.summary.isNotEmpty == true)
+              if (!tv && episodeDetails.overview.summary.isNotEmpty)
                 ExpandingText(
                   text: episodeDetails.overview.summary,
                 ).padding(padding),

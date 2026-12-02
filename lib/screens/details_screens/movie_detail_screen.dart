@@ -7,6 +7,7 @@ import 'package:iconsax_plus/iconsax_plus.dart';
 import 'package:fladder/models/item_base_model.dart';
 import 'package:fladder/providers/connectivity_provider.dart';
 import 'package:fladder/providers/items/movies_details_provider.dart';
+import 'package:fladder/providers/settings/home_settings_provider.dart';
 import 'package:fladder/providers/user_provider.dart';
 import 'package:fladder/routes/auto_router.gr.dart';
 import 'package:fladder/screens/details_screens/components/media_stream_information.dart';
@@ -67,6 +68,7 @@ class _ItemDetailScreenState extends ConsumerState<MovieDetailScreen> {
   @override
   Widget build(BuildContext context) {
     final details = ref.watch(providerInstance);
+    final tv = ref.watch(modernTvInterfaceProvider);
     final wrapAlignment = AdaptiveLayout.viewSizeOf(context) != ViewSize.phone
         ? WrapAlignment.start
         : WrapAlignment.center;
@@ -99,6 +101,9 @@ class _ItemDetailScreenState extends ConsumerState<MovieDetailScreen> {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   OverviewHeader(
+                    summary: tv && details.overview.summary.isNotEmpty
+                        ? ExpandingText(text: details.overview.summary, showTitle: false)
+                        : null,
                     hasBackdrop: details.images?.hasBackdrop == true,
                     name: details.name,
                     image: details.images,
@@ -139,6 +144,9 @@ class _ItemDetailScreenState extends ConsumerState<MovieDetailScreen> {
                                 !details.userData.isFavourite, details.id);
                           },
                           selected: details.userData.isFavourite,
+                          label: tv
+                              ? (details.userData.isFavourite ? context.localized.removeAsFavorite : context.localized.addAsFavorite)
+                              : null,
                           selectedIcon: IconsaxPlusBold.heart,
                           icon: IconsaxPlusLinear.heart,
                         ),
@@ -195,7 +203,7 @@ class _ItemDetailScreenState extends ConsumerState<MovieDetailScreen> {
                           )
                         : null,
                   ),
-                  if (details.overview.summary.isNotEmpty == true)
+                  if (!tv && details.overview.summary.isNotEmpty)
                     ExpandingText(
                       text: details.overview.summary,
                     ).padding(padding),

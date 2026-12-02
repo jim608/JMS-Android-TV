@@ -15,6 +15,7 @@ import 'package:fladder/models/items/movie_model.dart';
 import 'package:fladder/models/playback/playback_model.dart';
 import 'package:fladder/models/media_playback_model.dart';
 import 'package:fladder/providers/pip_provider.dart';
+import 'package:fladder/providers/settings/home_settings_provider.dart';
 import 'package:fladder/providers/shared_provider.dart';
 import 'package:fladder/providers/video_player_provider.dart';
 import 'package:fladder/screens/video_player/video_player_controls.dart';
@@ -175,8 +176,10 @@ void main() {
   }
 
   for (final platform in [TargetPlatform.android, TargetPlatform.linux]) {
-    for (final size in [const Size(1280, 800), const Size(1280, 720), const Size(853, 533)]) {
-      testWidgets('actual player controls fit $size on ${platform.name} without a native player', (tester) async {
+    for (final (size, tv) in const [
+      (Size(1280, 800), false), (Size(1280, 720), false), (Size(853, 533), false), (Size(1280, 720), true),
+    ]) {
+      testWidgets('actual player controls fit $size on ${platform.name} without a native player, tv=$tv', (tester) async {
         tester.view.devicePixelRatio = 1;
         tester.view.physicalSize = size;
         addTearDown(tester.view.resetPhysicalSize);
@@ -190,6 +193,7 @@ void main() {
         );
         await tester.pumpWidget(ProviderScope(
           overrides: [
+            modernTvInterfaceProvider.overrideWithValue(tv),
             sharedPreferencesProvider.overrideWithValue(preferences),
             sharedUtilityProvider.overrideWith((ref) => SharedUtility(ref: ref, sharedPreferences: preferences)),
             videoPlayerProvider.overrideWith((ref) => _IdleNotifier(ref)),
@@ -214,7 +218,7 @@ void main() {
             locale: const Locale('en'),
             home: AdaptiveLayout(
               data: AdaptiveLayoutModel(
-                viewSize: ViewSize.tablet,
+                viewSize: tv ? ViewSize.television : ViewSize.tablet,
                 layoutMode: LayoutMode.single,
                 inputDevice: InputDevice.dPad,
                 controllerMode: true,
@@ -233,6 +237,11 @@ void main() {
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 500));
         expect(tester.takeException(), isNull);
+        if (tv) {
+          final title = find.text(item.name);
+          expect(title.hitTestable(), findsOneWidget);
+          expect(tester.getCenter(title).dy, greaterThan(size.height / 2));
+        }
         expect(FocusManager.instance.primaryFocus?.debugLabel, 'Player play/pause');
         // Controller navigation keeps a visible control focused while a movie
         // is playing; the pointer-mode five-second timeout must not hide it.

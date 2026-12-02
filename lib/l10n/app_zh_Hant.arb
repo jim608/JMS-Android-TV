@@ -373,7 +373,7 @@
     "mediaTypePhotoAlbum": "{count, plural, one{相簿} other{相簿}}",
     "mediaTypePlaylist": "{count, plural, one{播放清單} other{播放清單}}",
     "mediaTypeSeason": "{count, plural, one{季} other{季}}",
-    "mediaTypeSeries": "{count, plural, one{節目} other{節目}}",
+    "mediaTypeSeries": "{count, plural, one{影集} other{影集}}",
     "metaDataSavedFor": "{item} 的元數據已儲存",
     "@metaDataSavedFor": {
         "description": "metaDataSavedFor",

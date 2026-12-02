@@ -16,6 +16,7 @@ import 'package:fladder/routes/nested_details_screen.dart';
 import 'package:fladder/screens/shared/media/components/media_play_button.dart';
 import 'package:fladder/util/adaptive_layout/adaptive_layout.dart';
 import 'package:fladder/util/adaptive_layout/adaptive_layout_model.dart';
+import 'package:fladder/util/localization_helper.dart';
 import 'package:fladder/util/poster_defaults.dart';
 import 'package:fladder/widgets/shared/enum_selection.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -50,12 +51,12 @@ class _NoDownloads extends StateNotifier<SyncSettingsModel>
 }
 
 void main() {
-  for (final classic in [false, true]) {
+  for (final (classic, tv) in [(false, false), (true, false), (false, true)]) {
     testWidgets(
-      'phone opens a movie with playback controls, classic=$classic',
+      'opens a movie with playback controls, classic=$classic, tv=$tv',
       (tester) async {
         tester.view.devicePixelRatio = 1;
-        tester.view.physicalSize = const Size(360, 780);
+        tester.view.physicalSize = tv ? const Size(1280, 720) : const Size(360, 780);
         addTearDown(tester.view.reset);
         final movie =
             MovieModel.fromBaseDto(
@@ -117,10 +118,11 @@ void main() {
                 movie.id,
               ).overrideWith(() => _FixtureMovieDetails(movie)),
               classicInterfaceProvider.overrideWithValue(classic),
+              modernTvInterfaceProvider.overrideWithValue(tv),
               syncProvider.overrideWith((_) => _NoDownloads()),
             ],
             child: MaterialApp.router(
-              theme: ThemeData.dark(),
+              theme: tv ? ThemeData.light() : ThemeData.dark(),
               locale: const Locale.fromSubtags(
                 languageCode: 'zh',
                 scriptCode: 'Hant',
@@ -134,14 +136,14 @@ void main() {
                   context,
                 ).copyWith(padding: const EdgeInsets.only(top: 28, bottom: 20)),
                 child: AdaptiveLayout(
-                  data: const AdaptiveLayoutModel(
-                    viewSize: ViewSize.phone,
+                  data: AdaptiveLayoutModel(
+                    viewSize: tv ? ViewSize.television : ViewSize.phone,
                     layoutMode: LayoutMode.single,
-                    inputDevice: InputDevice.touch,
+                    inputDevice: tv ? InputDevice.dPad : InputDevice.touch,
                     platform: TargetPlatform.android,
                     isDesktop: false,
-                    posterDefaults: PosterDefaults(size: 240, ratio: .55),
-                    controller: {},
+                    posterDefaults: const PosterDefaults(size: 240, ratio: .55),
+                    controller: const {},
                     sideBarWidth: 0,
                     topBarHeight: 0,
                     statusBarHeight: 28,
@@ -161,7 +163,13 @@ void main() {
         expect(find.byType(MediaPlayButton).hitTestable(), findsOneWidget);
         expect(find.byType(EnumBox), findsNWidgets(classic ? 3 : 2));
         final titleTop = tester.getTopLeft(find.text('海邊電影院')).dy;
-        if (classic) {
+        if (tv) {
+          final playContext = tester.element(find.byType(MediaPlayButton));
+          expect(Theme.brightnessOf(playContext), Brightness.dark);
+          final favorite = find.text(playContext.localized.addAsFavorite);
+          expect(favorite.hitTestable(), findsOneWidget);
+          expect(tester.getCenter(favorite).dx, greaterThan(tester.getCenter(find.byType(MediaPlayButton)).dx));
+        } else if (classic) {
           expect(titleTop, greaterThan(300));
         } else {
           expect(titleTop, greaterThan(tester.getBottomLeft(find.byType(BackButtonIcon)).dy));

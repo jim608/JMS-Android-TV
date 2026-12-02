@@ -67,8 +67,7 @@ class _NavigationBodyState extends ConsumerState<NavigationBody> {
           child: widget.child,
         );
 
-    final newTVLayout = AdaptiveLayout.viewSizeOf(context) >= ViewSize.television &&
-        ref.watch(clientSettingsProvider.select((value) => value.useTVExpandedLayout));
+    final newTVLayout = AdaptiveLayout.viewSizeOf(context) == ViewSize.television && ref.watch(tvTopNavigationProvider);
 
     return BackIntentDpad(
       child: FocusTraversalGroup(

@@ -5,6 +5,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:fladder/jellyfin/jellyfin_open_api.enums.swagger.dart' as jelly;
 import 'package:fladder/models/item_base_model.dart';
 import 'package:fladder/providers/arguments_provider.dart';
+import 'package:fladder/providers/settings/client_settings_provider.dart';
+import 'package:fladder/providers/settings/home_settings_provider.dart';
 import 'package:fladder/screens/shared/media/poster_widget.dart';
 import 'package:fladder/screens/shared/media/tv_poster_row.dart';
 import 'package:fladder/util/focus_provider.dart';
@@ -21,6 +23,7 @@ class PosterRow extends ConsumerWidget {
   final List<jelly.ImageType>? imagePriority;
   final bool tvMode;
   final bool showSyncStatus;
+  final bool showRemainingTime;
   final double revealAlignment;
   const PosterRow({
     required this.posters,
@@ -32,13 +35,61 @@ class PosterRow extends ConsumerWidget {
     this.imagePriority,
     this.tvMode = false,
     this.showSyncStatus = false,
+    this.showRemainingTime = false,
     this.revealAlignment = 0.5,
     super.key,
   });
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final dominantRatio = collectionAspectRatio ?? posters.getMostCommonType.aspectRatio;
+    final modernTv = ref.watch(modernTvInterfaceProvider);
+    if (modernTv && posters.isEmpty) return const SizedBox.shrink();
+    late final type = posters.getMostCommonType;
+    final autoFocus = ref.read(argumentsStateProvider).htpcMode && FocusProvider.autoFocusOf(context);
+    if (modernTv &&
+        const {
+          FladderItemType.movie,
+          FladderItemType.series,
+          FladderItemType.season,
+          FladderItemType.episode,
+          FladderItemType.video,
+        }.contains(type)) {
+      final posterSize = ref.watch(clientSettingsProvider.select((settings) => settings.posterSize));
+      return LayoutBuilder(
+        builder: (context, constraints) {
+          final viewport = constraints.hasBoundedWidth ? constraints.maxWidth : MediaQuery.sizeOf(context).width;
+          final available = (viewport - contentPadding.horizontal).clamp(1.0, double.infinity);
+          final columns = (available / 220).floor().clamp(1, 4);
+          final width = ((available - (columns - 1) * 8) / columns * posterSize).clamp(1.0, available);
+          final scaler = MediaQuery.textScalerOf(context);
+          final height = width * 9 / 16 + scaler.scale(18) * 1.25 + scaler.scale(15) * 1.3 + 18;
+          return HorizontalList<ItemBaseModel>(
+            autoFocus: autoFocus,
+            label: label.isNotEmpty ? label : null,
+            contentPadding: contentPadding,
+            onLabelClick: onLabelClick,
+            items: posters,
+            height: height + contentPadding.vertical,
+            dominantRatio: width / height,
+            itemWidthBuilder: (_) => width,
+            revealAlignment: revealAlignment,
+            itemBuilder: (context, index) {
+              final poster = posters[index];
+              return TVLandscapePoster(
+                key: ValueKey(poster.id),
+                poster: poster,
+                width: width,
+                imagePriority: imagePriority,
+                showSyncStatus: showSyncStatus,
+                showRemainingTime: showRemainingTime,
+                onFocused: onFocused,
+              );
+            },
+          );
+        },
+      );
+    }
+    final dominantRatio = collectionAspectRatio ?? type.aspectRatio;
     if (tvMode) {
       return TVPosterRow(
         posters: posters,
@@ -47,13 +98,13 @@ class PosterRow extends ConsumerWidget {
         contentPadding: contentPadding,
         onLabelClick: onLabelClick,
         onFocused: onFocused,
-        autoFocus: ref.read(argumentsStateProvider).htpcMode ? FocusProvider.autoFocusOf(context) : false,
+        autoFocus: autoFocus,
       );
     }
     return HorizontalList(
       contentPadding: contentPadding,
       label: label,
-      autoFocus: ref.read(argumentsStateProvider).htpcMode ? FocusProvider.autoFocusOf(context) : false,
+      autoFocus: autoFocus,
       onLabelClick: onLabelClick,
       dominantRatio: dominantRatio,
       items: posters,
