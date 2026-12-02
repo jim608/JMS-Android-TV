@@ -193,7 +193,7 @@ fun CustomVideoControls(
 
                     Key.MediaPlayPause -> {
                         player?.let {
-                            if (it.isPlaying) {
+                            if (it.playWhenReady) {
                                 it.pause()
                                 updateLastInteraction()
                             } else {
@@ -507,7 +507,7 @@ fun PlaybackButtons(
     val nextVideo = playbackData?.nextVideo
     val previousVideo = playbackData?.previousVideo
 
-    val isPlaying = state?.playing ?: false
+    val isPlaying = state?.playWhenReady ?: state?.playing ?: false
     var playFocused by remember { mutableStateOf(false) }
 
     val isTVMode by VideoPlayerObject.implementation.isTVMode.collectAsState(false)
@@ -571,7 +571,7 @@ fun PlaybackButtons(
             backgroundColor = if (modernTvHud) Color.White.copy(alpha = 0.9f) else Color.White.copy(alpha = 0.1f),
             foreGroundColor = if (modernTvHud) Color.Black else Color.White,
             onClick = {
-                if (player.isPlaying) {
+                if (player.playWhenReady) {
                     player.pause()
                     onPause()
                 } else {

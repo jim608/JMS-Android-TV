@@ -53,6 +53,14 @@ class _NoOfflineItem extends StateNotifier<SyncSettingsModel>
   Future<SyncedItem?> getSyncedItem(String? id) async => null;
 }
 
+class _SessionUser extends User {
+  _SessionUser(this.initial);
+  final AccountModel initial;
+  @override
+  AccountModel build() => initial;
+  void switchTo(AccountModel account) => state = account;
+}
+
 class _Item extends Fake implements ItemBaseModel {
   _Item(this.streams);
   final MediaStreamsModel streams;
@@ -65,6 +73,8 @@ class _Item extends Fake implements ItemBaseModel {
       null);
   @override
   String get id => 'movie';
+  @override
+  FladderItemType get type => FladderItemType.movie;
   @override
   MediaStreamsModel get streamModel => streams;
   @override
@@ -113,7 +123,7 @@ class _Loader extends VideoPlayerNotifier {
     state = wrapper;
   }
 
-  set wrapper(_Wrapper wrapper) => state = wrapper;
+  set wrapper(MediaControlsWrapper wrapper) => state = wrapper;
 
 
   final loaded = <PlaybackModel>[];
@@ -125,6 +135,10 @@ class _Loader extends VideoPlayerNotifier {
       {bool playWhenReady = true,
       bool Function()? isCurrent,
       PlaybackAttemptRef? diagnosticAttempt}) async {
+    if (state is _ReloadWrapper) {
+      return super.loadPlaybackItem(model, startPosition,
+          playWhenReady: playWhenReady, isCurrent: isCurrent, diagnosticAttempt: diagnosticAttempt);
+    }
     ownership = isCurrent;
     this.playWhenReady = playWhenReady;
     requestedStartPosition = startPosition;
@@ -133,7 +147,25 @@ class _Loader extends VideoPlayerNotifier {
   }
 }
 
+class _ReloadWrapper extends MediaControlsWrapper {
+  _ReloadWrapper(Ref ref) : super(ref: ref);
+
+  final opens = <({PlaybackModel model, Duration position, bool play})>[];
+  @override
+  bool get hasPlayer => true;
+  @override
+  Future<void> loadVideo(PlaybackModel model, Duration position, bool play, {bool Function()? isCurrent}) async {
+    opens.add((model: model, position: position, play: play));
+  }
+  @override
+  Future<void> play({bool userInitiated = true}) async {}
+}
+
 class _Wrapper extends Fake implements MediaControlsWrapper {
+  @override
+  PlayerOptions get backend => PlayerOptions.libMPV;
+  @override
+  bool? get nativePlayWhenReady => null;
   @override
   Future<void> dispose() async {}
 
@@ -205,7 +237,7 @@ void main() {
             token: 'synthetic', url: 'https://fixture.invalid'));
     container = ProviderContainer.test(overrides: [
       jellyApiProvider.overrideWithValue(api),
-      userProvider.overrideWithValue(account),
+      userProvider.overrideWith(() => _SessionUser(account)),
       serverUrlProvider.overrideWith((ref) => 'https://fixture.invalid'),
       syncProvider.overrideWith((ref) => _NoOfflineItem()),
       connectivity.offlineStateProvider.overrideWithValue(false),
@@ -349,7 +381,7 @@ void main() {
     expect(api.requests.single.subtitleStreamIndex, 47);
   });
 
-  for (final invalidation in ['model', 'player', 'stop', 'room']) {
+  for (final invalidation in ['model', 'player', 'stop', 'room', 'account', 'server']) {
     test('late reload response cannot reopen after $invalidation changes',
         () async {
       api.sources = [sourceB];
@@ -369,6 +401,13 @@ void main() {
           break;
         case 'room':
           wrapper.roomActive = true;
+          break;
+        case 'account':
+        case 'server':
+          final account = container.read(userProvider)!;
+          (container.read(userProvider.notifier) as _SessionUser).switchTo(invalidation == 'account'
+              ? account.copyWith(id: 'other-account')
+              : account.copyWith(credentials: account.credentials.copyWith(url: 'https://other.invalid')));
           break;
       }
       api.pending!.complete(Response(
@@ -394,6 +433,45 @@ void main() {
     container.read(playBackModel.notifier).state = authorized.copyWith();
     expect(loader.ownership!(), isFalse);
   });
+
+  test('transcode subtitle reload opens after the internal stop clears the old model', () async {
+    final player = _ReloadWrapper(ref);
+    loader.wrapper = player;
+    api.sources = [source('B', 'Hant', transcode: true)];
+    final model = (await initial())!;
+    container.read(playBackModel.notifier).state = model;
+    final published = <PlaybackModel?>[];
+    container.listen(playBackModel, (_, next) => published.add(next));
+    await helper.shouldReload(model);
+    expect(published, contains(null));
+    expect(player.opens, hasLength(1));
+    expect(player.opens.single.model, same(container.read(playBackModel)));
+    expect(player.opens.single.position, const Duration(seconds: 5));
+    expect(player.opens.single.play, isTrue);
+  });
+
+  for (final cancel in ['stop', 'replacement']) {
+    test('a $cancel during the subtitle reload handoff still prevents the open', () async {
+      final player = _ReloadWrapper(ref);
+      loader.wrapper = player;
+      api.sources = [source('B', 'Hant', transcode: true)];
+      final model = (await initial())! as TranscodePlaybackModel;
+      container.read(playBackModel.notifier).state = model;
+      var cleared = false;
+      container.listen(playBackModel, (_, next) {
+        if (next != null) return;
+        cleared = true;
+        if (cancel == 'stop') {
+          unawaited(player.stop(preserveSleepTimer: true));
+        } else {
+          container.read(playBackModel.notifier).state = model.copyWith();
+        }
+      });
+      await helper.shouldReload(model);
+      expect(cleared, isTrue);
+      expect(player.opens, isEmpty);
+    });
+  }
 
   test('subtitle transcode reload preserves a paused playback request',
       () async {

@@ -134,6 +134,11 @@ class VideoPlayerImplementation(
                 player?.playWhenReady = false
                 player?.stop()
                 player?.clearMediaItems()
+                playbackData.value?.let { data ->
+                    if (data.defaultSubtrack < 0 || data.subtitleTracks.any { it.index == data.defaultSubtrack && it.serverRendered == true }) {
+                        player?.clearSubtitleTrack()
+                    }
+                }
                 player?.setMediaItem(mediaItem)
                 player?.prepare()
                 if (player != null && newOccurrence) beginPlaybackOccurrence()

@@ -23,6 +23,15 @@ class SubtitleTrackMappingTest {
     }
 
     @Test
+    fun serverBurnedTrackNeverMatchesALocalTextGroupOrChangesItsEmbeddedOrdinal() {
+        val burned = ass.copy(external = false, url = null, serverRendered = true)
+        val subtitles = listOf(off, burned, embedded)
+        val container = group(0, "0:3")
+        assertNull(listOf(container).findSubtitleTrack(subtitles, burned.index))
+        assertEquals(container, listOf(container).findSubtitleTrack(subtitles, embedded.index))
+    }
+
+    @Test
     fun switchingTracksUsesTheirStreamIdsEvenWhenTheMergedGroupsHaveIdenticalLabelsInADifferentOrder() {
         val subRipGroup = group(0, "1:${srt.externalFormatId}")
         val embeddedGroup = group(1, "0:3")

@@ -27,8 +27,9 @@ private val InternalTrack.externalId: String?
 internal fun List<InternalTrack>.findSubtitleTrack(subtitles: List<SubtitleTrack>, selected: Long): InternalTrack? {
     if (selected < 0) return null
     val subtitle = subtitles.firstOrNull { it.index == selected } ?: return null
+    if (subtitle.serverRendered == true) return null
     if (subtitle.external) return firstOrNull { it.externalId == subtitle.externalFormatId }
-    val ordinal = subtitles.filter { it.index >= 0 && !it.external }.indexOf(subtitle)
+    val ordinal = subtitles.filter { it.index >= 0 && !it.external && it.serverRendered != true }.indexOf(subtitle)
     return asSequence().filter { it.externalId == null }.elementAtOrNull(ordinal)
 }
 

@@ -754,11 +754,9 @@ class PlaybackModelHelper {
           newStreamModel?.subStreams,
           newStreamModel?.defaultSubStreamIndex);
 
-//Native player does not allow for loading external subtitles with transcoding
       final isNativePlayer =
           videoPlayerSettings.wantedPlayer == PlayerOptions.nativePlayer;
-      final isExternalSub =
-          newStreamModel?.currentSubStream?.isExternal == true;
+      final selectedSubtitle = newStreamModel?.subStreams.firstWhereOrNull((stream) => stream.index == subStreamIndex);
 
       final requestedBitrate =
           qualityOptions.enabledFirst.keys.firstOrNull?.bitRate;
@@ -787,7 +785,7 @@ class PlaybackModelHelper {
         userId: userId,
         enableDirectPlay: type != PlaybackType.transcode,
         enableDirectStream: type != PlaybackType.transcode,
-        alwaysBurnInSubtitleWhenTranscoding: isNativePlayer && isExternalSub,
+        alwaysBurnInSubtitleWhenTranscoding: isNativePlayer && selectedSubtitle?.isBitmapSubtitle == true,
         maxStreamingBitrate: requestedBitrate,
         mediaSourceId: newStreamModel?.currentVersionStream?.id,
       );
@@ -1069,9 +1067,9 @@ class PlaybackModelHelper {
 
     final item = playbackModel.item;
 
-    final userId = ref.read(userProvider)?.id;
-    if (userId?.isEmpty == true) return;
-
+    final ownerAccount = ref.read(userProvider);
+    if (ownerAccount == null || ownerAccount.id.isEmpty) return;
+    final userId = ownerAccount.id;
     final ownerModel = ref.read(playBackModel);
     final ownerPlayer = ref.read(videoPlayerProvider);
     if (!identical(ownerModel, playbackModel) || ownerPlayer.syncPlayActive) {
@@ -1084,7 +1082,11 @@ class PlaybackModelHelper {
     PlaybackModel? authorizedReplacement;
     bool stillOwnsPlayback({bool allowReplacement = false}) {
       final currentModel = ref.read(playBackModel);
-      return identical(ref.read(videoPlayerProvider), ownerPlayer) &&
+      final account = ref.read(userProvider);
+      return account != null &&
+          ownerAccount.sameIdentity(account) &&
+          ownerAccount.credentials.url == account.credentials.url &&
+          identical(ref.read(videoPlayerProvider), ownerPlayer) &&
           (reportingCapture?.isCurrent ?? true) &&
           (ownerRenderer == null ||
               ownerPlayer.rendererGeneration == ownerRenderer) &&
@@ -1094,7 +1096,8 @@ class PlaybackModelHelper {
           (identical(currentModel, ownerModel) ||
               (allowReplacement &&
                   authorizedReplacement != null &&
-                  identical(currentModel, authorizedReplacement)));
+                  (identical(currentModel, authorizedReplacement) ||
+                      (currentModel == null && ownerPlayer.clearedForNextOpen(playbackModel)))));
     }
 
     final currentPosition =
@@ -1121,6 +1124,9 @@ class PlaybackModelHelper {
       enableDirectStream: true,
       subtitleStreamIndex: subIndex,
       enableTranscoding: true,
+      alwaysBurnInSubtitleWhenTranscoding: ownerPlayer.backend == PlayerOptions.nativePlayer
+          ? playbackModel.subStreams?.firstWhereOrNull((stream) => stream.index == subIndex)?.isBitmapSubtitle == true
+          : null,
       autoOpenLiveStream: true,
       deviceProfile: ref.read(videoProfileProvider),
       userId: userId,
@@ -1230,8 +1236,7 @@ class PlaybackModelHelper {
       // A pause or seek while negotiation was pending is newer user intent.
       final reloadPosition =
           ref.read(mediaPlaybackProvider.select((value) => value.position));
-      final reloadPlaying =
-          ref.read(mediaPlaybackProvider.select((value) => value.playing));
+      final reloadPlaying = ownerPlayer.nativePlayWhenReady ?? ref.read(mediaPlaybackProvider).playing;
       await ref.read(videoPlayerProvider.notifier).loadPlaybackItem(
           newModel, reloadPosition,
           playWhenReady: reloadPlaying,

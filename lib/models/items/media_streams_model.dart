@@ -366,6 +366,9 @@ class SubStreamModel extends AudioAndSubStreamModel {
   String title;
   String? url;
   bool supportsExternalStream;
+  final SubtitleDeliveryMethod? deliveryMethod;
+  bool get isBitmapSubtitle => const {'pgs', 'pgssub', 'hdmv_pgs_subtitle', 'dvdsub', 'dvd_subtitle', 'vobsub',
+    'dvbsub', 'dvb_subtitle', 'xsub'}.contains(codec.trim().toLowerCase());
   SubStreamModel({
     required super.name,
     required this.id,
@@ -378,6 +381,7 @@ class SubStreamModel extends AudioAndSubStreamModel {
     required super.isExternal,
     required super.index,
     this.supportsExternalStream = false,
+    this.deliveryMethod,
   });
 
   SubStreamModel.no({
@@ -392,6 +396,7 @@ class SubStreamModel extends AudioAndSubStreamModel {
     super.isExternal = false,
     super.index = -1,
     this.supportsExternalStream = false,
+    this.deliveryMethod,
   });
 
   String label(BuildContext context) {
@@ -426,6 +431,7 @@ class SubStreamModel extends AudioAndSubStreamModel {
       codec: stream.codec ?? "",
       id: stream.hashCode.toString(),
       supportsExternalStream: stream.supportsExternalStream ?? false,
+      deliveryMethod: stream.deliveryMethod,
       url: subStreamUrl,
       isExternal: stream.isExternal ?? false,
       index: stream.index ?? -1,
@@ -453,6 +459,7 @@ class SubStreamModel extends AudioAndSubStreamModel {
       language: language ?? this.language,
       url: url != null ? url() : this.url,
       supportsExternalStream: supportsExternalStream ?? this.supportsExternalStream,
+      deliveryMethod: deliveryMethod,
       codec: codec ?? this.codec,
       isDefault: isDefault ?? this.isDefault,
       isExternal: isExternal ?? this.isExternal,
@@ -469,6 +476,7 @@ class SubStreamModel extends AudioAndSubStreamModel {
       'language': language,
       'url': url,
       'supportsExternalStream': supportsExternalStream,
+      if (deliveryMethod != null) 'deliveryMethod': deliveryMethod!.value,
       'codec': codec,
       'isExternal': isExternal,
       'isDefault': isDefault,
@@ -485,6 +493,8 @@ class SubStreamModel extends AudioAndSubStreamModel {
       language: map['language'] ?? '',
       url: map['url'],
       supportsExternalStream: map['supportsExternalStream'] ?? false,
+      deliveryMethod: map['deliveryMethod'] == null ? null :
+          SubtitleDeliveryMethod.values.firstWhereOrNull((method) => method.value == map['deliveryMethod']),
       codec: map['codec'] ?? '',
       isDefault: map['isDefault'] ?? false,
       isExternal: map['isExternal'] ?? false,

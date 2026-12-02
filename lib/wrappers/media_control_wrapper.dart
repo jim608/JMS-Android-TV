@@ -82,6 +82,10 @@ class MediaControlsWrapper extends BaseAudioHandler
   int _videoLoadGeneration = 0;
   int _playbackStopEpoch = 0;
   bool _internalPlaybackStop = false;
+  // A guarded reload must recognize its own old-model -> null transition before publishing the new stream.
+  WeakReference<PlaybackModel>? _modelClearedForOpen;
+
+  bool clearedForNextOpen(PlaybackModel model) => identical(_modelClearedForOpen?.target, model);
 
   int get playbackStopEpoch => _playbackStopEpoch;
   int get rendererGeneration => _setupGeneration;
@@ -116,6 +120,7 @@ class MediaControlsWrapper extends BaseAudioHandler
       .where((event) => event.isCurrent())
       .map((event) => event.state);
   PlayerState? get lastState => _player?.lastState;
+  bool? get nativePlayWhenReady => _player is NativePlayer ? (_player as NativePlayer).playWhenReady : null;
   SyncPlayPlayerCommands? _syncPlayCommands;
   int _syncPlayBindingEpoch = 0;
   SyncPlayPlayerCommands? get syncPlayCommands => _syncPlayCommands;
@@ -393,6 +398,7 @@ class MediaControlsWrapper extends BaseAudioHandler
   Future<void> loadVideo(PlaybackModel model, Duration startPosition, bool play,
       {bool Function()? isCurrent}) async {
     if (!(isCurrent?.call() ?? true)) return;
+    _modelClearedForOpen = null;
     final player = _player;
     if (player == null) {
       _markPlayerFailure();
@@ -1025,6 +1031,8 @@ class MediaControlsWrapper extends BaseAudioHandler
 
   Future<void> _performLocalStop(
       {required bool preserveSleepTimer, required bool reportProgress}) async {
+    final preparingToOpen = _internalPlaybackStop;
+    _modelClearedForOpen = null;
     final stopGeneration = ++_videoLoadGeneration;
     if (!preserveSleepTimer) ref.read(sleepTimerProvider).endSession();
     final playbackModel = ref.read(playBackModel);
@@ -1104,6 +1112,9 @@ class MediaControlsWrapper extends BaseAudioHandler
       return;
     }
 
+    if (preparingToOpen && playbackModel != null) {
+      _modelClearedForOpen = WeakReference(playbackModel);
+    }
     ref.read(playBackModel.notifier).update((_) => null);
 
     ref

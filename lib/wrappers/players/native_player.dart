@@ -3,6 +3,7 @@ import 'dart:typed_data';
 
 import 'package:material_ui/material_ui.dart';
 
+import 'package:fladder/jellyfin/jellyfin_open_api.enums.swagger.dart' show SubtitleDeliveryMethod;
 import 'package:fladder/models/items/media_streams_model.dart';
 import 'package:fladder/models/playback/direct_playback_model.dart';
 import 'package:fladder/models/playback/offline_playback_model.dart';
@@ -16,7 +17,42 @@ import 'package:fladder/wrappers/players/player_states.dart';
 
 bool nativeActivityStarted = false;
 
+List<SubtitleTrack> nativeSubtitleTracks(PlaybackModel model) {
+  final transcoded = model.isServerTranscoded;
+  final url = transcoded ? Uri.tryParse(model.media?.url ?? '') : null;
+  final query = {
+    for (final entry in (url?.queryParameters ?? const <String, String>{}).entries)
+      entry.key.toLowerCase(): entry.value,
+  };
+  final encodedIndex = query['subtitlemethod']?.toLowerCase() == 'encode'
+      ? int.tryParse(query['subtitlestreamindex'] ?? '') ?? model.mediaStreams?.defaultSubStreamIndex
+      : null;
+  return (model.subStreams ?? []).map((sub) {
+    final delivery = transcoded ? sub.deliveryMethod : null;
+    final inStream = delivery == SubtitleDeliveryMethod.embed || delivery == SubtitleDeliveryMethod.hls;
+    final bitmapNeedsServer = sub.isBitmapSubtitle &&
+        !inStream &&
+        (transcoded || (model is DirectPlaybackModel && sub.isExternal));
+    final onServer = sub.index >= 0 &&
+        (sub.index == encodedIndex ||
+            delivery == SubtitleDeliveryMethod.encode ||
+            delivery == SubtitleDeliveryMethod.drop ||
+            bitmapNeedsServer);
+    final sidecar = !onServer && !inStream && (delivery == SubtitleDeliveryMethod.$external || sub.isExternal);
+    return SubtitleTrack(
+      name: sub.displayTitle,
+      languageCode: sub.language,
+      codec: sub.codec,
+      index: sub.index,
+      external: sidecar,
+      url: sidecar ? sub.url : null,
+      serverRendered: onServer,
+    );
+  }).toList();
+}
+
 class NativePlayer extends BasePlayer implements VideoPlayerListenerCallback {
+  bool? playWhenReady;
   final player = VideoPlayerApi();
   final activity = NativeVideoActivity();
 
@@ -36,8 +72,10 @@ class NativePlayer extends BasePlayer implements VideoPlayerListenerCallback {
   }
 
   @override
-  Future<void> loadVideo(String url, bool play, {Duration startPosition = Duration.zero}) async =>
-      player.open(url, play);
+  Future<void> loadVideo(String url, bool play, {Duration startPosition = Duration.zero}) async {
+    playWhenReady = play;
+    await player.open(url, play);
+  }
 
   @override
   Future<StartResult> open(BuildContext newContext) async {
@@ -48,6 +86,7 @@ class NativePlayer extends BasePlayer implements VideoPlayerListenerCallback {
   @override
   Future<void> pause() async {
     await player.pause();
+    playWhenReady = false;
     lastState = lastState.update(playing: false);
     _stateController.add(lastState);
   }
@@ -55,16 +94,17 @@ class NativePlayer extends BasePlayer implements VideoPlayerListenerCallback {
   @override
   Future<void> play() async {
     await player.play();
+    playWhenReady = true;
     lastState = lastState.update(playing: true);
     _stateController.add(lastState);
   }
 
   @override
   Future<void> playOrPause() async {
-    if (lastState.playing) {
-      return player.pause();
+    if (playWhenReady ?? lastState.playing) {
+      return pause();
     } else {
-      return player.play();
+      return play();
     }
   }
 
@@ -110,6 +150,7 @@ class NativePlayer extends BasePlayer implements VideoPlayerListenerCallback {
 
   @override
   Future<void> onPlaybackStateChanged(PlaybackState state) async {
+    playWhenReady = state.playWhenReady;
     lastState = lastState.update(
       playing: state.playing,
       position: Duration(milliseconds: state.position),
@@ -164,20 +205,8 @@ class NativePlayer extends BasePlayer implements VideoPlayerListenerCallback {
               )
               .toList() ??
           [],
-      defaultSubtrack: model.mediaStreams?.defaultSubStreamIndex ?? 1,
-      subtitleTracks: model.subStreams
-              ?.map(
-                (sub) => SubtitleTrack(
-                  name: sub.displayTitle,
-                  languageCode: sub.language,
-                  codec: sub.codec,
-                  index: sub.index,
-                  external: sub.isExternal,
-                  url: sub.url,
-                ),
-              )
-              .toList() ??
-          [],
+      defaultSubtrack: model.mediaStreams?.defaultSubStreamIndex ?? -1,
+      subtitleTracks: nativeSubtitleTracks(model),
       segments: model.mediaSegments?.segments
               .where((segment) => segment.explicitBounds)
               .map(

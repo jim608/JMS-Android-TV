@@ -131,6 +131,7 @@ class SubtitleTrack {
   final int index;
   final bool external;
   final String? url;
+  final bool? serverRendered;
 
   const SubtitleTrack({
     required this.name,
@@ -139,6 +140,7 @@ class SubtitleTrack {
     required this.index,
     required this.external,
     required this.url,
+    this.serverRendered,
   });
 }
 
@@ -232,6 +234,7 @@ class PlaybackState {
   final bool buffering;
   final bool completed;
   final bool failed;
+  final bool? playWhenReady;
 
   const PlaybackState({
     required this.position,
@@ -241,6 +244,7 @@ class PlaybackState {
     required this.buffering,
     required this.completed,
     required this.failed,
+    this.playWhenReady,
   });
 }
 

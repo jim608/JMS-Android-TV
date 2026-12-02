@@ -1,5 +1,6 @@
 package nl.jknaapen.fladder.composables.dialogs
 
+import PlaybackType
 import androidx.annotation.OptIn
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -34,6 +35,7 @@ fun SubtitlePicker(
     val selectedIndex by VideoPlayerObject.currentSubtitleTrackIndex.collectAsState()
     val subTitles by VideoPlayerObject.subtitleTracks.collectAsState(emptyList())
     val internalSubTracks by VideoPlayerObject.exoSubTracks.collectAsState(emptyList())
+    val playback by VideoPlayerObject.implementation.playbackData.collectAsState()
 
     if (subTitles.isEmpty()) return
 
@@ -72,8 +74,11 @@ fun SubtitlePicker(
                             .fillMaxWidth()
                             .focusRequester(focusRequesters[serverSub]!!),
                         onClick = {
-                            if (isOffTrack) {
-                                VideoPlayerObject.setSubtitleTrackIndex(-1)
+                            // Transcoded VOD renegotiates the HLS stream, which may still contain the prior burned caption.
+                            if (playback?.mediaInfo?.playbackType == PlaybackType.TRANSCODED) {
+                                VideoPlayerObject.setSubtitleTrackIndex(serverSub.index.toInt())
+                            } else if (isOffTrack || serverSub.serverRendered == true) {
+                                VideoPlayerObject.setSubtitleTrackIndex(serverSub.index.toInt())
                                 player.clearSubtitleTrack()
                             } else {
                                 val internalSubTrack = internalSubTracks.findSubtitleTrack(subTitles, serverSub.index)

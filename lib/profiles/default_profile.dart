@@ -28,7 +28,15 @@ DeviceProfile defaultProfile(PlayerOptions player) => kIsWeb
 // Keep the existing MPV/MDK negotiation unchanged. Native/TV has no verified
 // display/tone-mapping contract, so it advertises a required SDR input range.
 // A server accepting this profile still does not prove that its output is SDR.
-final _nativeSdrProfile = _defaultNonWebProfile.copyWith(codecProfiles: const [
+final _nativeSdrProfile = _defaultNonWebProfile.copyWith(subtitleProfiles: const [
+  SubtitleProfile(format: 'vtt', method: SubtitleDeliveryMethod.$external),
+  SubtitleProfile(format: 'srt', method: SubtitleDeliveryMethod.$external),
+  SubtitleProfile(format: 'ass', method: SubtitleDeliveryMethod.$external),
+  SubtitleProfile(format: 'ssa', method: SubtitleDeliveryMethod.$external),
+  SubtitleProfile(format: 'pgssub', method: SubtitleDeliveryMethod.encode),
+  SubtitleProfile(format: 'dvdsub', method: SubtitleDeliveryMethod.encode),
+  SubtitleProfile(format: 'dvbsub', method: SubtitleDeliveryMethod.encode),
+], codecProfiles: const [
   CodecProfile(
     type: CodecType.video,
     conditions: [

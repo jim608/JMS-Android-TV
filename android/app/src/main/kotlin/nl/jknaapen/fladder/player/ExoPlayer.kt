@@ -141,6 +141,7 @@ internal fun ExoPlayer(
                 buffered = exoPlayer.bufferedPosition,
                 duration = exoPlayer.duration,
                 playing = exoPlayer.isPlaying,
+                playWhenReady = exoPlayer.playWhenReady,
                 buffering = exoPlayer.playbackState == Player.STATE_BUFFERING,
                 completed = exoPlayer.playbackState == Player.STATE_ENDED,
                 failed = exoPlayer.playbackState == Player.STATE_IDLE
@@ -177,6 +178,7 @@ internal fun ExoPlayer(
                         buffered = exoPlayer.bufferedPosition,
                         duration = exoPlayer.duration,
                         playing = exoPlayer.isPlaying,
+                        playWhenReady = exoPlayer.playWhenReady,
                         buffering = playbackState == Player.STATE_BUFFERING,
                         completed = playbackState == Player.STATE_ENDED,
                         failed = playbackState == Player.STATE_IDLE
@@ -189,6 +191,7 @@ internal fun ExoPlayer(
                 if (events.containsAny(
                         Player.EVENT_POSITION_DISCONTINUITY,
                         Player.EVENT_IS_PLAYING_CHANGED,
+                        Player.EVENT_PLAY_WHEN_READY_CHANGED,
                         Player.EVENT_TIMELINE_CHANGED,
                     )
                 ) {

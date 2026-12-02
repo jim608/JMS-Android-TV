@@ -79,7 +79,7 @@ object VideoPlayerObject {
 
     val hasSubtracks: Flow<Boolean> =
         combine(subtitleTracks, exoSubTracks.asStateFlow()) { sub, exo ->
-            sub.isNotEmpty() && exo.isNotEmpty()
+            sub.any { it.serverRendered == true } || (sub.isNotEmpty() && exo.isNotEmpty())
         }
 
     val hasAudioTracks: Flow<Boolean> =
