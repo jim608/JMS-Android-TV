@@ -5,6 +5,7 @@ import 'package:collection/collection.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:iconsax_plus/iconsax_plus.dart';
 
+import 'package:fladder/models/item_base_model.dart';
 import 'package:fladder/models/settings/client_settings_model.dart';
 import 'package:fladder/providers/settings/client_settings_provider.dart';
 import 'package:fladder/providers/settings/home_settings_provider.dart';
@@ -54,20 +55,27 @@ class TopNavigationBar extends ConsumerStatefulWidget {
 
 class _TopNavigationBarState extends ConsumerState<TopNavigationBar> {
   final _contentGate = FocusNode(canRequestFocus: false, skipTraversal: true);
-  final _homeTab = FocusNode(debugLabel: 'TV home tab');
+  final _tabFocus = {
+    DashboardRoute.name: FocusNode(debugLabel: 'TV home tab'),
+    FavouritesRoute.name: FocusNode(debugLabel: 'TV favorites tab'),
+    FladderItemType.movie.name: FocusNode(debugLabel: 'TV movies tab'),
+    FladderItemType.series.name: FocusNode(debugLabel: 'TV series tab'),
+  };
 
   @override
   void didUpdateWidget(TopNavigationBar oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.currentLocation != widget.currentLocation && widget.currentLocation == DashboardRoute.name &&
         !_contentGate.descendantsAreFocusable && topBarNode.hasFocus) {
-      _homeTab.requestFocus();
+      _tabFocus[DashboardRoute.name]!.requestFocus();
     }
   }
 
   @override
   void dispose() {
-    _homeTab.dispose();
+    for (final node in _tabFocus.values) {
+      node.dispose();
+    }
     _contentGate.dispose();
     super.dispose();
   }
@@ -340,12 +348,13 @@ class _TopNavigationBarState extends ConsumerState<TopNavigationBar> {
             }
           },
           child: TvNavigationTabs(
-            homeFocus: _homeTab,
+            focusNodes: _tabFocus,
             destinations: widget.destinations,
             currentIndex: widget.currentIndex,
             selectedType: selectedType,
             onNavigate: (route) {
               final router = context.router;
+              _contentGate.descendantsAreFocusable = false;
               if (router.current.name == route.routeName && router.current.args == route.args) return;
               _lastContentFocus = null;
               if (route is DashboardRoute) {

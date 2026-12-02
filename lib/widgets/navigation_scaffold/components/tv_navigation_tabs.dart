@@ -9,7 +9,7 @@ import 'package:fladder/widgets/navigation_scaffold/components/destination_model
 class TvNavigationTabs extends StatelessWidget {
   const TvNavigationTabs({
     required this.destinations,
-    required this.homeFocus,
+    required this.focusNodes,
     required this.currentIndex,
     required this.selectedType,
     required this.onNavigate,
@@ -17,7 +17,7 @@ class TvNavigationTabs extends StatelessWidget {
   });
 
   final List<DestinationModel> destinations;
-  final FocusNode homeFocus;
+  final Map<String, FocusNode> focusNodes;
   final int currentIndex;
   final FladderItemType? selectedType;
   final ValueChanged<PageRouteInfo> onNavigate;
@@ -29,13 +29,19 @@ class TvNavigationTabs extends StatelessWidget {
       bool selected,
       VoidCallback? action, {
       VoidCallback? onLongPress,
-      FocusNode? focusNode,
+      required FocusNode focusNode,
     }) {
       return Semantics(
         selected: selected,
         child: TextButton(
           focusNode: focusNode,
           onPressed: action,
+          onHover: (hovering) {
+            if (hovering && !focusNode.hasPrimaryFocus) {
+              focusNode.requestFocus();
+              action?.call();
+            }
+          },
           onLongPress: onLongPress,
           style: ButtonStyle(
             visualDensity: VisualDensity.compact,
@@ -85,7 +91,7 @@ class TvNavigationTabs extends StatelessWidget {
                     destination.route is DashboardRoute ? context.localized.home : destination.label,
                     index == currentIndex && selectedType == null,
                     () => onNavigate(destination.route!),
-                    focusNode: destination.route is DashboardRoute ? homeFocus : null,
+                    focusNode: focusNodes[destination.route!.routeName]!,
                     onLongPress: destination.onLongPress,
                   ),
                 if (destination.route is DashboardRoute)
@@ -94,6 +100,7 @@ class TvNavigationTabs extends StatelessWidget {
                       type.label(context.localized, count: 2),
                       selectedType == type,
                       () => onNavigate(LibrarySearchRoute(types: {type: true}, recursive: true, key: ValueKey(type))),
+                      focusNode: focusNodes[type.name]!,
                     ),
               ],
             ],

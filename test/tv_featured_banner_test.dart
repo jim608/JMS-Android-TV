@@ -41,12 +41,16 @@ Future<void> mount(
   bool modern = true,
   double textScale = 1,
   bool denyPlayback = false,
+  bool disableAnimations = true,
 }) async {
   tester.view.devicePixelRatio = 1;
   tester.view.physicalSize = const Size(960, 540);
   final home = Builder(
     builder: (context) => MediaQuery(
-      data: MediaQuery.of(context).copyWith(disableAnimations: true, textScaler: TextScaler.linear(textScale)),
+      data: MediaQuery.of(context).copyWith(
+        disableAnimations: disableAnimations,
+        textScaler: TextScaler.linear(textScale),
+      ),
       child: AdaptiveLayout(
         data: const AdaptiveLayoutModel(
           viewSize: ViewSize.television,
@@ -72,6 +76,7 @@ Future<void> mount(
                 alignment: AlignmentDirectional.centerStart,
                 child: TextButton(onPressed: () {}, child: const Text('下方片列')),
               ),
+              const SizedBox(height: 540),
             ],
           ),
         ),
@@ -138,6 +143,35 @@ Future<void> mount(
 }
 
 void main() {
+  for (final canPlay in [true, false]) {
+    final action = canPlay ? 'play' : 'details';
+    testWidgets('returning to $action from a scrolled row restores the full featured artwork', (tester) async {
+      addTearDown(tester.view.reset);
+      await mount(tester, [movie('A', progress: 38)], denyPlayback: !canPlay, disableAnimations: !canPlay);
+      final artwork = find.byKey(const ValueKey('A'));
+      final initialBounds = tester.getRect(artwork);
+      final scroll = Scrollable.of(tester.element(artwork)).position;
+
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+      await tester.pumpAndSettle();
+      expect(Focus.of(tester.element(find.text('下方片列'))).hasFocus, isTrue);
+      scroll.jumpTo(initialBounds.bottom - 65);
+      await tester.pumpAndSettle();
+      expect(tester.getRect(artwork).top, lessThan(0));
+      expect(tester.getRect(artwork).bottom, greaterThan(0));
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowUp);
+      await tester.pumpAndSettle();
+
+      final button = find.descendant(
+        of: find.byKey(ValueKey('tv-feature-$action')),
+        matching: find.byType(FocusButton),
+      );
+      expect(tester.state<FocusButtonState>(button).focusNode.hasPrimaryFocus, isTrue);
+      expect(tester.getRect(artwork), initialBounds);
+      expect(scroll.pixels, 0);
+    });
+  }
+
   testWidgets('TV remote reaches each featured action and can leave the banner vertically', (tester) async {
     addTearDown(tester.view.reset);
     final selected = <String>[];

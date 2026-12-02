@@ -143,14 +143,28 @@ class _FocusedFullBannerState extends ConsumerState<TVSliderBanner> {
         onTap: details,
         onLongPress: actions,
         onSecondaryTapDown: contextMenu,
-        child: _FeaturedBanner(
-          item: item, index: _currentIndex, count: widget.items.length, autoFocus: isDpad,
-          onPlay: canPlay && item.playAble ? () => item.play(context, ref) : null,
-          onDetails: details, onLongPress: actions, onSecondaryTapDown: contextMenu,
-          onStep: (delta) {
-            setState(() => _currentIndex = (_currentIndex + delta) % widget.items.length);
-            widget.onSelect(_currentItem);
+        child: Focus(
+          canRequestFocus: false,
+          includeSemantics: false,
+          onFocusChange: (focused) {
+            if (!focused) return;
+            // Keep the bottom controls visible as well when large text makes the banner taller than the viewport.
+            Scrollable.ensureVisible(
+              context,
+              alignment: 1,
+              duration: MediaQuery.disableAnimationsOf(context) ? Duration.zero : const Duration(milliseconds: 200),
+              curve: Curves.easeOut,
+            );
           },
+          child: _FeaturedBanner(
+            item: item, index: _currentIndex, count: widget.items.length, autoFocus: isDpad,
+            onPlay: canPlay && item.playAble ? () => item.play(context, ref) : null,
+            onDetails: details, onLongPress: actions, onSecondaryTapDown: contextMenu,
+            onStep: (delta) {
+              setState(() => _currentIndex = (_currentIndex + delta) % widget.items.length);
+              widget.onSelect(_currentItem);
+            },
+          ),
         ),
       );
     }

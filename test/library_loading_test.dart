@@ -1,10 +1,13 @@
 import 'dart:async';
 
+import 'package:auto_route/auto_route.dart';
 import 'package:chopper/chopper.dart';
 import 'package:fladder/fake/fake_jellyfin_open_api.dart';
 import 'package:fladder/jellyfin/jellyfin_open_api.swagger.dart';
+import 'package:fladder/localization_delegates.dart';
 import 'package:fladder/models/account_model.dart';
 import 'package:fladder/models/credentials_model.dart';
+import 'package:fladder/models/item_base_model.dart';
 import 'package:fladder/models/items/movie_model.dart';
 import 'package:fladder/models/library_filter_model.dart';
 import 'package:fladder/models/library_search/library_search_model.dart';
@@ -20,11 +23,17 @@ import 'package:fladder/providers/service_provider.dart';
 import 'package:fladder/providers/sync_provider.dart';
 import 'package:fladder/providers/user_provider.dart';
 import 'package:fladder/providers/views_provider.dart';
-import 'package:flutter/widgets.dart';
+import 'package:fladder/routes/auto_router.gr.dart';
+import 'package:fladder/screens/library_search/library_search_screen.dart';
+import 'package:fladder/screens/library_search/widgets/library_views.dart';
+import 'package:fladder/util/adaptive_layout/adaptive_layout.dart';
+import 'package:fladder/util/adaptive_layout/adaptive_layout_model.dart';
+import 'package:fladder/util/poster_defaults.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/legacy.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
+import 'package:material_ui/material_ui.dart';
 
 Response<T> _ok<T>(T body) => Response(http.Response('', 200), body);
 
@@ -55,6 +64,7 @@ class _Service implements JellyService {
   final queries = <({int? limit, int? offset, String? query, bool? favourite})>[];
   final requests = <Completer<Response<ServerQueryResult>>>[];
   final sortFields = <List<ItemSortBy>?>[];
+  final itemScopes = <({String? parentId, bool? recursive, List<BaseItemKind>? types})>[];
   final libraryContent = <({Symbol operation, String? view})>[];
   int viewRequests = 0;
   int latestRequests = 0;
@@ -91,6 +101,11 @@ class _Service implements JellyService {
           return Future.value(_ok(ServerQueryResult(items: [])));
         }
         sortFields.add(args[#sortBy] as List<ItemSortBy>?);
+        itemScopes.add((
+          parentId: args[#parentId] as String?,
+          recursive: args[#recursive] as bool?,
+          types: args[#includeItemTypes] as List<BaseItemKind>?,
+        ));
         queries.add((
           limit: args[#limit] as int?,
           offset: args[#startIndex] as int?,
@@ -125,6 +140,105 @@ Future<void> _nextTurn() => Future<void>.delayed(Duration.zero);
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+
+  for (final type in [FladderItemType.movie, FladderItemType.series]) {
+    test('TV ${type.name} tab pages through matching items across libraries without a search term', () async {
+      final api = _Service();
+      final container = ProviderContainer(overrides: [jellyApiProvider.overrideWith(() => _Api((_) => api))]);
+      addTearDown(container.dispose);
+      final provider = librarySearchProvider(ValueKey(type));
+      container.listen(provider, (_, _) {});
+      final notifier = container.read(provider.notifier);
+      final kind = type == FladderItemType.movie ? BaseItemKind.movie : BaseItemKind.series;
+
+      final first = notifier.initRefresh(
+        parentIds: [],
+        filters: LibraryFilterModel(types: {type: true}, recursive: true),
+      );
+      await _nextTurn();
+      expect(api.queries, [(limit: 500, offset: 0, query: null, favourite: null)]);
+      for (final (index, library) in ['a', 'b'].indexed) {
+        final page = index == 0 ? first : notifier.loadMore();
+        final scope = api.itemScopes[index];
+        expect(scope.parentId, isNull);
+        expect(scope.recursive, isTrue);
+        expect(scope.types, [kind]);
+        expect(api.queries[index].offset, index);
+        api.requests[index].complete(_ok(ServerQueryResult(
+          items: [ItemBaseModel.fromBaseDto(BaseItemDto(id: 'item-$library', parentId: library, type: kind), null)],
+          totalRecordCount: 2,
+        )));
+        await page;
+      }
+      await notifier.loadMore();
+      expect(container.read(provider).posters.map((item) => item.parentId), ['a', 'b']);
+      expect(api.queries, hasLength(2));
+
+      notifier.toggleType(type);
+      await notifier.initRefresh(parentIds: []);
+      expect(container.read(provider).posters, isEmpty);
+      expect(api.queries, hasLength(2));
+    });
+
+    testWidgets('opening the TV ${type.name} route displays titles without interaction', (tester) async {
+      final api = _Service();
+      final router = RootStackRouter.build(routes: [AutoRoute(page: LibrarySearchRoute.page, path: '/')]);
+      addTearDown(router.dispose);
+      final route = LibrarySearchRoute(
+        key: ValueKey(type),
+        types: {type: true},
+        recursive: true,
+      );
+      await tester.pumpWidget(ProviderScope(
+        overrides: [jellyApiProvider.overrideWith(() => _Api((_) => api))],
+        child: MaterialApp.router(
+          localizationsDelegates: FladderLocalizations.localizationsDelegates,
+          routerConfig: router.config(deepLinkBuilder: (_) => DeepLink([route])),
+          builder: (context, child) => AdaptiveLayout(
+            data: const AdaptiveLayoutModel(
+              viewSize: ViewSize.television,
+              layoutMode: LayoutMode.dual,
+              inputDevice: InputDevice.dPad,
+              controllerMode: true,
+              platform: TargetPlatform.android,
+              isDesktop: false,
+              posterDefaults: PosterDefaults(size: 240, ratio: 0.55),
+              controller: {},
+              sideBarWidth: 0,
+              topBarHeight: 0,
+              statusBarHeight: 0,
+            ),
+            child: child!,
+          ),
+        ),
+      ));
+      for (var frame = 0; frame < 20 && api.requests.isEmpty; frame++) {
+        await tester.pump(const Duration(milliseconds: 100));
+      }
+      expect(tester.widget<LibrarySearchScreen>(find.byType(LibrarySearchScreen)).tvCategoryKey, route.args!.key);
+      expect(api.viewRequests, 1);
+      expect(api.requests, hasLength(1));
+      const title = 'Title from the library';
+      api.requests.single.complete(_ok(ServerQueryResult(
+        items: [ItemBaseModel.fromBaseDto(BaseItemDto(id: 'item', name: title, type: type.dtoKind.single), null)],
+        totalRecordCount: 1,
+      )));
+      await tester.pumpAndSettle();
+      expect(tester.widget<LibraryViews>(find.byType(LibraryViews)).items.single.name, title);
+      expect(tester.takeException(), isNull);
+    });
+  }
+
+  test('ordinary global search stays empty until the user enters a query', () async {
+    final api = _Service();
+    final container = ProviderContainer(overrides: [jellyApiProvider.overrideWith(() => _Api((_) => api))]);
+    addTearDown(container.dispose);
+    final provider = librarySearchProvider(_search);
+    container.listen(provider, (_, _) {});
+    await container.read(provider.notifier).initRefresh(parentIds: []);
+    expect(container.read(provider).posters, isEmpty);
+    expect(api.queries, isEmpty);
+  });
 
   for (final favourite in [false, true]) {
     test('global ${favourite ? 'favourites' : 'search'} loads bounded pages and stops at the total', () async {

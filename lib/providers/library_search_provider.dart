@@ -40,7 +40,7 @@ import 'package:fladder/util/map_bool_helper.dart';
 final librarySearchProvider =
     StateNotifierProvider.family.autoDispose<LibrarySearchNotifier, LibrarySearchModel, Key>((ref, id) {
   ref.watch(userProvider.select((user) => (user?.id, user?.credentials.serverId, user?.credentials.url)));
-  return LibrarySearchNotifier(ref);
+  return LibrarySearchNotifier(ref, browseByType: id is ValueKey<FladderItemType>);
 });
 
 const _libraryMusicInitialQueueLimit = 5;
@@ -49,9 +49,10 @@ const _libraryPhotoFetchLimit = 100;
 const _globalSearchPage = '';
 
 class LibrarySearchNotifier extends StateNotifier<LibrarySearchModel> {
-  LibrarySearchNotifier(this.ref) : super(const LibrarySearchModel());
+  LibrarySearchNotifier(this.ref, {this.browseByType = false}) : super(const LibrarySearchModel());
 
   final Ref ref;
+  final bool browseByType;
 
   int get pageSize => ref.read(clientSettingsProvider).libraryPageSize ?? 500;
 
@@ -217,8 +218,12 @@ class LibrarySearchNotifier extends StateNotifier<LibrarySearchModel> {
     if (state.folderOverwrite.isNotEmpty) {
       await handleFolderLoading();
     } else if (!state.views.hasEnabled) {
+      final hasCategory = browseByType && state.filters.types.hasEnabled;
       if (_savedFilterIds?.isNotEmpty == true ||
-          (_savedFilterIds == null && state.filters.searchQuery.isEmpty && state.filters.favourites != true)) {
+          (_savedFilterIds == null &&
+              state.filters.searchQuery.isEmpty &&
+              state.filters.favourites != true &&
+              !hasCategory)) {
         state = state.copyWith(posters: []);
       } else {
         final start = newLastIndices[_globalSearchPage] ?? 0;

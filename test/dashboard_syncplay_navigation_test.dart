@@ -46,6 +46,7 @@ import 'package:fladder/widgets/navigation_scaffold/navigation_scaffold.dart';
 import 'package:fladder/widgets/shared/controller_navigation.dart';
 import 'package:fladder/widgets/shared/syncplay_home_entry.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:flutter/gestures.dart' show PointerDeviceKind;
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -238,6 +239,7 @@ void main() {
           path: '/',
           builder: (_, _) => AutoRouter(
             inheritNavigatorObservers: false,
+            navigatorObservers: () => [ControllerFocusObserver(enabled: () => true)],
             builder: (context, child) => NavigationScaffold(
               currentRouteName: context.router.current.name,
               destinations: destinations,
@@ -369,6 +371,44 @@ void main() {
   }
   Finder entryInk() =>
       find.descendant(of: entry(), matching: find.byType(InkWell)).first;
+
+  testWidgets('TV remote can return from Series to Home and a pointer can hover between tabs', (tester) async {
+    final contentFocus = FocusNode();
+    addTearDown(contentFocus.dispose);
+    await dashboard(tester,
+        modernTv: true, television: true, controller: true, size: const Size(960, 540), contentFocus: contentFocus);
+    contentFocus.requestFocus();
+    await tester.pump();
+    Future<void> move(LogicalKeyboardKey key) async {
+      await tester.sendKeyEvent(key);
+      await tester.pumpAndSettle();
+    }
+
+    void expectFocused(String label) {
+      expect(FocusManager.instance.primaryFocus!.rect.contains(tester.getCenter(find.text(label))), isTrue,
+          reason: 'Focus should stay on $label');
+    }
+
+    await move(LogicalKeyboardKey.arrowUp);
+    await move(LogicalKeyboardKey.arrowRight);
+    await move(LogicalKeyboardKey.arrowRight);
+    expectFocused('Series');
+    await move(LogicalKeyboardKey.arrowLeft);
+    expectFocused('Movies');
+    await move(LogicalKeyboardKey.arrowLeft);
+    expect(find.text('dashboard content'), findsOneWidget);
+    expectFocused('Home');
+    final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+    await mouse.addPointer(location: Offset.zero);
+    addTearDown(mouse.removePointer);
+    for (final label in ['Series', 'Home']) {
+      await mouse.moveTo(tester.getCenter(find.text(label)));
+      await tester.pumpAndSettle();
+      expectFocused(label);
+      expect(find.text(label == 'Home' ? 'dashboard content' : 'series'), findsOneWidget);
+    }
+    expect(tester.takeException(), isNull);
+  });
 
   testWidgets('modern TV tabs use filtered library routes and return focus to content', (tester) async {
     final contentFocus = FocusNode();
