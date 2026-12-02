@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'package:auto_route/auto_route.dart';
 import 'package:fladder/models/item_base_model.dart';
+import 'package:fladder/models/library_search/tv_library_section.dart';
 import 'package:fladder/routes/auto_router.gr.dart';
 import 'package:fladder/util/localization_helper.dart';
 import 'package:fladder/widgets/navigation_scaffold/components/destination_model.dart';
@@ -11,7 +12,7 @@ class TvNavigationTabs extends StatelessWidget {
     required this.destinations,
     required this.focusNodes,
     required this.currentIndex,
-    required this.selectedType,
+    required this.selectedTab,
     required this.onNavigate,
     super.key,
   });
@@ -19,7 +20,7 @@ class TvNavigationTabs extends StatelessWidget {
   final List<DestinationModel> destinations;
   final Map<String, FocusNode> focusNodes;
   final int currentIndex;
-  final FladderItemType? selectedType;
+  final Key? selectedTab;
   final ValueChanged<PageRouteInfo> onNavigate;
 
   @override
@@ -89,19 +90,34 @@ class TvNavigationTabs extends StatelessWidget {
                 if (destination.route is DashboardRoute || destination.route is FavouritesRoute)
                   tab(
                     destination.route is DashboardRoute ? context.localized.home : destination.label,
-                    index == currentIndex && selectedType == null,
+                    index == currentIndex && selectedTab == null,
                     () => onNavigate(destination.route!),
                     focusNode: focusNodes[destination.route!.routeName]!,
                     onLongPress: destination.onLongPress,
                   ),
-                if (destination.route is DashboardRoute)
-                  for (final type in [FladderItemType.movie, FladderItemType.series])
+                if (destination.route is DashboardRoute) ...[
+                  tab(
+                    FladderItemType.movie.label(context.localized, count: 2),
+                    selectedTab == const ValueKey(FladderItemType.movie),
+                    () => onNavigate(LibrarySearchRoute(
+                      types: const {FladderItemType.movie: true}, recursive: true, key: const ValueKey(FladderItemType.movie),
+                    )),
+                    focusNode: focusNodes[FladderItemType.movie.name]!,
+                  ),
+                  for (final section in TvLibrarySection.values)
                     tab(
-                      type.label(context.localized, count: 2),
-                      selectedType == type,
-                      () => onNavigate(LibrarySearchRoute(types: {type: true}, recursive: true, key: ValueKey(type))),
-                      focusNode: focusNodes[type.name]!,
+                      section == TvLibrarySection.anime
+                          ? context.localized.jmsTvAnimeTab
+                          : context.localized.jmsTvSeriesTab(FladderItemType.series.label(context.localized, count: 2)),
+                      selectedTab == ValueKey(section),
+                      () => onNavigate(LibrarySearchRoute(
+                        types: {if (section == TvLibrarySection.anime) FladderItemType.movie: true, FladderItemType.series: true},
+                        recursive: true,
+                        key: ValueKey(section),
+                      )),
+                      focusNode: focusNodes[section.name]!,
                     ),
+                ],
               ],
             ],
           ),

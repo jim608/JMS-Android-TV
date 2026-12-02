@@ -22,6 +22,7 @@ import 'package:fladder/models/library_filter_model.dart';
 import 'package:fladder/models/library_filters_model.dart';
 import 'package:fladder/models/library_search/library_search_model.dart';
 import 'package:fladder/models/library_search/library_search_options.dart';
+import 'package:fladder/models/library_search/tv_library_section.dart';
 import 'package:fladder/models/playback/playback_model.dart';
 import 'package:fladder/models/view_model.dart';
 import 'package:fladder/providers/api_provider.dart';
@@ -40,7 +41,9 @@ import 'package:fladder/util/map_bool_helper.dart';
 final librarySearchProvider =
     StateNotifierProvider.family.autoDispose<LibrarySearchNotifier, LibrarySearchModel, Key>((ref, id) {
   ref.watch(userProvider.select((user) => (user?.id, user?.credentials.serverId, user?.credentials.url)));
-  return LibrarySearchNotifier(ref, browseByType: id is ValueKey<FladderItemType>);
+  return LibrarySearchNotifier(ref,
+      browseByType: id is ValueKey<FladderItemType>,
+      section: id is ValueKey<TvLibrarySection> ? id.value : null);
 });
 
 const _libraryMusicInitialQueueLimit = 5;
@@ -49,10 +52,11 @@ const _libraryPhotoFetchLimit = 100;
 const _globalSearchPage = '';
 
 class LibrarySearchNotifier extends StateNotifier<LibrarySearchModel> {
-  LibrarySearchNotifier(this.ref, {this.browseByType = false}) : super(const LibrarySearchModel());
+  LibrarySearchNotifier(this.ref, {this.browseByType = false, this.section}) : super(const LibrarySearchModel());
 
   final Ref ref;
   final bool browseByType;
+  final TvLibrarySection? section;
 
   int get pageSize => ref.read(clientSettingsProvider).libraryPageSize ?? 500;
 
@@ -85,7 +89,7 @@ class LibrarySearchNotifier extends StateNotifier<LibrarySearchModel> {
     state = state.resetLazyLoad();
 
     try {
-      if (!wasInitialized) {
+      if (!wasInitialized || (section != null && state.views.isEmpty)) {
         final views = await loadViews(parentIds);
         if (!_isCurrent(generation)) return;
         final isFolder = parentIds.isNotEmpty && !views.keys.any((view) => parentIds.contains(view.id));
@@ -219,7 +223,7 @@ class LibrarySearchNotifier extends StateNotifier<LibrarySearchModel> {
       await handleFolderLoading();
     } else if (!state.views.hasEnabled) {
       final hasCategory = browseByType && state.filters.types.hasEnabled;
-      if (_savedFilterIds?.isNotEmpty == true ||
+      if (section != null || _savedFilterIds?.isNotEmpty == true ||
           (_savedFilterIds == null &&
               state.filters.searchQuery.isEmpty &&
               state.filters.favourites != true &&
@@ -263,6 +267,10 @@ class LibrarySearchNotifier extends StateNotifier<LibrarySearchModel> {
     try {
       final response = await api.usersUserIdViewsGet(includeHidden: false);
       final createdViews = response.body?.items?.map((e) => ViewModel.fromBodyDto(e, ref));
+      final librarySection = section;
+      if (librarySection != null) {
+        return {for (final view in librarySection.libraries(createdViews ?? const <ViewModel>[])) view: true};
+      }
 
       Map<ViewModel, bool> mappedModels =
           createdViews?.isNotEmpty ?? false ? {for (var element in createdViews!) element: false} : {};

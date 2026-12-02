@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:iconsax_plus/iconsax_plus.dart';
 
 import 'package:fladder/models/item_base_model.dart';
+import 'package:fladder/models/library_search/tv_library_section.dart';
 import 'package:fladder/models/settings/client_settings_model.dart';
 import 'package:fladder/providers/settings/client_settings_provider.dart';
 import 'package:fladder/providers/settings/home_settings_provider.dart';
@@ -59,7 +60,8 @@ class _TopNavigationBarState extends ConsumerState<TopNavigationBar> {
     DashboardRoute.name: FocusNode(debugLabel: 'TV home tab'),
     FavouritesRoute.name: FocusNode(debugLabel: 'TV favorites tab'),
     FladderItemType.movie.name: FocusNode(debugLabel: 'TV movies tab'),
-    FladderItemType.series.name: FocusNode(debugLabel: 'TV series tab'),
+    TvLibrarySection.anime.name: FocusNode(debugLabel: 'TV anime tab'),
+    TvLibrarySection.series.name: FocusNode(debugLabel: 'TV series tab'),
   };
 
   @override
@@ -304,11 +306,7 @@ class _TopNavigationBarState extends ConsumerState<TopNavigationBar> {
 
   Widget _modernHeader(BuildContext context) {
     final args = context.router.current.args;
-    final types = args is LibrarySearchRouteArgs ? args.types : null;
-    final selectedType = types?.entries
-        .where((entry) => entry.value)
-        .singleOrNull
-        ?.key;
+    final selectedTab = args is LibrarySearchRouteArgs ? args.key : null;
     final horizontalPadding = (MediaQuery.sizeOf(context).width * .035).clamp(
       8.0,
       52.0,
@@ -351,7 +349,7 @@ class _TopNavigationBarState extends ConsumerState<TopNavigationBar> {
             focusNodes: _tabFocus,
             destinations: widget.destinations,
             currentIndex: widget.currentIndex,
-            selectedType: selectedType,
+            selectedTab: selectedTab,
             onNavigate: (route) {
               final router = context.router;
               _contentGate.descendantsAreFocusable = false;

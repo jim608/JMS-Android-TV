@@ -19,6 +19,7 @@ import 'package:fladder/providers/connectivity_provider.dart';
 import 'package:fladder/providers/jellyfin_websocket_provider.dart';
 import 'package:fladder/providers/library_screen_provider.dart';
 import 'package:fladder/providers/library_search_provider.dart';
+import 'package:fladder/models/library_search/tv_library_section.dart';
 import 'package:fladder/providers/service_provider.dart';
 import 'package:fladder/providers/sync_provider.dart';
 import 'package:fladder/providers/user_provider.dart';
@@ -140,6 +141,63 @@ Future<void> _nextTurn() => Future<void>.delayed(Duration.zero);
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+
+  for (final section in TvLibrarySection.values) {
+    test('TV ${section.name} browses only the matching Jellyfin library', () async {
+      final api = _Service()..heldViews = Completer();
+      final container = ProviderContainer(overrides: [jellyApiProvider.overrideWith(() => _Api((_) => api))]);
+      addTearDown(container.dispose);
+      final provider = librarySearchProvider(ValueKey(section));
+      container.listen(provider, (_, _) {});
+      final request = container.read(provider.notifier).initRefresh(parentIds: [], filters: LibraryFilterModel(
+        recursive: true, types: {if (section == TvLibrarySection.anime) FladderItemType.movie: true, FladderItemType.series: true},
+      ));
+      api.heldViews!.complete(_ok(const BaseItemDtoQueryResult(items: [
+        BaseItemDto(id: 'animation', name: ' Anime ', collectionType: CollectionType.tvshows),
+        BaseItemDto(id: 'drama', name: 'SERIES', collectionType: CollectionType.tvshows),
+        BaseItemDto(id: 'other', name: 'Other shows', collectionType: CollectionType.tvshows),
+      ])));
+      await _nextTurn();
+      final scope = api.itemScopes.single;
+      expect(scope.parentId, section == TvLibrarySection.anime ? 'animation' : 'drama');
+      expect(scope.recursive, true);
+      expect(scope.types, unorderedEquals([if (section == TvLibrarySection.anime) BaseItemKind.movie, BaseItemKind.series]));
+      api.complete(0, 'first-title', 1);
+      await request;
+      expect(container.read(provider).posters.single.id, 'first-title');
+    });
+  }
+
+  test('a missing ANIME library cannot fall back to an unrestricted search', () async {
+    final api = _Service();
+    final container = ProviderContainer(overrides: [jellyApiProvider.overrideWith(() => _Api((_) => api))]);
+    addTearDown(container.dispose);
+    final provider = librarySearchProvider(const ValueKey(TvLibrarySection.anime));
+    container.listen(provider, (_, _) {});
+    await container.read(provider.notifier).initRefresh(parentIds: [], filters: const LibraryFilterModel(searchQuery: 'test'));
+    expect(api.queries, isEmpty);
+    expect(container.read(provider).posters, isEmpty);
+  });
+
+  test('servers without a SERIES-named library keep their other shows separate from anime', () async {
+    final api = _Service()..heldViews = Completer();
+    final container = ProviderContainer(overrides: [jellyApiProvider.overrideWith(() => _Api((_) => api))]);
+    addTearDown(container.dispose);
+    final provider = librarySearchProvider(const ValueKey(TvLibrarySection.series));
+    container.listen(provider, (_, _) {});
+    final first = container.read(provider.notifier).initRefresh(parentIds: [], filters: const LibraryFilterModel(
+      types: {FladderItemType.series: true}, recursive: true,
+    ));
+    api.heldViews!.complete(_ok(const BaseItemDtoQueryResult(items: [
+      BaseItemDto(id: 'anime', name: 'ANIME', collectionType: CollectionType.tvshows),
+      BaseItemDto(id: 'drama', name: 'TV Shows', collectionType: CollectionType.tvshows),
+      BaseItemDto(id: 'audio', name: 'Music', collectionType: CollectionType.music),
+    ])));
+    await _nextTurn();
+    expect(api.itemScopes.single.parentId, 'drama');
+    api.complete(0, 'show', 1);
+    await first;
+  });
 
   for (final type in [FladderItemType.movie, FladderItemType.series]) {
     test('TV ${type.name} tab pages through matching items across libraries without a search term', () async {

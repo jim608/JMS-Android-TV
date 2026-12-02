@@ -1,4 +1,9 @@
 {
+  "jmsTvAnimeTab": "Anime",
+  "jmsTvSeriesTab": "{series}",
+  "@jmsTvSeriesTab": {
+    "placeholders": {"series": {"type": "String"}}
+  },
   "segmentActionOff": "Off",
   "segmentActionPromptOnly": "Prompt only",
   "segmentActionAutoSkip": "Auto skip",

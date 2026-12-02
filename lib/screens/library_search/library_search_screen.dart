@@ -18,6 +18,7 @@ import 'package:fladder/models/items/playlist_model.dart';
 import 'package:fladder/models/library_filter_model.dart';
 import 'package:fladder/models/library_search/library_search_model.dart';
 import 'package:fladder/models/library_search/library_search_options.dart';
+import 'package:fladder/models/library_search/tv_library_section.dart';
 import 'package:fladder/models/settings/client_settings_model.dart';
 import 'package:fladder/providers/library_filters_provider.dart';
 import 'package:fladder/providers/library_search_provider.dart';
@@ -89,7 +90,7 @@ class LibrarySearchScreen extends ConsumerStatefulWidget {
     super.key,
   });
 
-  Key? get tvCategoryKey => key is ValueKey<FladderItemType> ? key : null;
+  Key? get tvCategoryKey => key is ValueKey<FladderItemType> || key is ValueKey<TvLibrarySection> ? key : null;
   bool get autofocusSearch => parentId == null && favourites == null && savedFilterId == null && tvCategoryKey == null;
 
   @override

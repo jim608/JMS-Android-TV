@@ -14,6 +14,7 @@ import 'package:fladder/providers/api_provider.dart';
 import 'package:fladder/providers/connectivity_provider.dart';
 import 'package:fladder/providers/dashboard_mode_provider.dart';
 import 'package:fladder/providers/dashboard_provider.dart';
+import 'package:fladder/models/library_search/tv_library_section.dart';
 import 'package:fladder/providers/jellyfin_websocket_provider.dart';
 import 'package:fladder/providers/music_dashboard_provider.dart';
 import 'package:fladder/providers/playlist_provider.dart';
@@ -256,7 +257,8 @@ void main() {
               name: LibrarySearchRoute.name,
               path: 'library',
               builder: (context, data) {
-                final type = data.argsAs<LibrarySearchRouteArgs>().types!.keys.single.name;
+                final key = data.argsAs<LibrarySearchRouteArgs>().key as ValueKey;
+                final type = (key.value as Enum).name;
                 return Center(child: TextButton(key: ValueKey(type),
                     onPressed: () => context.router.push(DetailsRoute(id: type)), child: Text(type)));
               },
@@ -392,7 +394,11 @@ void main() {
     await move(LogicalKeyboardKey.arrowUp);
     await move(LogicalKeyboardKey.arrowRight);
     await move(LogicalKeyboardKey.arrowRight);
+    expectFocused('Anime');
+    await move(LogicalKeyboardKey.arrowRight);
     expectFocused('Series');
+    await move(LogicalKeyboardKey.arrowLeft);
+    expectFocused('Anime');
     await move(LogicalKeyboardKey.arrowLeft);
     expectFocused('Movies');
     await move(LogicalKeyboardKey.arrowLeft);
@@ -449,9 +455,13 @@ void main() {
     expect(FocusManager.instance.primaryFocus, same(movieFocus));
     await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
     await tester.pumpAndSettle();
+    expect(find.text('anime'), findsOneWidget);
+    expect(tester.widget<TvNavigationTabs>(find.byType(TvNavigationTabs)).selectedTab, const ValueKey(TvLibrarySection.anime));
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+    await tester.pumpAndSettle();
     expect(find.text('series'), findsOneWidget);
     expect(topBarNode.hasFocus, isTrue);
-    expect(tester.widget<TvNavigationTabs>(find.byType(TvNavigationTabs)).selectedType, FladderItemType.series);
+    expect(tester.widget<TvNavigationTabs>(find.byType(TvNavigationTabs)).selectedTab, const ValueKey(TvLibrarySection.series));
     expect(router.stackData.length, 2);
     await tester.sendKeyEvent(LogicalKeyboardKey.arrowLeft);
     await tester.pump();
@@ -467,7 +477,7 @@ void main() {
     if (topBarNode.hasFocus) {
       expect(FocusManager.instance.primaryFocus!.rect.contains(tester.getCenter(home)), isTrue);
     }
-    expect(find.descendant(of: find.byType(TvNavigationTabs), matching: find.byType(TextButton)), findsNWidgets(4));
+    expect(find.descendant(of: find.byType(TvNavigationTabs), matching: find.byType(TextButton)), findsNWidgets(5));
     await tester.tap(find.byTooltip('More options'));
     await tester.pumpAndSettle();
     expect(find.text(HomeTabs.library.name), findsOneWidget);
