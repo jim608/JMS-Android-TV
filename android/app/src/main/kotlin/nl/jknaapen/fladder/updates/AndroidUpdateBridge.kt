@@ -34,6 +34,22 @@ import java.util.concurrent.atomic.AtomicBoolean
 
 class UpdateFileProvider : FileProvider()
 
+internal fun completeInstallerResult(activityCode: Int, legacyStatus: Int, callback: MethodChannel.Result) {
+    // EXTRA_RETURN_RESULT uses PackageManager's legacy install codes, not PackageInstaller status codes.
+    if (activityCode == Activity.RESULT_FIRST_USER || legacyStatus < 0) {
+        val reason = when (legacyStatus) {
+            -4 -> "space" // INSTALL_FAILED_INSUFFICIENT_STORAGE
+            -7 -> "signature" // INSTALL_FAILED_UPDATE_INCOMPATIBLE
+            -12, -16, -113, -25 -> "incompatible" // Older SDK, incompatible ABI, no matching ABI, downgrade.
+            else -> "systemBlocked"
+        }
+        callback.error(reason, "Package installation failed", null)
+    } else {
+        // Dart confirms a successful replacement against the installed version.
+        callback.success(if (activityCode == Activity.RESULT_CANCELED) "installCancelled" else "installPending")
+    }
+}
+
 class AndroidUpdateBridge(private val activity: AudioServiceFragmentActivity, messenger: BinaryMessenger) :
     DefaultLifecycleObserver {
     private val channel = MethodChannel(messenger, "com.jim608.jms/updates")
@@ -48,7 +64,10 @@ class AndroidUpdateBridge(private val activity: AudioServiceFragmentActivity, me
     private var downloadResult: MethodChannel.Result? = null
     private var installResult: MethodChannel.Result? = null
     private val installer = activity.registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
-        installResult?.success(if (result.resultCode == Activity.RESULT_CANCELED) "installCancelled" else "installPending")
+        installResult?.let { callback ->
+            val legacyStatus = result.data?.getIntExtra("android.intent.extra.INSTALL_RESULT", 0) ?: 0
+            completeInstallerResult(result.resultCode, legacyStatus, callback)
+        }
         installResult = null
         installing.set(false)
     }

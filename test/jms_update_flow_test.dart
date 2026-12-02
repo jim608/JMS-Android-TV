@@ -228,6 +228,7 @@ void main() {
     'invalidApk',
     'notVerified',
     'permission',
+    'space',
     'systemBlocked'
   ]) {
     test(
@@ -246,7 +247,7 @@ void main() {
           (await SharedPreferences.getInstance()).getInt('jms.update.pending'),
           isNull);
       expect(controller.hasVerifiedDownload,
-          reason == 'permission' || reason == 'systemBlocked');
+          {'permission', 'systemBlocked', 'space'}.contains(reason));
       controller.didChangeAppLifecycleState(AppLifecycleState.paused);
       controller.didChangeAppLifecycleState(AppLifecycleState.resumed);
       bridge.installFailure = null;
@@ -291,6 +292,99 @@ void main() {
     expect(controller.status, UpdateStatus.installPending);
     controller.dispose();
   });
+
+  test('TV resume checks the installed TV package before consulting the update feed', () async {
+    SharedPreferences.setMockInitialValues({'jms.update.auto': false, 'jms.update.pending': 100079});
+    final bridge = FlowBridge()
+      ..installed = const UpdateDevice('com.jim608.jms', 100078, 30, ['armeabi-v7a'], platform: 'android-tv');
+    final checker = FlowChecker(const UpdateCheckResult(UpdateStatus.noRelease));
+    final controller = UpdateController(checker: checker, bridge: bridge);
+    addTearDown(controller.dispose);
+    await controller.initialize();
+    expect(controller.status, UpdateStatus.installPending);
+    for (final device in [
+      const UpdateDevice('other', 100079, 30, ['armeabi-v7a'], platform: 'android-tv'),
+      const UpdateDevice('com.jim608.jms', 100079, 30, ['arm64-v8a']),
+      const UpdateDevice('com.jim608.jms', 100079, 30, ['armeabi-v7a'], platform: 'android-tv'),
+    ]) {
+      bridge.installed = device;
+      controller.didChangeAppLifecycleState(AppLifecycleState.resumed);
+      await Future<void>.delayed(Duration.zero);
+      final matches = device.applicationId == 'com.jim608.jms' && device.platform == 'android-tv';
+      expect(controller.status, matches ? UpdateStatus.updated : UpdateStatus.installPending);
+    }
+    expect(checker.checks, 0);
+  });
+
+  for (final trigger in ['installer return', 'foreground', 'manual check']) {
+    test(
+      'confirms a replaced Android package on $trigger and retires its APK',
+      () async {
+        final release = flowRelease();
+        final bridge = FlowBridge()..installer = Completer<String>();
+        final checker = FlowChecker(
+          UpdateCheckResult(UpdateStatus.available, release),
+        );
+        final controller = await flowController(checker, bridge);
+        addTearDown(controller.dispose);
+        await controller.download();
+        final install = controller.install();
+        await Future<void>.delayed(Duration.zero);
+        final updated = UpdateDevice(
+          bridge.installed.applicationId,
+          release.manifest.versionCode,
+          bridge.installed.sdk,
+          bridge.installed.abis,
+        );
+        if (trigger == 'installer return') bridge.installed = updated;
+        bridge.installer!.complete('installPending');
+        await install;
+        if (trigger != 'installer return') {
+          expect(controller.status, UpdateStatus.installPending);
+          bridge.installed = updated;
+          if (trigger == 'foreground') {
+            controller.didChangeAppLifecycleState(AppLifecycleState.paused);
+            controller.didChangeAppLifecycleState(AppLifecycleState.resumed);
+            await Future<void>.delayed(Duration.zero);
+          } else {
+            await controller.check();
+          }
+        }
+        expect(controller.status, UpdateStatus.updated);
+        expect(controller.hasVerifiedDownload, isFalse);
+        expect(controller.latestRelease, isNull);
+        expect(
+          (await SharedPreferences.getInstance()).getInt('jms.update.pending'),
+          isNull,
+        );
+        await controller.install();
+        expect(bridge.installs, 1);
+        expect(checker.checks, 1);
+      },
+    );
+  }
+
+  test(
+    'unavailable package information leaves an Android installation unconfirmed',
+    () async {
+      final release = flowRelease();
+      final bridge = FlowBridge();
+      final controller = await flowController(
+        FlowChecker(UpdateCheckResult(UpdateStatus.available, release)),
+        bridge,
+      );
+      addTearDown(controller.dispose);
+      await controller.download();
+      bridge.deviceFailure = 'systemBlocked';
+      await controller.install();
+      expect(controller.status, UpdateStatus.installPending);
+      expect(controller.hasVerifiedDownload, isTrue);
+      expect(
+        (await SharedPreferences.getInstance()).getInt('jms.update.pending'),
+        release.manifest.versionCode,
+      );
+    },
+  );
 
   test(
       'an available release or manually assigned downloaded state cannot install',

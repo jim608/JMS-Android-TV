@@ -413,6 +413,47 @@ class UpdateController extends ChangeNotifier with WidgetsBindingObserver {
     }
   }
 
+  int? get _androidInstallTarget =>
+      platform == 'android' || platform == UpdateSource.androidTvPlatform
+          ? _prefs?.getInt('jms.update.pending')
+          : null;
+
+  Future<bool> _confirmAndroidInstall(int target) async {
+    final generation = _generation;
+    final UpdateDevice installed;
+    try {
+      installed = await bridge.device();
+    } catch (_) {
+      // An installer callback alone cannot confirm the package was replaced.
+      return false;
+    }
+    if (_disposed ||
+        generation != _generation ||
+        _androidInstallTarget != target ||
+        installed.applicationId != _device?.applicationId ||
+        installed.platform != platform ||
+        installed.versionCode < target) {
+      return false;
+    }
+    _device = installed;
+    final newerAvailable =
+        latestRelease != null && _validRelease(latestRelease!);
+    if (!newerAvailable) {
+      ++_generation;
+      latestRelease = null;
+      _invalidateDownload();
+      failure = null;
+      status = UpdateStatus.updated;
+    }
+    try {
+      await _prefs!.remove('jms.update.pending');
+    } catch (_) {
+      // Initialization can confirm the same installed version if the marker persists.
+    }
+    _notify();
+    return !newerAvailable;
+  }
+
   Future<void> check({bool manual = true}) async {
     if (disabledForTestProfile || _disposed || !supported || busy) return;
     if (!ready) await initialize();
@@ -423,6 +464,11 @@ class UpdateController extends ChangeNotifier with WidgetsBindingObserver {
         _notify();
       }
       return;
+    }
+    final target = _androidInstallTarget;
+    if (target != null) {
+      if (await _confirmAndroidInstall(target)) return;
+      if (_disposed || blocked || busy) return;
     }
     if (!checker.source.configured) {
       status = UpdateStatus.unconfigured;
@@ -670,6 +716,8 @@ class UpdateController extends ChangeNotifier with WidgetsBindingObserver {
         'installBlocked' => UpdateStatus.installBlocked,
         _ => UpdateStatus.installPending,
       };
+      final target = _androidInstallTarget;
+      if (pending && target != null) await _confirmAndroidInstall(target);
     } on PlatformException catch (error) {
       if (!_current(generation, identity)) return;
       failure = error.code;

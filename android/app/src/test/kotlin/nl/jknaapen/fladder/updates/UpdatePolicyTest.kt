@@ -1,10 +1,31 @@
 package nl.jknaapen.fladder.updates
 
+import android.app.Activity
+import io.flutter.plugin.common.MethodChannel
 import org.junit.Assert.*
 import org.junit.Test
 
 class UpdatePolicyTest {
     private val digest = "a".repeat(64)
+    @Test fun installerCallbacksDistinguishReturnedFailuresFromUnconfirmedSuccess() {
+        fun outcome(activityCode: Int, legacyStatus: Int = 0): String? {
+            var outcome: String? = null
+            completeInstallerResult(activityCode, legacyStatus, object : MethodChannel.Result {
+                override fun success(result: Any?) { outcome = result as String }
+                override fun error(errorCode: String, errorMessage: String?, errorDetails: Any?) { outcome = errorCode }
+                override fun notImplemented() = fail("unexpected installer callback")
+            })
+            return outcome
+        }
+        for ((legacy, reason) in mapOf(-4 to "space", -7 to "signature", -12 to "incompatible",
+                -16 to "incompatible", -113 to "incompatible", -25 to "incompatible", -999 to "systemBlocked")) {
+            assertEquals(reason, outcome(Activity.RESULT_FIRST_USER, legacy))
+        }
+        assertEquals("systemBlocked", outcome(Activity.RESULT_FIRST_USER))
+        assertEquals("installCancelled", outcome(Activity.RESULT_CANCELED))
+        assertEquals("installPending", outcome(Activity.RESULT_OK, 1))
+        assertEquals("installPending", outcome(42))
+    }
     @Test fun televisionUpdateMatchesBothPackagedAbisAndTheInstalledDistribution() {
         val tv = AndroidUpdatePlatform.TV
         val handset = AndroidUpdatePlatform.HANDSET
