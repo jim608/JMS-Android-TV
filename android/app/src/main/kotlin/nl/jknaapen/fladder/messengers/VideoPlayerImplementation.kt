@@ -22,7 +22,8 @@ import nl.jknaapen.fladder.objects.PlayerSettingsObject
 import nl.jknaapen.fladder.objects.VideoPlayerObject
 import nl.jknaapen.fladder.utility.clearAudioTrack
 import nl.jknaapen.fladder.utility.clearSubtitleTrack
-import nl.jknaapen.fladder.utility.enableSubtitles
+import nl.jknaapen.fladder.utility.externalFormatId
+import nl.jknaapen.fladder.utility.findSubtitleTrack
 import nl.jknaapen.fladder.utility.getAudioTracks
 import nl.jknaapen.fladder.utility.getSubtitleTracks
 import nl.jknaapen.fladder.utility.setInternalAudioTrack
@@ -109,6 +110,8 @@ class VideoPlayerImplementation(
                         subTitles.filter { it.external && !it.url.isNullOrEmpty() }.map { sub ->
                             val subtitleUri = nativePlaybackUri(sub.url!!, offline)
                             MediaItem.SubtitleConfiguration.Builder(subtitleUri.toUri())
+                                // libass keys a sidecar by Format.id before it can parse its first cue.
+                                .setId(sub.externalFormatId)
                                 .setMimeType(guessSubtitleMimeType(subtitleUri, sub.codec))
                                 .setLanguage(sub.languageCode)
                                 .setLabel(sub.name)
@@ -235,17 +238,12 @@ fun ExoPlayer.properlySetSubAndAudioTracks(playableData: PlayableData) {
         return
     }
     try {
-        val currentSubIndex = playableData.defaultSubtrack
-        val indexOfSubtitleTrack =
-            playableData.subtitleTracks.indexOfFirst { it.index == currentSubIndex }
-        val internalSubTracks = this.getSubtitleTracks()
-
-        val wantedSubIndex = indexOfSubtitleTrack - 1
-        if (wantedSubIndex < 0) {
+        val currentSubIndex = VideoPlayerObject.currentSubtitleTrackIndex.value.toLong()
+        val subtitle = getSubtitleTracks().findSubtitleTrack(playableData.subtitleTracks, currentSubIndex)
+        if (subtitle == null) {
             clearSubtitleTrack()
         } else {
-            enableSubtitles()
-            setInternalSubtitleTrack(internalSubTracks[wantedSubIndex])
+            setInternalSubtitleTrack(subtitle)
         }
 
         val currentAudioIndex = playableData.defaultAudioTrack

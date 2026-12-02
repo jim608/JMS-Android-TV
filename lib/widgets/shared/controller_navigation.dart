@@ -79,8 +79,13 @@ class ControllerFocusObserver extends NavigatorObserver {
         final context = opener.context!;
         // A persistent navigation bar can already be focused on a different tab.
         final current = FocusManager.instance.primaryFocus;
-        if (current != null && current is! FocusScopeNode && current != opener &&
-            current.enclosingScope == opener.enclosingScope && ModalRoute.of(context) != previousRoute) return;
+        if (current != null &&
+            current is! FocusScopeNode &&
+            current != opener &&
+            current.enclosingScope == opener.enclosingScope &&
+            ModalRoute.of(context) != previousRoute) {
+          return;
+        }
         opener.requestFocus();
         Scrollable.ensureVisible(context, duration: Duration.zero);
       }

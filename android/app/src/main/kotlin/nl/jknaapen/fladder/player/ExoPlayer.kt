@@ -200,6 +200,7 @@ internal fun ExoPlayer(
                 super.onTracksChanged(tracks)
                 val subTracks = exoPlayer.getSubtitleTracks()
                 val audioTracks = exoPlayer.getAudioTracks()
+                VideoPlayerObject.exoSubTracks.value = subTracks
 
                 val subsInitialized = VideoPlayerObject.implementation.subsInitialized
 
@@ -208,11 +209,13 @@ internal fun ExoPlayer(
                 if (!subsInitialized) {
                     VideoPlayerObject.implementation.subsInitialized = true
                     val playbackData = VideoPlayerObject.implementation.playbackData.value
+                    val mediaItem = exoPlayer.currentMediaItem
                     Handler(Looper.getMainLooper()).postDelayed(delayInMillis = 1.seconds.inWholeMilliseconds) {
+                        if (exoPlayer.currentMediaItem != mediaItem ||
+                            VideoPlayerObject.implementation.playbackData.value !== playbackData) return@postDelayed
                         playbackData?.let {
                             exoPlayer.properlySetSubAndAudioTracks(it)
                         }
-                        VideoPlayerObject.exoSubTracks.value = subTracks
                         VideoPlayerObject.exoAudioTracks.value = audioTracks
                     }
                 }

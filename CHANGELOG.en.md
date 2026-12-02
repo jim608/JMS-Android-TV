@@ -1,3 +1,16 @@
+# JMS 0.12.1-jms.68
+
+## Fixed
+
+- Returning from Series to Home with the remote now keeps focus on Home. Moving a pointer over a tab also moves focus to it.
+- Movies and Series now show matching titles from your available libraries when opened and load more as you scroll.
+- Moving up from a home-screen row to Resume Video or Show details brings the featured artwork back into view.
+- External ASS subtitles can now be displayed in the native TV player. Selecting a subtitle when several tracks are available targets the chosen track.
+
+## Update notes
+
+- If you use TV version .67, enable prerelease updates in settings and check for updates.
+
 # JMS 0.12.1-jms.67
 
 ## Changed

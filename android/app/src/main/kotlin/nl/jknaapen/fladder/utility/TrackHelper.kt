@@ -1,5 +1,6 @@
 package nl.jknaapen.fladder.utility
 
+import SubtitleTrack
 import androidx.annotation.OptIn
 import androidx.media3.common.C
 import androidx.media3.common.TrackSelectionOverride
@@ -11,8 +12,25 @@ data class InternalTrack(
     val rendererIndex: Int,
     val groupIndex: Int,
     val trackIndex: Int,
-    val label: String
+    val label: String,
+    val formatId: String? = null,
 )
+
+private const val externalSubtitlePrefix = "jms-subtitle-"
+
+internal val SubtitleTrack.externalFormatId: String get() = "$externalSubtitlePrefix$index"
+
+// Media3 prefixes merged format IDs with the child source number.
+private val InternalTrack.externalId: String?
+    get() = formatId?.substringAfterLast(':')?.takeIf { it.startsWith(externalSubtitlePrefix) }
+
+internal fun List<InternalTrack>.findSubtitleTrack(subtitles: List<SubtitleTrack>, selected: Long): InternalTrack? {
+    if (selected < 0) return null
+    val subtitle = subtitles.firstOrNull { it.index == selected } ?: return null
+    if (subtitle.external) return firstOrNull { it.externalId == subtitle.externalFormatId }
+    val ordinal = subtitles.filter { it.index >= 0 && !it.external }.indexOf(subtitle)
+    return asSequence().filter { it.externalId == null }.elementAtOrNull(ordinal)
+}
 
 @OptIn(UnstableApi::class)
 fun ExoPlayer.getAudioTracks(): List<InternalTrack> {
@@ -103,6 +121,7 @@ fun ExoPlayer.getSubtitleTracks(): List<InternalTrack> {
                         groupIndex = groupIndex,
                         trackIndex = trackIndex,
                         label = format.label ?: format.language ?: "Subtitletrack: $trackIndex",
+                        formatId = format.id,
                     )
                 )
             }

@@ -22,6 +22,7 @@ import nl.jknaapen.fladder.objects.Localized
 import nl.jknaapen.fladder.objects.Translate
 import nl.jknaapen.fladder.objects.VideoPlayerObject
 import nl.jknaapen.fladder.utility.clearSubtitleTrack
+import nl.jknaapen.fladder.utility.findSubtitleTrack
 import nl.jknaapen.fladder.utility.setInternalSubtitleTrack
 
 @OptIn(UnstableApi::class)
@@ -61,8 +62,8 @@ fun SubtitlePicker(
                 .wrapContentWidth()
                 .padding(horizontal = 8.dp, vertical = 16.dp),
         ) {
-            subTitles.forEachIndexed { index, serverSub ->
-                val isOffTrack = index == 0
+            subTitles.forEach { serverSub ->
+                val isOffTrack = serverSub.index < 0
                 val selected = serverSub.index == selectedIndex.toLong()
 
                 item {
@@ -75,11 +76,7 @@ fun SubtitlePicker(
                                 VideoPlayerObject.setSubtitleTrackIndex(-1)
                                 player.clearSubtitleTrack()
                             } else {
-                                val internalTrackIndex = index - 1
-
-                                val internalSubTrack =
-                                    internalSubTracks.elementAtOrNull(internalTrackIndex)
-
+                                val internalSubTrack = internalSubTracks.findSubtitleTrack(subTitles, serverSub.index)
                                 if (internalSubTrack != null) {
                                     VideoPlayerObject.setSubtitleTrackIndex(serverSub.index.toInt())
                                     player.setInternalSubtitleTrack(internalSubTrack)

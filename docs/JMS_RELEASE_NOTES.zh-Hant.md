@@ -1,33 +1,27 @@
-# JMS 0.12.1-jms.67
+# JMS 0.12.1-jms.68
 
 ## 繁體中文 / Traditional Chinese
 
-### 調整
+### 修正
 
-- 電視首頁以大幅劇照呈現精選影片，可直接播放或開啟詳情。頂部可切換首頁、電影、影集與收藏。
-- 使用遙控器逐排瀏覽影片時，焦點會標示目前選取的封面。從影片詳情返回時，焦點會回到原本的封面。
-- 電視隨選播放控制列會顯示播放進度與剩餘時間。
-
-### 已知問題
-
-- 實體電視的遙控器操作與影音播放仍待驗證。
+- 用遙控器從影集切回首頁，焦點會停在首頁。使用指標移到分頁時，焦點也會跟隨。
+- 開啟電影或影集分頁就會顯示可存取媒體庫中相符的片名，捲動時會繼續載入。
+- 從首頁片列往上移到「繼續播放」或「顯示詳情」時，會重新顯示精選影片的大圖。
+- 修正電視原生播放器無法顯示外掛 ASS 字幕，以及同時有多條字幕時可能選錯軌道的問題。
 
 ### 更新注意事項
 
-- Android TV 與 Google TV 使用同一個 universal APK，支援 Android 7.0 以上的 ARM 32 位元及 64 位元系統。已安裝電視版 .66 的使用者，可開啟「接收測試版」取得更新。
+- 使用電視版 .67 的使用者可在更新設定開啟「接收測試版」並檢查更新。
 
 ## English
 
-### Changed
+### Fixed
 
-- The TV home screen features full-width artwork with shortcuts to play a title or open its details. The top navigation offers Home, Movies, Series and Favorites.
-- The remote highlights the selected cover as you browse. Returning from title details restores focus to the same cover.
-- The on-demand TV player displays playback progress and remaining time.
-
-### Known issues
-
-- Remote control and playback on physical TVs still need testing.
+- Returning from Series to Home with the remote now keeps focus on Home. Moving a pointer over a tab also moves focus to it.
+- Movies and Series now show matching titles from your available libraries when opened and load more as you scroll.
+- Moving up from a home-screen row to Resume Video or Show details brings the featured artwork back into view.
+- External ASS subtitles can now be displayed in the native TV player. Selecting a subtitle when several tracks are available targets the chosen track.
 
 ### Update notes
 
-- Android TV and Google TV use the same universal APK for 32-bit and 64-bit ARM systems running Android 7.0 or later. If you already use TV version .66, enable prerelease updates to receive this version.
+- If you use TV version .67, enable prerelease updates in settings and check for updates.
