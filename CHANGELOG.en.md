@@ -1,3 +1,19 @@
+# JMS 0.12.1-jms.69
+
+## Changed
+
+- The TV home screen has separate Anime and Series tabs. Each tab shows titles from the corresponding libraries available to your account.
+
+## Fixed
+
+- Switching subtitles or selecting Off during transcoded playback resumes the video at its current position. A paused video stays paused.
+- When the server burns the selected subtitle into the video, the TV player suppresses its local copy so the same line appears only once.
+- If the system installer rejects an update, JMS shows the failure and reports reasons such as insufficient storage when Android supplies them. JMS checks the installed version when you return.
+
+## Update notes
+
+- If your TV still shows an older JMS version after an update attempt, open this release's TV APK from a USB drive and choose Update to keep your sign-in and settings.
+
 # JMS 0.12.1-jms.68
 
 ## Fixed
