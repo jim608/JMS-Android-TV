@@ -154,7 +154,7 @@ void main() {
       ));
       api.heldViews!.complete(_ok(const BaseItemDtoQueryResult(items: [
         BaseItemDto(id: 'animation', name: ' Anime ', collectionType: CollectionType.tvshows),
-        BaseItemDto(id: 'drama', name: 'SERIES', collectionType: CollectionType.tvshows),
+        BaseItemDto(id: 'drama', name: '影集 (SERIES)', collectionType: CollectionType.tvshows),
         BaseItemDto(id: 'other', name: 'Other shows', collectionType: CollectionType.tvshows),
       ])));
       await _nextTurn();
@@ -189,7 +189,7 @@ void main() {
       types: {FladderItemType.series: true}, recursive: true,
     ));
     api.heldViews!.complete(_ok(const BaseItemDtoQueryResult(items: [
-      BaseItemDto(id: 'anime', name: 'ANIME', collectionType: CollectionType.tvshows),
+      BaseItemDto(id: 'anime', name: '動漫（ANIME）', collectionType: CollectionType.tvshows),
       BaseItemDto(id: 'drama', name: 'TV Shows', collectionType: CollectionType.tvshows),
       BaseItemDto(id: 'audio', name: 'Music', collectionType: CollectionType.music),
     ])));

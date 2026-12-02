@@ -5,10 +5,15 @@ enum TvLibrarySection {
   anime,
   series;
 
-  bool _matches(String title) => switch (this) {
-        anime => const {'ANIME', '動漫', '動畫', '动漫', '动画'}.contains(title.trim().toUpperCase()),
-        series => const {'SERIES', '影集', '剧集', '劇集'}.contains(title.trim().toUpperCase()),
-      };
+  bool _matches(String title) {
+    var label = title.trim().toUpperCase().replaceAll('（', '(').replaceAll('）', ')');
+    final suffix = '(${name.toUpperCase()})';
+    if (label.endsWith(suffix)) label = label.substring(0, label.length - suffix.length).trimRight();
+    return switch (this) {
+      anime => const {'ANIME', '動漫', '動畫', '动漫', '动画'}.contains(label),
+      series => const {'SERIES', '影集', '剧集', '劇集'}.contains(label),
+    };
+  }
 
   Iterable<ViewModel> libraries(Iterable<ViewModel> accessible) {
     final named = accessible.where((view) => _matches(view.name));
