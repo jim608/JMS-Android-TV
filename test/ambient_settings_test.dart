@@ -111,29 +111,30 @@ void main() {
       sharedUtilityProvider.overrideWith((ref) => SharedUtility(ref: ref, sharedPreferences: preferences)),
     ]);
     addTearDown(container.dispose);
-    await tester.pumpWidget(UncontrolledProviderScope(
-      container: container,
-      child: const MaterialApp(
-        locale: Locale.fromSubtags(languageCode: 'zh', scriptCode: 'Hant'),
-        localizationsDelegates: FladderLocalizations.localizationsDelegates,
-        supportedLocales: AppLocalizations.supportedLocales,
-        home: AdaptiveLayout(
-          data: AdaptiveLayoutModel(
-            viewSize: ViewSize.phone,
-            layoutMode: LayoutMode.single,
-            inputDevice: InputDevice.touch,
-            platform: TargetPlatform.android,
-            isDesktop: false,
-            posterDefaults: PosterDefaults(size: 100, ratio: 0.7),
-            controller: {},
-            sideBarWidth: 0,
-            topBarHeight: 0,
-            statusBarHeight: 0,
+    Widget buildSettings({bool television = false}) => UncontrolledProviderScope(
+          container: container,
+          child: MaterialApp(
+            locale: const Locale.fromSubtags(languageCode: 'zh', scriptCode: 'Hant'),
+            localizationsDelegates: FladderLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            home: AdaptiveLayout(
+              data: AdaptiveLayoutModel(
+                viewSize: ViewSize.phone,
+                layoutMode: LayoutMode.single,
+                inputDevice: television ? InputDevice.dPad : InputDevice.touch,
+                platform: TargetPlatform.android,
+                isDesktop: false,
+                posterDefaults: const PosterDefaults(size: 100, ratio: 0.7),
+                controller: const {},
+                sideBarWidth: 0,
+                topBarHeight: 0,
+                statusBarHeight: 0,
+              ),
+              child: Scaffold(body: SingleChildScrollView(child: AmbientControls(television: television))),
+            ),
           ),
-          child: Scaffold(body: SingleChildScrollView(child: AmbientControls())),
-        ),
-      ),
-    ));
+        );
+    await tester.pumpWidget(buildSettings());
     await tester.pumpAndSettle();
     for (final control in ['ambient-intensity', 'ambient-spread', 'ambient-interval']) {
       final saved = container.read(videoPlayerSettingsProvider);
@@ -186,6 +187,13 @@ void main() {
     await tester.pumpAndSettle();
     expect(container.read(ambientIntervalProvider), 0.075);
     expect(preferences.getString('test-account-sentinel'), 'unchanged');
+    await tester.pumpWidget(buildSettings(television: true));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('ambient-intensity')), findsOneWidget);
+    expect(find.byKey(const Key('ambient-spread')), findsOneWidget);
+    expect(find.byKey(const Key('ambient-interval')), findsNothing);
+    expect(mode, findsNothing);
+    expect(container.read(ambientIntervalProvider), 0.075);
     await tester.pumpWidget(const SizedBox.shrink());
   });
 }

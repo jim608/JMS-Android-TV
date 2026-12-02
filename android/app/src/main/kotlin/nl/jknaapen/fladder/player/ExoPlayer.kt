@@ -43,7 +43,10 @@ import androidx.media3.extractor.ts.TsExtractor
 import androidx.media3.ui.AspectRatioFrameLayout
 import androidx.media3.ui.CaptionStyleCompat
 import androidx.media3.ui.PlayerView
+import io.github.peerless2012.ass.media.AssHandler
 import io.github.peerless2012.ass.media.kt.buildWithAssSupport
+import io.github.peerless2012.ass.media.kt.withAssMkvSupport
+import io.github.peerless2012.ass.media.parser.AssSubtitleParserFactory
 import io.github.peerless2012.ass.media.type.AssRenderType
 import kotlinx.coroutines.delay
 
@@ -56,6 +59,7 @@ import nl.jknaapen.fladder.utility.AllowedOrientations
 import nl.jknaapen.fladder.utility.conditional
 import nl.jknaapen.fladder.utility.getAudioTracks
 import nl.jknaapen.fladder.utility.getSubtitleTracks
+import nl.jknaapen.fladder.utility.leanBackEnabled
 import kotlin.time.Duration.Companion.seconds
 
 val LocalPlayer = compositionLocalOf<ExoPlayer?> { null }
@@ -71,45 +75,39 @@ internal fun ExoPlayer(
 ) {
     val videoHost = VideoPlayerObject
     val context = LocalContext.current
-
-    val extractorsFactory = DefaultExtractorsFactory().apply {
-        val isLowRamDevice = context.getSystemService<ActivityManager>()?.isLowRamDevice == true
-        setTsExtractorTimestampSearchBytes(
-            when (isLowRamDevice) {
-                true -> TsExtractor.TS_PACKET_SIZE * 1800
-                false -> TsExtractor.DEFAULT_TIMESTAMP_SEARCH_BYTES
-            }
-        )
-        setConstantBitrateSeekingEnabled(true)
-        setConstantBitrateSeekingAlwaysEnabled(true)
-    }
-
-    val dataSourceFactory = remember {
-        DefaultDataSource.Factory(context, DefaultHttpDataSource.Factory())
-    }
-
-    val audioAttributes = AudioAttributes.Builder()
-        .setUsage(C.USAGE_MEDIA)
-        .setContentType(C.AUDIO_CONTENT_TYPE_MOVIE)
-        .build()
-
-    val renderersFactory = DefaultRenderersFactory(context)
-        .setExtensionRendererMode(DefaultRenderersFactory.EXTENSION_RENDERER_MODE_ON)
-        .setEnableDecoderFallback(true)
-
-    val trackSelector = DefaultTrackSelector(context).apply {
-        setParameters(buildUponParameters().apply {
-            setAudioOffloadPreferences(
-                TrackSelectionParameters.AudioOffloadPreferences.DEFAULT.buildUpon().apply {
-                    setAudioOffloadMode(TrackSelectionParameters.AudioOffloadPreferences.AUDIO_OFFLOAD_MODE_ENABLED)
-                }.build()
-            )
-            setTunnelingEnabled(PlayerSettingsObject.settings.value?.enableTunneling ?: false)
-            setAllowInvalidateSelectionsOnRendererCapabilitiesChange(true)
-        })
+    val tvAssHandler = remember {
+        if (leanBackEnabled(context)) AssHandler(AssRenderType.OVERLAY_CANVAS, tvAssRenderConfig) else null
     }
 
     val exoPlayer = remember {
+        val extractorsFactory = DefaultExtractorsFactory().apply {
+            val isLowRamDevice = context.getSystemService<ActivityManager>()?.isLowRamDevice == true
+            setTsExtractorTimestampSearchBytes(
+                if (isLowRamDevice) TsExtractor.TS_PACKET_SIZE * 1800 else TsExtractor.DEFAULT_TIMESTAMP_SEARCH_BYTES
+            )
+            setConstantBitrateSeekingEnabled(true)
+            setConstantBitrateSeekingAlwaysEnabled(true)
+        }
+        val dataSourceFactory = DefaultDataSource.Factory(context, DefaultHttpDataSource.Factory())
+        val audioAttributes = AudioAttributes.Builder()
+            .setUsage(C.USAGE_MEDIA)
+            .setContentType(C.AUDIO_CONTENT_TYPE_MOVIE)
+            .build()
+        val renderersFactory = DefaultRenderersFactory(context)
+            .setExtensionRendererMode(DefaultRenderersFactory.EXTENSION_RENDERER_MODE_ON)
+            .setEnableDecoderFallback(true)
+        val trackSelector = DefaultTrackSelector(context).apply {
+            setParameters(buildUponParameters().apply {
+                setAudioOffloadPreferences(
+                    TrackSelectionParameters.AudioOffloadPreferences.DEFAULT.buildUpon().apply {
+                        setAudioOffloadMode(TrackSelectionParameters.AudioOffloadPreferences.AUDIO_OFFLOAD_MODE_ENABLED)
+                    }.build()
+                )
+                setTunnelingEnabled(PlayerSettingsObject.settings.value?.enableTunneling ?: false)
+                setAllowInvalidateSelectionsOnRendererCapabilitiesChange(true)
+            })
+        }
+
         val builder = ExoPlayer.Builder(context, renderersFactory)
         if (PlayerSettingsObject.settings.value?.lowResourceMode == true) {
             builder.setLoadControl(
@@ -120,18 +118,24 @@ internal fun ExoPlayer(
         }
         builder
             .setTrackSelector(trackSelector)
-            .setMediaSourceFactory(DefaultMediaSourceFactory(dataSourceFactory, extractorsFactory))
             .setAudioAttributes(audioAttributes, true)
             .setHandleAudioBecomingNoisy(true)
             .setPauseAtEndOfMediaItems(true)
             .setVideoScalingMode(C.VIDEO_SCALING_MODE_SCALE_TO_FIT)
-            .buildWithAssSupport(
+        if (tvAssHandler != null) {
+            val parsers = AssSubtitleParserFactory(tvAssHandler)
+            val sources = DefaultMediaSourceFactory(dataSourceFactory, extractorsFactory.withAssMkvSupport(parsers, tvAssHandler))
+                .setSubtitleParserFactory(parsers)
+            builder.setMediaSourceFactory(sources).build().also(tvAssHandler::init)
+        } else {
+            builder.buildWithAssSupport(
                 context,
                 renderersFactory = renderersFactory,
                 extractorsFactory = extractorsFactory,
                 dataSourceFactory = dataSourceFactory,
                 renderType = AssRenderType.CUES
             )
+        }
     }
 
     fun updatePlaybackState() {
@@ -171,24 +175,10 @@ internal fun ExoPlayer(
                 super.onIsPlayingChanged(isPlaying)
             }
 
-            override fun onPlaybackStateChanged(playbackState: Int) {
-                videoHost.setPlaybackState(
-                    PlaybackState(
-                        position = exoPlayer.currentPosition,
-                        buffered = exoPlayer.bufferedPosition,
-                        duration = exoPlayer.duration,
-                        playing = exoPlayer.isPlaying,
-                        playWhenReady = exoPlayer.playWhenReady,
-                        buffering = playbackState == Player.STATE_BUFFERING,
-                        completed = playbackState == Player.STATE_ENDED,
-                        failed = playbackState == Player.STATE_IDLE
-                    )
-                )
-            }
-
             override fun onEvents(player: Player, events: Player.Events) {
                 super.onEvents(player, events)
                 if (events.containsAny(
+                        Player.EVENT_PLAYBACK_STATE_CHANGED,
                         Player.EVENT_POSITION_DISCONTINUITY,
                         Player.EVENT_IS_PLAYING_CHANGED,
                         Player.EVENT_PLAY_WHEN_READY_CHANGED,
@@ -239,6 +229,7 @@ internal fun ExoPlayer(
             VideoPlayerObject.tvGuide.value = null
             VideoPlayerObject.implementation.init(null)
             exoPlayer.release()
+            tvAssHandler?.release()
         }
     }
 
@@ -248,6 +239,7 @@ internal fun ExoPlayer(
 
     val isTVPlayback by VideoPlayerObject.implementation.isTVMode.collectAsState(false)
     val nativeSubtitleSettings by PlayerSettingsObject.subtitleSettings.collectAsState(null)
+    val ambientAppearance = PlayerSettingsObject.ambientAppearance.collectAsState(null)
 
     @Composable
     fun createPlayer(showControls: Boolean) {
@@ -259,7 +251,7 @@ internal fun ExoPlayer(
                     displayCutoutPadding()
                 },
             factory = {
-                PlayerView(it).apply {
+                (if (leanBackEnabled(it)) TvAmbientPlayerView(it) else PlayerView(it)).apply {
                     player = exoPlayer
                     useController = false
                     resizeMode = videoFit
@@ -268,6 +260,9 @@ internal fun ExoPlayer(
                         ViewGroup.LayoutParams.MATCH_PARENT,
                     )
                     keepScreenOn = false
+                    tvAssHandler?.let { assHandler ->
+                        subtitleView?.addView(TvAssSubtitleOverlay(it, exoPlayer, assHandler))
+                    }
                     subtitleView?.apply {
                         setStyle(
                             CaptionStyleCompat(
@@ -283,6 +278,9 @@ internal fun ExoPlayer(
                 }
             },
             update = { view ->
+                if (view.resizeMode != videoFit) view.resizeMode = videoFit
+                val ambient = ambientAppearance.value
+                (view as? TvAmbientPlayerView)?.setAmbient(ambient?.first, ambient?.second)
                 nativeSubtitleSettings?.let { subtitleSettings ->
                     view.subtitleView?.apply {
                         setApplyEmbeddedFontSizes(false)

@@ -103,6 +103,8 @@
   },
   "jmsAmbientIntensity": "Glow intensity",
   "jmsAmbientSpread": "Glow spread",
+  "jmsTvAmbientLight": "Ambient lighting",
+  "jmsTvAmbientLightHelp": "Adds color from the video to the empty bars around the picture.",
   "jmsAmbientAppearanceHelp": "Intensity controls opacity; spread controls reach into unused background, not blur. Preview live in playback diagnostics; saved when you release the slider. Video quality does not change.",
   "jmsAmbientInterval": "Light update interval (seconds)",
   "jmsAmbientIntervalValue": "{seconds} s",

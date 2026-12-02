@@ -7,6 +7,7 @@ import Screensaver
 import SubtitleSettings
 import androidx.compose.ui.graphics.Color
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import nl.jknaapen.fladder.utility.toExoPlayerFit
 import kotlin.time.DurationUnit
@@ -47,6 +48,11 @@ object PlayerSettingsObject : PlayerSettingsPigeon {
     val fillScreen = settings.map { settings -> settings?.fillScreen ?: false }
 
     val videoFit = settings.map { settings -> settings?.videoFit.toExoPlayerFit }
+    val ambientAppearance = settings.map {
+        val intensity = it?.ambientIntensity ?: return@map null
+        val spread = it.ambientSpread ?: return@map null
+        intensity to spread
+    }.distinctUntilChanged()
 
     val screenSaver = settings.map { settings -> settings?.screensaver ?: Screensaver.LOGO }
     override fun sendPlayerSettings(playerSettings: PlayerSettings) {

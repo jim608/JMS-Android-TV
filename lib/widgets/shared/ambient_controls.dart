@@ -8,7 +8,9 @@ import 'package:fladder/util/ambient_interval.dart';
 import 'package:fladder/widgets/shared/fladder_slider.dart';
 
 class AmbientControls extends ConsumerStatefulWidget {
-  const AmbientControls({super.key});
+  final bool television;
+
+  const AmbientControls({this.television = false, super.key});
 
   @override
   ConsumerState<AmbientControls> createState() => _AmbientControlsState();
@@ -133,19 +135,19 @@ class _AmbientControlsState extends ConsumerState<AmbientControls> {
           onChanged: (value) => _change((intensity: appearance.intensity, spread: value)),
           onChangeEnd: (_) => _save(),
         ),
-        Text(context.localized.jmsAmbientAppearanceHelp, style: Theme.of(context).textTheme.bodySmall),
-        SwitchListTile(
-          key: const Key('ambient-sync-to-playback'),
-          contentPadding: EdgeInsets.zero,
-          title: Text(context.localized.jmsAmbientSync),
-          subtitle: Text(context.localized.jmsAmbientSyncHelp),
-          value: synchronized,
-          onChanged: (value) {
-            _saveInterval();
-            ref.read(videoPlayerSettingsProvider.notifier).setAmbientSyncToPlayback(value);
-          },
-        ),
-        ...[
+        if (!widget.television) ...[
+          Text(context.localized.jmsAmbientAppearanceHelp, style: Theme.of(context).textTheme.bodySmall),
+          SwitchListTile(
+            key: const Key('ambient-sync-to-playback'),
+            contentPadding: EdgeInsets.zero,
+            title: Text(context.localized.jmsAmbientSync),
+            subtitle: Text(context.localized.jmsAmbientSyncHelp),
+            value: synchronized,
+            onChanged: (value) {
+              _saveInterval();
+              ref.read(videoPlayerSettingsProvider.notifier).setAmbientSyncToPlayback(value);
+            },
+          ),
           Row(children: [
             Expanded(child: Text(context.localized.jmsAmbientInterval)),
             TextButton(

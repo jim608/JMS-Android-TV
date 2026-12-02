@@ -17,6 +17,7 @@ import nl.jknaapen.fladder.utility.InternalTrack
 object VideoPlayerObject {
     val implementation: VideoPlayerImplementation = VideoPlayerImplementation()
     private var _currentState = MutableStateFlow<PlaybackState?>(null)
+    private var lastSentState: PlaybackState? = null
 
     val videoPlayerState = _currentState.map { it }
 
@@ -89,12 +90,17 @@ object VideoPlayerObject {
 
     fun setPlaybackState(state: PlaybackState) {
         _currentState.value = state
-        videoPlayerListener?.onPlaybackStateChanged(
-            state, callback = {}
-        )
+        val listener = videoPlayerListener ?: return
+        if (state == lastSentState) return
+        lastSentState = state
+        listener.onPlaybackStateChanged(state, callback = {})
     }
 
     var videoPlayerListener: VideoPlayerListenerCallback? = null
+        set(value) {
+            if (field !== value) lastSentState = null
+            field = value
+        }
     var videoPlayerControls: VideoPlayerControlsCallback? = null
 
     var tvGuide = MutableStateFlow<TVGuideModel?>(null)

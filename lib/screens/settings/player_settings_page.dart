@@ -61,6 +61,8 @@ class _PlayerSettingsPageState extends ConsumerState<PlayerSettingsPage> {
     final userSettings = ref.watch(userProvider.select((value) => value?.userSettings));
 
     final currentPlayer = videoSettings.wantedPlayer;
+    final nativePlayer = currentPlayer == PlayerOptions.nativePlayer;
+    final television = ref.watch(argumentsStateProvider.select((value) => value.leanBackMode));
     final crossfadeSupported = videoSettings.canUseCrossfade;
 
     return SettingsScaffold(
@@ -410,15 +412,19 @@ class _PlayerSettingsPageState extends ConsumerState<PlayerSettingsPage> {
                   )
                 ],
               ),
-            if (currentPlayer != PlayerOptions.nativePlayer)
+            if (!nativePlayer || television)
               Column(children: [
                 SettingsListTileCheckbox(
-                  label: Text(context.localized.playerSettingsAmbientBlurTitle),
-                  subLabel: Text(context.localized.playerSettingsAmbientBlurDesc),
+                  label: Text(nativePlayer
+                      ? context.localized.jmsTvAmbientLight
+                      : context.localized.playerSettingsAmbientBlurTitle),
+                  subLabel: Text(nativePlayer
+                      ? context.localized.jmsTvAmbientLightHelp
+                      : context.localized.playerSettingsAmbientBlurDesc),
                   value: videoSettings.ambientBlur,
                   onChanged: (value) => ref.read(videoPlayerSettingsProvider.notifier).setAmbientBlur(value == true),
                 ),
-                if (videoSettings.ambientBlur) const AmbientControls(),
+                if (videoSettings.ambientBlur) AmbientControls(television: nativePlayer),
                 AnimatedFadeSize(
                   child: videoSettings.ambientBlur
                       ? SettingsMessageBox(

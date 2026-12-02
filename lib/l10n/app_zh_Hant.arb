@@ -2106,6 +2106,8 @@
   "jmsUnpinFilterFromHome": "從首頁取消固定",
   "jmsSavedFilterNoPreview": "沒有可預覽的項目",
   "applyFilter": "套用篩選條件",
+  "jmsTvAmbientLight": "環境光",
+  "jmsTvAmbientLightHelp": "取用影片的色彩，照亮畫面周圍的留白。",
   "playerSettingsAmbientBlurTitle": "啟用環境光模糊",
   "playerSettingsAmbientBlurDesc": "在播放器中啟用環境光模糊，將播放器後方的背景模糊化，以減少干擾。",
   "playerSettingsAmbientBlurDescWarning": "環境光模糊可能影響較低階裝置的效能。",

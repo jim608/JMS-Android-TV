@@ -32,6 +32,8 @@ final pigeonPlayerSettingsSyncProvider = Provider<void>((ref) {
           enableTunneling: value.enableTunneling,
           lowResourceMode: ref.read(lowResourceModeProvider),
           modernTvInterface: ref.read(modernTvInterfaceProvider),
+          ambientIntensity: value.ambientBlur ? value.effectiveAmbientIntensity : null,
+          ambientSpread: value.ambientBlur ? value.effectiveAmbientSpread : null,
           screensaver: switch (value.screensaver) {
             Screensaver.disabled => pigeon.Screensaver.disabled,
             Screensaver.dvd => pigeon.Screensaver.dvd,

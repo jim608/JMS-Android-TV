@@ -26,6 +26,8 @@ class PlayerSettings {
   final bool refreshRateSwitching;
   final bool lowResourceMode;
   final bool modernTvInterface;
+  final double? ambientIntensity;
+  final double? ambientSpread;
 
   const PlayerSettings({
     required this.enableTunneling,
@@ -41,6 +43,8 @@ class PlayerSettings {
     required this.refreshRateSwitching,
     required this.lowResourceMode,
     required this.modernTvInterface,
+    this.ambientIntensity,
+    this.ambientSpread,
   });
 }
 
