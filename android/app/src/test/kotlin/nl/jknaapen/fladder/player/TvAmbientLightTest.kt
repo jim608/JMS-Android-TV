@@ -3,6 +3,7 @@ package nl.jknaapen.fladder.player
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -26,13 +27,16 @@ class TvAmbientLightTest {
 
         assertTrue(palette.setTarget(blue, 300))
         assertTrue(palette.isFading)
-        assertEquals(0xc0003f, palette.frame(360)!![0])
-        assertEquals(0x80007f, palette.frame(420)!![0])
-        assertEquals(0x000080, palette.frame(420)!!.last())
-        assertFalse(palette.setTarget(blue, 425))
-        assertTrue(palette.setTarget(green, 430))
-        assertEquals(0x80007f, palette.frame(430)!![0])
-        assertEquals(0x00ff00, palette.frame(670)!![0])
+        assertEquals(0xec0013, palette.frame(350)!![0])
+        assertEquals(0x800080, palette.frame(450)!![0])
+        assertEquals(0x000080, palette.frame(450)!!.last())
+        assertFalse(palette.setTarget(blue, 455))
+        assertTrue(palette.setTarget(green, 460))
+        assertEquals(0x800080, palette.frame(460)!![0])
+        val beforeNextSample = palette.frame(700)!![0]
+        assertNotEquals(beforeNextSample, palette.frame(730)!![0])
+        assertTrue(palette.isFading)
+        assertEquals(0x00ff00, palette.frame(760)!![0])
         assertFalse(palette.isFading)
     }
 
@@ -50,9 +54,9 @@ class TvAmbientLightTest {
         assertArrayEquals(displayed, palette.frame(900))
         palette.setTarget(white, 900)
         assertArrayEquals(displayed, palette.frame(900))
-        assertArrayEquals(white, palette.frame(1140))
+        assertArrayEquals(white, palette.frame(1200))
         palette.clear()
-        assertNull(palette.frame(1200))
+        assertNull(palette.frame(1250))
     }
 
     @Test

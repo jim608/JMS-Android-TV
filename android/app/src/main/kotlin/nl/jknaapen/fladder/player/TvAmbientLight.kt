@@ -34,7 +34,7 @@ private const val SAMPLE_HEIGHT = 14
 internal const val AMBIENT_EDGE_SEGMENTS = 8
 internal const val AMBIENT_FADE_STEPS = 16
 private const val TV_AMBIENT_MIN_INTERVAL_MS = 300L
-private const val TV_AMBIENT_FADE_MS = 240L
+private const val TV_AMBIENT_FADE_MS = TV_AMBIENT_MIN_INTERVAL_MS
 
 internal class TvAmbientCaptureClock {
     private var lastCheckAt = -TV_AMBIENT_MIN_INTERVAL_MS
@@ -87,13 +87,15 @@ internal class TvAmbientPalette {
             colors.copyInto(displayed)
             fadeStartedAt = null
         } else {
+            val progress = elapsed.toFloat() / TV_AMBIENT_FADE_MS
+            val blend = progress * progress * (3f - 2f * progress)
             for (index in displayed.indices) {
                 val first = from[index]
                 val last = colors[index]
                 fun channel(shift: Int): Int {
                     val begin = (first ushr shift) and 255
                     val end = (last ushr shift) and 255
-                    return begin + ((end - begin) * elapsed / TV_AMBIENT_FADE_MS).toInt()
+                    return (begin + (end - begin) * blend).roundToInt()
                 }
                 displayed[index] = (channel(16) shl 16) or (channel(8) shl 8) or channel(0)
             }
