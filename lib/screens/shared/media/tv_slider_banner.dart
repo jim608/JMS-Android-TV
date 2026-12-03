@@ -60,6 +60,7 @@ class _FocusedFullBannerState extends ConsumerState<TVSliderBanner> {
   ItemBaseModel get _currentItem => widget.items[_currentIndex];
 
   bool _hasFocus = false;
+  bool _animateFeaturedCopy = false;
 
   @override
   void didUpdateWidget(TVSliderBanner oldWidget) {
@@ -160,10 +161,14 @@ class _FocusedFullBannerState extends ConsumerState<TVSliderBanner> {
           },
           child: _FeaturedBanner(
             item: item, index: _currentIndex, count: widget.items.length, autoFocus: isDpad,
+            animateCopy: _animateFeaturedCopy,
             onPlay: canPlay && item.playAble ? () => item.play(context, ref) : null,
             onDetails: details, onLongPress: actions, onSecondaryTapDown: contextMenu,
             onStep: (delta) {
-              setState(() => _currentIndex = (_currentIndex + delta) % widget.items.length);
+              setState(() {
+                _currentIndex = (_currentIndex + delta) % widget.items.length;
+                _animateFeaturedCopy = true;
+              });
               widget.onSelect(_currentItem);
             },
           ),
@@ -332,6 +337,7 @@ class _FeaturedBanner extends ConsumerWidget {
   final int index;
   final int count;
   final bool autoFocus;
+  final bool animateCopy;
   final VoidCallback? onPlay;
   final VoidCallback onDetails;
   final VoidCallback onLongPress;
@@ -343,6 +349,7 @@ class _FeaturedBanner extends ConsumerWidget {
     required this.index,
     required this.count,
     required this.autoFocus,
+    required this.animateCopy,
     required this.onPlay,
     required this.onDetails,
     required this.onLongPress,
@@ -358,7 +365,9 @@ class _FeaturedBanner extends ConsumerWidget {
     final size = MediaQuery.sizeOf(context);
     final pixelRatio = MediaQuery.devicePixelRatioOf(context);
     final lowResource = ref.watch(lowResourceModeProvider);
-    final reduceMotion = MediaQuery.disableAnimationsOf(context) || lowResource;
+    final disableAnimations = MediaQuery.disableAnimationsOf(context);
+    final reduceMotion = disableAnimations || lowResource;
+    final copyMoves = animateCopy && !disableAnimations;
     final original = switch (item) {
       MovieModel(:final originalTitle) || SeriesModel(:final originalTitle) => originalTitle.trim(),
       _ => '',
@@ -519,49 +528,59 @@ class _FeaturedBanner extends ConsumerWidget {
                         ),
                       ],
                     ),
-                    ConstrainedBox(
-                      constraints: BoxConstraints(maxWidth: bounds.maxWidth * (narrow ? 1 : 0.72)),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Semantics(
-                            header: true,
-                            child: Text(
-                              item.title,
-                              maxLines: 2,
-                              overflow: TextOverflow.ellipsis,
-                              style: theme.textTheme.headlineLarge?.copyWith(
-                                color: Colors.white,
-                                fontWeight: FontWeight.w800,
-                                fontSize: (size.width * 0.053).clamp(34, 95).toDouble(),
-                                height: 1.15,
+                    TweenAnimationBuilder<double>(
+                      key: ValueKey(('tv-feature-copy', item.id)),
+                      tween: Tween(begin: copyMoves ? 4 : 0, end: 0),
+                      duration: copyMoves ? const Duration(milliseconds: 120) : Duration.zero,
+                      curve: Curves.easeOutCubic,
+                      builder: (context, offset, child) => Transform.translate(
+                        offset: Offset(0, copyMoves ? offset : 0),
+                        child: child,
+                      ),
+                      child: ConstrainedBox(
+                        constraints: BoxConstraints(maxWidth: bounds.maxWidth * (narrow ? 1 : 0.72)),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Semantics(
+                              header: true,
+                              child: Text(
+                                item.title,
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
+                                style: theme.textTheme.headlineLarge?.copyWith(
+                                  color: Colors.white,
+                                  fontWeight: FontWeight.w800,
+                                  fontSize: (size.width * 0.053).clamp(34, 95).toDouble(),
+                                  height: 1.15,
+                                ),
                               ),
                             ),
-                          ),
-                          if (original.isNotEmpty && original != item.title)
+                            if (original.isNotEmpty && original != item.title)
+                              Text(
+                                original,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: theme.textTheme.labelLarge?.copyWith(color: Colors.white70, letterSpacing: 2.2),
+                              ),
+                            const SizedBox(height: 8),
                             Text(
-                              original,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: theme.textTheme.labelLarge?.copyWith(color: Colors.white70, letterSpacing: 2.2),
-                            ),
-                          const SizedBox(height: 8),
-                          Text(
-                            metadata,
-                            maxLines: 2,
-                            overflow: TextOverflow.ellipsis,
-                            style: theme.textTheme.bodyMedium?.copyWith(color: const Color(0xFFDFE4E2)),
-                          ),
-                          if (info.summary.isNotEmpty) ...[
-                            const SizedBox(height: 4),
-                            Text(
-                              info.summary,
+                              metadata,
                               maxLines: 2,
                               overflow: TextOverflow.ellipsis,
-                              style: theme.textTheme.bodyLarge?.copyWith(color: Colors.white),
+                              style: theme.textTheme.bodyMedium?.copyWith(color: const Color(0xFFDFE4E2)),
                             ),
+                            if (info.summary.isNotEmpty) ...[
+                              const SizedBox(height: 4),
+                              Text(
+                                info.summary,
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
+                                style: theme.textTheme.bodyLarge?.copyWith(color: Colors.white),
+                              ),
+                            ],
                           ],
-                        ],
+                        ),
                       ),
                     ),
                     const SizedBox(height: 10),

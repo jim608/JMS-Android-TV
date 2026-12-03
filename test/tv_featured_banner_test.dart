@@ -194,6 +194,51 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  for (final reduceMotion in [false, true]) {
+    testWidgets('featured copy respects reduced motion $reduceMotion and never moves the focused pager', (tester) async {
+      addTearDown(tester.view.reset);
+      await mount(
+        tester,
+        [movie('A'), movie('B'), movie('C')],
+        disableAnimations: reduceMotion,
+        lowResource: true,
+      );
+      double copyOffset(String id) => tester
+          .widget<Transform>(
+            find.descendant(of: find.byKey(ValueKey(('tv-feature-copy', id))), matching: find.byType(Transform)),
+          )
+          .transform
+          .getTranslation()
+          .y;
+
+      expect(copyOffset('A'), 0);
+      final pager = find.byKey(const ValueKey('tv-feature-next'));
+      final focus = tester.state<FocusButtonState>(find.descendant(of: pager, matching: find.byType(FocusButton)));
+      focus.focusNode.requestFocus();
+      await tester.pumpAndSettle();
+      final bounds = tester.getRect(pager);
+      await tester.sendKeyEvent(LogicalKeyboardKey.select);
+      await tester.pump();
+      expect(find.text('電影 B'), findsOneWidget);
+      expect(copyOffset('B'), reduceMotion ? 0 : 4);
+      expect(tester.getRect(pager), bounds);
+      expect(focus.focusNode.hasPrimaryFocus, isTrue);
+
+      await tester.pump(const Duration(milliseconds: 60));
+      expect(copyOffset('B'), reduceMotion ? 0 : inExclusiveRange(0, 4));
+      await tester.sendKeyEvent(LogicalKeyboardKey.select);
+      await tester.pump();
+      expect(find.text('電影 B'), findsNothing);
+      expect(find.text('電影 C'), findsOneWidget);
+      expect(copyOffset('C'), reduceMotion ? 0 : 4);
+      expect(tester.getRect(pager), bounds);
+      expect(focus.focusNode.hasPrimaryFocus, isTrue);
+      await tester.pump(const Duration(milliseconds: 120));
+      expect(copyOffset('C'), 0);
+      expect(tester.takeException(), isNull);
+    });
+  }
+
   for (final canPlay in [true, false]) {
     final action = canPlay ? 'play' : 'details';
     testWidgets('returning to $action from a scrolled row restores the full featured artwork', (tester) async {

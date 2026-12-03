@@ -9,7 +9,7 @@
 ## Fixed
 
 - TV checks its configured Jellyfin server when it resumes and retries a transient failure once.
-- Moving focus to an already visible home card keeps the row in place. Low-resource TVs request smaller featured artwork and use fewer fades.
+- Moving focus to an already visible home card keeps the row in place. Featured titles and details transition gently. Low-resource TVs request smaller featured artwork and use fewer overlapping fades.
 - TVs without hardware AV1 decoding choose a compatible playback format for higher-resolution AV1. Low-resource TVs also use a lower default video-transcode bitrate limit.
 - TV ASS rendering supports up to 1080p. Synchronized ambient light softly extends colors from different parts of the video edges into the black bars and holds the glow while paused.
 - The TV navigation labels Anime and Series follow the app language.
