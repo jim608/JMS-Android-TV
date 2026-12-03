@@ -1,3 +1,19 @@
+# JMS 0.12.1-jms.71
+
+## Added
+
+- Playback Info in the native TV player separates the source from the video currently being decoded. It shows the playback method, video format, decoder, buffered time, and dropped frames where available.
+- The TV subtitle menu lets you move client-rendered ASS and supported external SRT subtitles earlier or later, or reset the offset with the remote. Server-burned subtitles follow the video picture.
+- Pressing Back on the TV home screen opens an exit confirmation. Cancel restores the focused card and scroll position.
+
+## Fixed
+
+- TV checks its configured Jellyfin server when it resumes and retries a transient failure once.
+- Moving focus to an already visible home card keeps the row in place. Low-resource TVs request smaller featured artwork and use fewer fades.
+- TVs without hardware AV1 decoding choose a compatible playback format for higher-resolution AV1. Low-resource TVs also use a lower default video-transcode bitrate limit.
+- TV ASS rendering supports up to 1080p. Synchronized ambient light blends between sampled colors and holds its color while paused.
+- The TV navigation labels Anime and Series follow the app language.
+
 # JMS 0.12.1-jms.70
 
 ## Added
