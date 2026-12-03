@@ -196,16 +196,24 @@ class MediaInfo {
   MediaInfo({
     required this.playbackType,
     required this.videoInformation,
+    this.sourceVideoCodec,
+    this.sourceVideoBitrate,
   });
 
   PlaybackType playbackType;
 
   String videoInformation;
 
+  String? sourceVideoCodec;
+
+  int? sourceVideoBitrate;
+
   List<Object?> _toList() {
     return <Object?>[
       playbackType,
       videoInformation,
+      sourceVideoCodec,
+      sourceVideoBitrate,
     ];
   }
 
@@ -217,6 +225,8 @@ class MediaInfo {
     return MediaInfo(
       playbackType: result[0]! as PlaybackType,
       videoInformation: result[1]! as String,
+      sourceVideoCodec: result[2] as String?,
+      sourceVideoBitrate: result[3] as int?,
     );
   }
 
@@ -229,7 +239,7 @@ class MediaInfo {
     if (identical(this, other)) {
       return true;
     }
-    return _deepEquals(playbackType, other.playbackType) && _deepEquals(videoInformation, other.videoInformation);
+    return _deepEquals(playbackType, other.playbackType) && _deepEquals(videoInformation, other.videoInformation) && _deepEquals(sourceVideoCodec, other.sourceVideoCodec) && _deepEquals(sourceVideoBitrate, other.sourceVideoBitrate);
   }
 
   @override
@@ -238,7 +248,7 @@ class MediaInfo {
 
   @override
   String toString() {
-    return 'MediaInfo(playbackType: $playbackType, videoInformation: $videoInformation)';
+    return 'MediaInfo(playbackType: $playbackType, videoInformation: $videoInformation, sourceVideoCodec: $sourceVideoCodec, sourceVideoBitrate: $sourceVideoBitrate)';
   }
 }
 

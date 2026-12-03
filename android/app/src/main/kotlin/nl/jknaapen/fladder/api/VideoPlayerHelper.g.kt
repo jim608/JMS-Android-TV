@@ -285,20 +285,26 @@ data class SimpleItemModel (
 /** Generated class from Pigeon that represents data sent in messages. */
 data class MediaInfo (
   val playbackType: PlaybackType,
-  val videoInformation: String
+  val videoInformation: String,
+  val sourceVideoCodec: String? = null,
+  val sourceVideoBitrate: Long? = null
 )
  {
   companion object {
     fun fromList(pigeonVar_list: List<Any?>): MediaInfo {
       val playbackType = pigeonVar_list[0] as PlaybackType
       val videoInformation = pigeonVar_list[1] as String
-      return MediaInfo(playbackType, videoInformation)
+      val sourceVideoCodec = pigeonVar_list[2] as String?
+      val sourceVideoBitrate = pigeonVar_list[3] as Long?
+      return MediaInfo(playbackType, videoInformation, sourceVideoCodec, sourceVideoBitrate)
     }
   }
   fun toList(): List<Any?> {
     return listOf(
       playbackType,
       videoInformation,
+      sourceVideoCodec,
+      sourceVideoBitrate,
     )
   }
   override fun equals(other: Any?): Boolean {
@@ -309,17 +315,19 @@ data class MediaInfo (
       return true
     }
     val other = other as MediaInfo
-    return VideoPlayerHelperPigeonUtils.deepEquals(this.playbackType, other.playbackType) && VideoPlayerHelperPigeonUtils.deepEquals(this.videoInformation, other.videoInformation)
+    return VideoPlayerHelperPigeonUtils.deepEquals(this.playbackType, other.playbackType) && VideoPlayerHelperPigeonUtils.deepEquals(this.videoInformation, other.videoInformation) && VideoPlayerHelperPigeonUtils.deepEquals(this.sourceVideoCodec, other.sourceVideoCodec) && VideoPlayerHelperPigeonUtils.deepEquals(this.sourceVideoBitrate, other.sourceVideoBitrate)
   }
 
   override fun hashCode(): Int {
     var result = javaClass.hashCode()
     result = 31 * result + VideoPlayerHelperPigeonUtils.deepHash(this.playbackType)
     result = 31 * result + VideoPlayerHelperPigeonUtils.deepHash(this.videoInformation)
+    result = 31 * result + VideoPlayerHelperPigeonUtils.deepHash(this.sourceVideoCodec)
+    result = 31 * result + VideoPlayerHelperPigeonUtils.deepHash(this.sourceVideoBitrate)
     return result
   }
   override fun toString(): String {
-    return "MediaInfo(playbackType=$playbackType, videoInformation=$videoInformation)"
+    return "MediaInfo(playbackType=$playbackType, videoInformation=$videoInformation, sourceVideoCodec=$sourceVideoCodec, sourceVideoBitrate=$sourceVideoBitrate)"
   }
 }
 

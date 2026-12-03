@@ -22,6 +22,12 @@ import io.github.peerless2012.ass.media.AssHandlerConfig
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
 import kotlin.concurrent.withLock
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.launch
 
 internal val tvAssRenderConfig = AssHandlerConfig(maxRenderPixels = 1920 * 1080)
 private const val ASS_FRAME_INTERVAL_MS = 42L
@@ -31,6 +37,7 @@ internal class TvAssSubtitleOverlay(
     context: Context,
     private val player: Player,
     private val ass: AssHandler,
+    private val timing: TvSubtitleOffset,
 ) : View(context), Player.Listener {
     private val main = Handler(player.applicationLooper)
     private val paint = Paint(Paint.FILTER_BITMAP_FLAG)
@@ -44,17 +51,25 @@ internal class TvAssSubtitleOverlay(
     private var busy = false
     private var frame: AssFrame? = null
     private var frameSize = Size.ZERO
+    private var watchOffset: Job? = null
 
     override fun onAttachedToWindow() {
         super.onAttachedToWindow()
         selected = player.currentTracks.selectedAssFormat()
         ass.renderCallback = onRenderChanged
         player.addListener(this)
+        watchOffset = CoroutineScope(Dispatchers.Main.immediate).launch {
+            timing.state.map { it.assOffsetMs }.distinctUntilChanged().collect {
+                resetFrame()
+                scheduleFrame()
+            }
+        }
         scheduleFrame()
     }
 
     override fun onDetachedFromWindow() {
         player.removeListener(this)
+        watchOffset?.cancel()
         if (ass.renderCallback === onRenderChanged) ass.renderCallback = null
         main.removeCallbacks(update)
         worker?.shutdownNow()
@@ -121,7 +136,12 @@ internal class TvAssSubtitleOverlay(
         } else {
             ass.computeRenderSize(width, height)
         }
-        val positionMillis = player.currentPosition
+        val positionMillis = adjustedSubtitleTime(player.currentPosition, timing.state.value.assOffsetMs)
+        if (positionMillis < 0L) {
+            if (frame != null) resetFrame()
+            if (player.isPlaying) scheduleFrame(ASS_FRAME_INTERVAL_MS)
+            return
+        }
         val request = epoch
         val needsInitialImage = frame == null
         val library = ass.ass

@@ -69,6 +69,7 @@ import io.github.rabehx.iconsax.filled.Backward
 import io.github.rabehx.iconsax.filled.Check
 import io.github.rabehx.iconsax.filled.Flash
 import io.github.rabehx.iconsax.filled.Forward
+import io.github.rabehx.iconsax.filled.InfoCircle
 import io.github.rabehx.iconsax.filled.Pause
 import io.github.rabehx.iconsax.filled.Play
 import io.github.rabehx.iconsax.filled.SliderVertical
@@ -81,6 +82,7 @@ import nl.jknaapen.fladder.composables.dialogs.AudioPicker
 import nl.jknaapen.fladder.composables.dialogs.ChapterSelectionSheet
 import nl.jknaapen.fladder.composables.dialogs.PlaybackSpeedPicker
 import nl.jknaapen.fladder.composables.dialogs.SubtitlePicker
+import nl.jknaapen.fladder.composables.dialogs.TvPlaybackInformation
 import nl.jknaapen.fladder.composables.shared.CurrentTime
 import nl.jknaapen.fladder.objects.PlayerSettingsObject
 import nl.jknaapen.fladder.objects.VideoPlayerObject
@@ -107,6 +109,7 @@ fun CustomVideoControls(
     val showSubDialog = remember { mutableStateOf(false) }
     var showChapterDialog by remember { mutableStateOf(false) }
     var showSpeedDialog by remember { mutableStateOf(false) }
+    var showPlaybackInformation by remember { mutableStateOf(false) }
 
     val interactionSource = remember { MutableInteractionSource() }
 
@@ -140,7 +143,8 @@ fun CustomVideoControls(
     }
 
     // Restart the hide timer whenever `lastInteraction` changes.
-    LaunchedEffect(lastInteraction.longValue, skipPromptFocused) {
+    LaunchedEffect(lastInteraction.longValue, skipPromptFocused, showPlaybackInformation) {
+        if (showPlaybackInformation) return@LaunchedEffect
         delay(5.seconds)
         if (!skipPromptFocused) hideControls()
     }
@@ -356,6 +360,9 @@ fun CustomVideoControls(
                             },
                             openPlaybackSpeedPicker = {
                                 showSpeedDialog = true
+                            },
+                            openPlaybackInformation = {
+                                showPlaybackInformation = true
                             }
                         )
                         PlaybackButtons(exoPlayer, bottomControlFocusRequester, modernTvHud) {
@@ -385,6 +392,16 @@ fun CustomVideoControls(
             onDismissRequest = {
                 showAudioDialog.value = false
             }
+        )
+    }
+
+    if (showPlaybackInformation) {
+        TvPlaybackInformation(
+            player = exoPlayer,
+            onDismiss = {
+                showPlaybackInformation = false
+                updateLastInteraction()
+            },
         )
     }
 
@@ -635,6 +652,7 @@ fun PlaybackButtons(
 internal fun RowScope.LeftButtons(
     openChapterSelection: () -> Unit,
     openPlaybackSpeedPicker: () -> Unit,
+    openPlaybackInformation: () -> Unit,
 ) {
     val chapters by VideoPlayerObject.chapters.collectAsState(emptyList())
     val isTVMode by VideoPlayerObject.implementation.isTVMode.collectAsState(false)
@@ -662,6 +680,14 @@ internal fun RowScope.LeftButtons(
                 Icon(
                     Iconsax.Filled.Flash,
                     contentDescription = "Playback Speed",
+                )
+            }
+        }
+        if (leanBackEnabled(LocalContext.current)) {
+            CustomButton(onClick = openPlaybackInformation) {
+                Icon(
+                    Iconsax.Filled.InfoCircle,
+                    contentDescription = stringResource(R.string.jms_tv_playback_information),
                 )
             }
         }

@@ -1,5 +1,6 @@
 package nl.jknaapen.fladder.player
 
+import SubtitleSettings
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Canvas
@@ -19,6 +20,7 @@ import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.ui.PlayerView
+import io.github.peerless2012.ass.media.AssHandler
 import kotlin.coroutines.resume
 import kotlin.coroutines.suspendCoroutine
 import kotlin.math.roundToInt
@@ -153,6 +155,21 @@ internal fun ambientEdgeColors(pixels: IntArray, width: Int, height: Int): IntAr
 @OptIn(UnstableApi::class)
 internal class TvAmbientPlayerView(context: Context) : PlayerView(context) {
     private var ambient: TvAmbientLight? = null
+    private var shiftedSubtitles: TvSrtSubtitleOverlay? = null
+
+    fun installSubtitleTiming(playback: Player, ass: AssHandler, timing: TvSubtitleOffset) {
+        val subtitles = subtitleView ?: return
+        subtitles.addView(TvAssSubtitleOverlay(context, playback, ass, timing))
+        val host = subtitles.parent as? FrameLayout ?: return
+        shiftedSubtitles = TvSrtSubtitleOverlay(subtitles, playback, timing).also {
+            host.addView(it, host.indexOfChild(subtitles) + 1,
+                LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
+        }
+    }
+
+    fun applyShiftedSubtitleStyle(settings: SubtitleSettings?) {
+        shiftedSubtitles?.applyStyle(settings)
+    }
 
     fun setAmbient(intensity: Double?, spread: Double?) {
         if (intensity == null || spread == null || intensity <= 0 || spread <= 0) {

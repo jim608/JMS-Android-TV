@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="jms_subtitle_timing_value">字幕時間 %1$+.1f 秒</string>
+    <string name="jms_subtitle_timing_earlier">提早 0.1 秒</string>
+    <string name="jms_subtitle_timing_reset">重設</string>
+    <string name="jms_subtitle_timing_later">延後 0.1 秒</string>
+    <string name="jms_subtitle_timing_loading">正在讀取字幕時間…</string>
+    <string name="jms_subtitle_timing_unavailable">此字幕無法調整時間</string>
+</resources>

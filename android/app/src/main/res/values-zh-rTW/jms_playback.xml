@@ -5,4 +5,21 @@
     <string name="jms_dismiss_skip">關閉跳過提示</string>
     <string name="jms_skip_opening">跳過片頭</string>
     <string name="jms_skip_ending">跳過片尾</string>
+    <string name="jms_tv_playback_information">播放資訊</string>
+    <string name="jms_tv_output_method">播放方式</string>
+    <string name="jms_tv_output_source">原始影片</string>
+    <string name="jms_tv_output_source_bitrate">原片位元率</string>
+    <string name="jms_tv_output_decoded">實際解碼</string>
+    <string name="jms_tv_output_decoded_bitrate">串流位元率</string>
+    <string name="jms_tv_output_peak_bitrate">峰值位元率</string>
+    <string name="jms_tv_output_decoder">解碼器</string>
+    <string name="jms_tv_output_dropped">掉幀數</string>
+    <string name="jms_tv_output_buffer">已緩衝</string>
+    <string name="jms_tv_output_buffer_seconds">%1$.1f 秒</string>
+    <string name="jms_tv_output_unknown">無法取得</string>
+    <string name="jms_tv_output_direct">直接播放</string>
+    <string name="jms_tv_output_transcoded">轉碼</string>
+    <string name="jms_tv_output_offline">離線檔案</string>
+    <string name="jms_tv_output_live">直播電視</string>
+    <string name="jms_tv_output_close">關閉</string>
 </resources>

@@ -1,5 +1,6 @@
 package nl.jknaapen.fladder.composables.controls
 
+import MediaInfo
 import MediaSegment
 import MediaSegmentType
 import TVGuideModel
@@ -71,6 +72,8 @@ import kotlinx.coroutines.delay
 import nl.jknaapen.fladder.objects.Localized
 import nl.jknaapen.fladder.objects.Translate
 import nl.jknaapen.fladder.objects.VideoPlayerObject
+import nl.jknaapen.fladder.player.LocalTvPlaybackOutput
+import nl.jknaapen.fladder.player.tvVideoFormatLabel
 import nl.jknaapen.fladder.utility.capitalize
 import nl.jknaapen.fladder.utility.formatTime
 import nl.jknaapen.fladder.utility.measureTextWidth
@@ -187,8 +190,7 @@ internal fun TVProgressBar(
                     }
                 }
             }
-            VideoLabel(playbackData?.mediaInfo?.playbackType?.name?.capitalize)
-            VideoLabel(playbackData?.mediaInfo?.videoInformation)
+            PlaybackBadges(playbackData?.mediaInfo)
         }
 
         Row(
@@ -310,8 +312,7 @@ internal fun StandardProgressBar(
                 }
             }
 
-            VideoLabel(playableData?.mediaInfo?.playbackType?.name?.capitalize)
-            VideoLabel(playableData?.mediaInfo?.videoInformation)
+            PlaybackBadges(playableData?.mediaInfo)
         }
         Row(
             horizontalArrangement = Arrangement.spacedBy(
@@ -366,6 +367,16 @@ internal fun StandardProgressBar(
             )
         }
     }
+}
+
+@Composable
+private fun PlaybackBadges(mediaInfo: MediaInfo?) {
+    VideoLabel(mediaInfo?.playbackType?.name?.capitalize)
+    val tvOutput = LocalTvPlaybackOutput.current
+    VideoLabel(
+        if (tvOutput == null) mediaInfo?.videoInformation
+        else tvOutput.format?.let { tvVideoFormatLabel(it) }
+    )
 }
 
 @Composable

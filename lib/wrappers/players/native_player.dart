@@ -186,6 +186,8 @@ class NativePlayer extends BasePlayer implements VideoPlayerListenerCallback {
       _ => model.item.toSimpleItem(context),
     };
 
+    final sourceStreams = model.mediaStreams ?? model.item.streamModel;
+    final sourceVideo = sourceStreams?.videoStreams.firstOrNull;
     final playableData = PlayableData(
       currentItem: nativeCurrentItem,
       startPosition: startPosition.inMilliseconds,
@@ -241,7 +243,9 @@ class NativePlayer extends BasePlayer implements VideoPlayerListenerCallback {
           TvPlaybackModel() => PlaybackType.tv,
           _ => PlaybackType.direct,
         },
-        videoInformation: model.item.streamModel?.mediaInfoTag ?? " ",
+        videoInformation: sourceStreams?.mediaInfoTag ?? " ",
+        sourceVideoCodec: sourceVideo?.codec,
+        sourceVideoBitrate: sourceVideo?.bitRate,
       ),
       url: model.media?.url ?? "",
       videoWidth: model.mediaStreams?.videoStreams.firstOrNull?.width,

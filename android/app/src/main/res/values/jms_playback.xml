@@ -5,4 +5,21 @@
     <string name="jms_dismiss_skip">Dismiss skip prompt</string>
     <string name="jms_skip_opening">Skip opening</string>
     <string name="jms_skip_ending">Skip ending</string>
+    <string name="jms_tv_playback_information">Playback information</string>
+    <string name="jms_tv_output_method">Playback method</string>
+    <string name="jms_tv_output_source">Source</string>
+    <string name="jms_tv_output_source_bitrate">Source bitrate</string>
+    <string name="jms_tv_output_decoded">Decoded video</string>
+    <string name="jms_tv_output_decoded_bitrate">Stream bitrate</string>
+    <string name="jms_tv_output_peak_bitrate">Peak bitrate</string>
+    <string name="jms_tv_output_decoder">Decoder</string>
+    <string name="jms_tv_output_dropped">Dropped frames</string>
+    <string name="jms_tv_output_buffer">Buffer</string>
+    <string name="jms_tv_output_buffer_seconds">%1$.1f s</string>
+    <string name="jms_tv_output_unknown">Unavailable</string>
+    <string name="jms_tv_output_direct">Direct</string>
+    <string name="jms_tv_output_transcoded">Transcoded</string>
+    <string name="jms_tv_output_offline">Offline file</string>
+    <string name="jms_tv_output_live">Live TV</string>
+    <string name="jms_tv_output_close">Close</string>
 </resources>

@@ -18,7 +18,9 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
@@ -27,21 +29,24 @@ import androidx.core.content.getSystemService
 import androidx.core.os.postDelayed
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
+import androidx.media3.common.Format
 import androidx.media3.common.Player
 import androidx.media3.common.TrackSelectionParameters
 import androidx.media3.common.Tracks
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.DefaultDataSource
 import androidx.media3.datasource.DefaultHttpDataSource
+import androidx.media3.exoplayer.DecoderCounters
+import androidx.media3.exoplayer.DecoderReuseEvaluation
 import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.analytics.AnalyticsListener
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.exoplayer.trackselection.DefaultTrackSelector
 import androidx.media3.extractor.DefaultExtractorsFactory
 import androidx.media3.extractor.ts.TsExtractor
 import androidx.media3.ui.AspectRatioFrameLayout
-import androidx.media3.ui.CaptionStyleCompat
 import androidx.media3.ui.PlayerView
 import io.github.peerless2012.ass.media.AssHandler
 import io.github.peerless2012.ass.media.kt.buildWithAssSupport
@@ -75,8 +80,10 @@ internal fun ExoPlayer(
 ) {
     val videoHost = VideoPlayerObject
     val context = LocalContext.current
+    val isTvDevice = leanBackEnabled(context)
+    var tvPlaybackOutput by remember { mutableStateOf(if (isTvDevice) TvPlaybackOutput() else null) }
     val tvAssHandler = remember {
-        if (leanBackEnabled(context)) AssHandler(AssRenderType.OVERLAY_CANVAS, tvAssRenderConfig) else null
+        if (isTvDevice) AssHandler(AssRenderType.OVERLAY_CANVAS, tvAssRenderConfig) else null
     }
 
     val exoPlayer = remember {
@@ -138,6 +145,14 @@ internal fun ExoPlayer(
         }
     }
 
+    val tvSubtitleOffset = remember(exoPlayer, isTvDevice) {
+        if (isTvDevice) TvSubtitleOffset(exoPlayer) else null
+    }
+    DisposableEffect(tvSubtitleOffset) {
+        tvSubtitleOffset?.attach()
+        onDispose { tvSubtitleOffset?.detach() }
+    }
+
     fun updatePlaybackState() {
         videoHost.setPlaybackState(
             PlaybackState(
@@ -161,6 +176,39 @@ internal fun ExoPlayer(
     }
 
     val activity = LocalActivity.current
+
+    DisposableEffect(exoPlayer, isTvDevice) {
+        val listener = if (isTvDevice) object : AnalyticsListener {
+            override fun onVideoInputFormatChanged(
+                eventTime: AnalyticsListener.EventTime,
+                format: Format,
+                decoderReuseEvaluation: DecoderReuseEvaluation?,
+            ) {
+                tvPlaybackOutput = tvPlaybackOutput?.copy(format = format)
+            }
+
+            override fun onVideoDecoderInitialized(
+                eventTime: AnalyticsListener.EventTime,
+                decoderName: String,
+                initializedTimestampMs: Long,
+                initializationDurationMs: Long,
+            ) {
+                tvPlaybackOutput = tvPlaybackOutput?.copy(decoderName = decoderName)
+            }
+
+            override fun onVideoDecoderReleased(eventTime: AnalyticsListener.EventTime, decoderName: String) {
+                if (tvPlaybackOutput?.decoderName == decoderName) {
+                    tvPlaybackOutput = tvPlaybackOutput?.copy(decoderName = null)
+                }
+            }
+
+            override fun onVideoDisabled(eventTime: AnalyticsListener.EventTime, decoderCounters: DecoderCounters) {
+                tvPlaybackOutput = TvPlaybackOutput()
+            }
+        } else null
+        listener?.let(exoPlayer::addAnalyticsListener)
+        onDispose { listener?.let(exoPlayer::removeAnalyticsListener) }
+    }
 
     DisposableEffect(exoPlayer) {
         val listener = object : Player.Listener {
@@ -260,21 +308,11 @@ internal fun ExoPlayer(
                         ViewGroup.LayoutParams.MATCH_PARENT,
                     )
                     keepScreenOn = false
-                    tvAssHandler?.let { assHandler ->
-                        subtitleView?.addView(TvAssSubtitleOverlay(it, exoPlayer, assHandler))
+                    if (this is TvAmbientPlayerView && tvAssHandler != null && tvSubtitleOffset != null) {
+                        installSubtitleTiming(exoPlayer, tvAssHandler, tvSubtitleOffset)
+                        applyShiftedSubtitleStyle(null)
                     }
-                    subtitleView?.apply {
-                        setStyle(
-                            CaptionStyleCompat(
-                                android.graphics.Color.WHITE,
-                                android.graphics.Color.TRANSPARENT,
-                                android.graphics.Color.TRANSPARENT,
-                                CaptionStyleCompat.EDGE_TYPE_OUTLINE,
-                                android.graphics.Color.BLACK,
-                                null
-                            )
-                        )
-                    }
+                    subtitleView?.applyJmsSubtitleStyle(null)
                 }
             },
             update = { view ->
@@ -282,33 +320,17 @@ internal fun ExoPlayer(
                 val ambient = ambientAppearance.value
                 (view as? TvAmbientPlayerView)?.setAmbient(ambient?.first, ambient?.second)
                 nativeSubtitleSettings?.let { subtitleSettings ->
-                    view.subtitleView?.apply {
-                        setApplyEmbeddedFontSizes(false)
-
-                        val frac =
-                            (subtitleSettings.fontSize / 1080.0).toFloat().coerceIn(0.01f, 1f)
-                        setFractionalTextSize(frac)
-
-                        setBottomPaddingFraction(
-                            subtitleSettings.verticalOffset.toFloat().coerceIn(0f, 0.5f)
-                        )
-
-                        setStyle(
-                            CaptionStyleCompat(
-                                subtitleSettings.color.toInt(),
-                                subtitleSettings.backgroundColor.toInt(),
-                                android.graphics.Color.TRANSPARENT,
-                                CaptionStyleCompat.EDGE_TYPE_OUTLINE,
-                                subtitleSettings.outlineColor.toInt(),
-                                if (subtitleSettings.fontWeight >= 700) android.graphics.Typeface.DEFAULT_BOLD else android.graphics.Typeface.DEFAULT
-                            )
-                        )
-                    }
+                    view.subtitleView?.applyJmsSubtitleStyle(subtitleSettings)
+                    (view as? TvAmbientPlayerView)?.applyShiftedSubtitleStyle(subtitleSettings)
                 }
             },
         )
         if (showControls)
-            CompositionLocalProvider(LocalPlayer provides exoPlayer) {
+            CompositionLocalProvider(
+                LocalPlayer provides exoPlayer,
+                LocalTvPlaybackOutput provides tvPlaybackOutput,
+                LocalTvSubtitleOffset provides tvSubtitleOffset,
+            ) {
                 controls(exoPlayer)
             }
     }

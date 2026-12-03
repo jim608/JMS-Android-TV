@@ -37,10 +37,14 @@ enum PlaybackType {
 class MediaInfo {
   final PlaybackType playbackType;
   final String videoInformation;
+  final String? sourceVideoCodec;
+  final int? sourceVideoBitrate;
 
   const MediaInfo({
     required this.playbackType,
     required this.videoInformation,
+    this.sourceVideoCodec,
+    this.sourceVideoBitrate,
   });
 }
 

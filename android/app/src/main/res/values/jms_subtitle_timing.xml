@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="jms_subtitle_timing_value">Subtitle timing %1$+.1f s</string>
+    <string name="jms_subtitle_timing_earlier">Earlier 0.1 s</string>
+    <string name="jms_subtitle_timing_reset">Reset</string>
+    <string name="jms_subtitle_timing_later">Later 0.1 s</string>
+    <string name="jms_subtitle_timing_loading">Loading timing data…</string>
+    <string name="jms_subtitle_timing_unavailable">Timing unavailable for this subtitle</string>
+</resources>
