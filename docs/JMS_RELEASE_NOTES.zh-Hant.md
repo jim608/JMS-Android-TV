@@ -13,7 +13,7 @@
 - 電視回到前景時會重新檢查已設定的 Jellyfin 伺服器。短暫失敗會重試一次。
 - 已可見的首頁卡片現在可直接切換焦點。低資源電視向伺服器請求較小的精選背景圖，並減少切換時的淡入效果。
 - 改善無 AV1 硬體解碼的電視播放高解析度 AV1 時的轉碼選擇，並限制低資源電視的預設視訊轉碼位元率。
-- 電視的 ASS 繪製上限提高至 1080p。同步環境光在取色之間平滑變色，暫停時保留目前的顏色。
+- 電視的 ASS 繪製上限提高至 1080p。同步環境光沿影片邊緣分區取色，將色彩柔和地延伸至黑邊。暫停時保留目前的光暈。
 - 頂部分頁依介面語言顯示「動漫／影集」或「Anime／Series」。
 
 ## English
@@ -29,7 +29,7 @@
 - TV checks its configured Jellyfin server when it resumes and retries a transient failure once.
 - Moving focus to an already visible home card keeps the row in place. Low-resource TVs request smaller featured artwork and use fewer fades.
 - TVs without hardware AV1 decoding choose a compatible playback format for higher-resolution AV1. Low-resource TVs also use a lower default video-transcode bitrate limit.
-- TV ASS rendering supports up to 1080p. Synchronized ambient light blends between sampled colors and holds its color while paused.
+- TV ASS rendering supports up to 1080p. Synchronized ambient light softly extends colors from different parts of the video edges into the black bars and holds the glow while paused.
 - The TV navigation labels Anime and Series follow the app language.
 
 # JMS 0.12.1-jms.70

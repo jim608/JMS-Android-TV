@@ -8,12 +8,17 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class TvAmbientLightTest {
+    private val colorCount = AmbientEdge.entries.size * AMBIENT_EDGE_SEGMENTS
+
     @Test
     fun aNewPaletteFadesThroughIntermediateColorsAndRetargetsFromTheDisplayedColor() {
         val palette = TvAmbientPalette()
-        val red = intArrayOf(0xff0000, 0, 0, 0)
-        val blue = intArrayOf(0x0000ff, 0, 0, 0)
-        val green = intArrayOf(0x00ff00, 0, 0, 0)
+        val red = IntArray(colorCount).apply {
+            this[0] = 0xff0000
+            this[lastIndex] = 0x0000ff
+        }
+        val blue = IntArray(colorCount).apply { this[0] = 0x0000ff }
+        val green = IntArray(colorCount).apply { this[0] = 0x00ff00 }
         assertNull(palette.frame(0))
         assertTrue(palette.setTarget(red, 0))
         assertEquals(0xff0000, palette.frame(0)!![0])
@@ -23,6 +28,7 @@ class TvAmbientLightTest {
         assertTrue(palette.isFading)
         assertEquals(0xc0003f, palette.frame(360)!![0])
         assertEquals(0x80007f, palette.frame(420)!![0])
+        assertEquals(0x000080, palette.frame(420)!!.last())
         assertFalse(palette.setTarget(blue, 425))
         assertTrue(palette.setTarget(green, 430))
         assertEquals(0x80007f, palette.frame(430)!![0])
@@ -33,8 +39,8 @@ class TvAmbientLightTest {
     @Test
     fun pausingAColorFadeHoldsTheLastDrawnColorUntilTheNextSample() {
         val palette = TvAmbientPalette()
-        val black = IntArray(4)
-        val white = IntArray(4) { 0xffffff }
+        val black = IntArray(colorCount)
+        val white = IntArray(colorCount) { 0xffffff }
         palette.setTarget(black, 0)
         palette.setTarget(white, 300)
         val displayed = palette.frame(420)!!.copyOf()
@@ -82,11 +88,49 @@ class TvAmbientLightTest {
     }
 
     @Test
-    fun eachGutterGetsItsOwnVideoEdgeColor() {
+    fun eachGutterKeepsTheColorsAlongItsOwnVideoEdge() {
+        val size = 16
         val red = 0xff0000
         val green = 0x00ff00
         val blue = 0x0000ff
-        val sample = intArrayOf(0, red, 0, green, 0xffffff, blue, 0, blue, 0)
-        assertArrayEquals(intArrayOf(0x550000, 0x000055, 0x005500, 0x000055), ambientEdgeColors(sample, 3, 3))
+        val sample = IntArray(size * size) { pixel ->
+            val x = pixel % size
+            val y = pixel / size
+            when {
+                y < 4 -> if (x < size / 2) red else blue
+                y >= size - 4 -> if (x < size / 2) blue else red
+                else -> green
+            }
+        }
+        val colors = ambientEdgeColors(sample, size, size)
+        val segments = colors.size / AmbientEdge.entries.size
+        assertTrue(segments > 1)
+        fun checkEdge(edge: AmbientEdge, start: Int, end: Int) {
+            val offset = edge.ordinal * segments
+            assertEquals(start, colors[offset])
+            assertEquals(end, colors[offset + segments - 1])
+        }
+        checkEdge(AmbientEdge.TOP, red, blue)
+        checkEdge(AmbientEdge.BOTTOM, blue, red)
+        checkEdge(AmbientEdge.LEFT, red, blue)
+        checkEdge(AmbientEdge.RIGHT, blue, red)
+    }
+
+    @Test
+    fun stripPreservesLocalColorsAndFadesToTransparentAwayFromVideo() {
+        val red = 0xff0000
+        val blue = 0x0000ff
+        val colors = IntArray(AMBIENT_EDGE_SEGMENTS) { if (it < AMBIENT_EDGE_SEGMENTS / 2) red else blue }
+        val pixels = IntArray(AMBIENT_EDGE_SEGMENTS * AMBIENT_FADE_STEPS)
+        val lastRow = (AMBIENT_FADE_STEPS - 1) * AMBIENT_EDGE_SEGMENTS
+        writeAmbientStrip(AmbientEdge.TOP, colors, pixels)
+        assertEquals(red, pixels.first())
+        assertEquals(0xff000000.toInt() or red, pixels[lastRow])
+        assertEquals(0xff000000.toInt() or blue, pixels.last())
+
+        writeAmbientStrip(AmbientEdge.RIGHT, colors, pixels)
+        assertEquals(0xff000000.toInt() or red, pixels.first())
+        assertEquals(0xff000000.toInt() or blue, pixels[(AMBIENT_EDGE_SEGMENTS - 1) * AMBIENT_FADE_STEPS])
+        assertEquals(blue, pixels.last())
     }
 }

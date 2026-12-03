@@ -31,6 +31,8 @@ import kotlinx.coroutines.withContext
 
 private const val SAMPLE_WIDTH = 24
 private const val SAMPLE_HEIGHT = 14
+internal const val AMBIENT_EDGE_SEGMENTS = 8
+internal const val AMBIENT_FADE_STEPS = 16
 private const val TV_AMBIENT_MIN_INTERVAL_MS = 300L
 private const val TV_AMBIENT_FADE_MS = 240L
 
@@ -53,11 +55,16 @@ internal class TvAmbientCaptureClock {
     }
 }
 
-internal enum class AmbientEdge { TOP, BOTTOM, LEFT, RIGHT }
+internal enum class AmbientEdge(val horizontal: Boolean, val samplesFromStart: Boolean) {
+    TOP(true, true),
+    BOTTOM(true, false),
+    LEFT(false, true),
+    RIGHT(false, false),
+}
 
 internal class TvAmbientPalette {
-    private val from = IntArray(AmbientEdge.entries.size)
-    private val displayed = IntArray(AmbientEdge.entries.size)
+    private val from = IntArray(AmbientEdge.entries.size * AMBIENT_EDGE_SEGMENTS)
+    private val displayed = IntArray(from.size)
     private var target: IntArray? = null
     private var fadeStartedAt: Long? = null
 
@@ -106,14 +113,34 @@ internal class TvAmbientPalette {
     }
 }
 
-private val ambientFadeMasks by lazy {
-    // The alpha ramp is static, and Canvas tints it with the current edge color.
-    AmbientEdge.entries.map { edge ->
-        val vertical = edge == AmbientEdge.TOP || edge == AmbientEdge.BOTTOM
-        val increasing = edge == AmbientEdge.TOP || edge == AmbientEdge.LEFT
-        val ramp = IntArray(256) { index -> (if (increasing) index else 255 - index) shl 24 }
-        val bitmap = Bitmap.createBitmap(ramp, if (vertical) 1 else 256, if (vertical) 256 else 1, Bitmap.Config.ARGB_8888)
-        bitmap.extractAlpha().also { bitmap.recycle() }
+internal fun writeAmbientStrip(edge: AmbientEdge, colors: IntArray, pixels: IntArray) {
+    val fadeStride = if (edge.horizontal) AMBIENT_EDGE_SEGMENTS else 1
+    val colorStride = if (edge.horizontal) 1 else AMBIENT_FADE_STEPS
+    val lastStep = AMBIENT_FADE_STEPS - 1
+    for (step in 0 until AMBIENT_FADE_STEPS) {
+        val opacity = if (edge.samplesFromStart) step else lastStep - step
+        val alpha = (opacity * 255 / lastStep) shl 24
+        for (segment in colors.indices) {
+            pixels[step * fadeStride + segment * colorStride] = alpha or colors[segment]
+        }
+    }
+}
+
+private class AmbientColorStrip(private val edge: AmbientEdge) {
+    private val width = if (edge.horizontal) AMBIENT_EDGE_SEGMENTS else AMBIENT_FADE_STEPS
+    private val height = if (edge.horizontal) AMBIENT_FADE_STEPS else AMBIENT_EDGE_SEGMENTS
+    private val pixels = IntArray(width * height)
+    private val lastColors = IntArray(AMBIENT_EDGE_SEGMENTS) { -1 }
+    private val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+
+    fun bitmapFor(colors: IntArray): Bitmap {
+        val offset = edge.ordinal * AMBIENT_EDGE_SEGMENTS
+        if (lastColors.indices.any { lastColors[it] != colors[offset + it] }) {
+            colors.copyInto(lastColors, startIndex = offset, endIndex = offset + AMBIENT_EDGE_SEGMENTS)
+            writeAmbientStrip(edge, lastColors, pixels)
+            bitmap.setPixels(pixels, 0, width, 0, 0, width, height)
+        }
+        return bitmap
     }
 }
 
@@ -124,33 +151,36 @@ internal fun hasAmbientGutter(width: Int, height: Int, video: AmbientBounds): Bo
         video.left < width && video.top < height && video.right > 0 && video.bottom > 0 &&
         (video.left > 1 || video.top > 1 || width - video.right > 1 || height - video.bottom > 1)
 
-internal fun ambientEdgeColors(pixels: IntArray, width: Int, height: Int): IntArray =
-    AmbientEdge.entries.map { edge ->
-        var red = 0
-        var green = 0
-        var blue = 0
-        var count = 0
-        val rows = maxOf(1, height / 3)
-        val columns = maxOf(1, width / 3)
-        for (y in 0 until height) {
-            for (x in 0 until width) {
-                val include = when (edge) {
-                    AmbientEdge.TOP -> y < rows
-                    AmbientEdge.BOTTOM -> y >= height - rows
-                    AmbientEdge.LEFT -> x < columns
-                    AmbientEdge.RIGHT -> x >= width - columns
-                }
-                if (include) {
-                    val color = pixels[y * width + x]
+internal fun ambientEdgeColors(pixels: IntArray, width: Int, height: Int): IntArray {
+    val colors = IntArray(AmbientEdge.entries.size * AMBIENT_EDGE_SEGMENTS)
+    for (edge in AmbientEdge.entries) {
+        val length = if (edge.horizontal) width else height
+        val crossSize = if (edge.horizontal) height else width
+        val depth = maxOf(1, crossSize / 6)
+        val startDepth = if (edge.samplesFromStart) 0 else crossSize - depth
+        for (segment in 0 until AMBIENT_EDGE_SEGMENTS) {
+            // Overlap neighboring windows before the strip is scaled with bilinear filtering.
+            val begin = maxOf(0, segment * length / AMBIENT_EDGE_SEGMENTS - 1)
+            val end = minOf(length, (segment + 1) * length / AMBIENT_EDGE_SEGMENTS + 1)
+            var red = 0
+            var green = 0
+            var blue = 0
+            for (along in begin until end) {
+                for (across in startDepth until startDepth + depth) {
+                    val color = if (edge.horizontal) pixels[across * width + along]
+                    else pixels[along * width + across]
                     red += (color ushr 16) and 255
                     green += (color ushr 8) and 255
                     blue += color and 255
-                    count++
                 }
             }
+            val count = (end - begin) * depth
+            colors[edge.ordinal * AMBIENT_EDGE_SEGMENTS + segment] =
+                ((red / count) shl 16) or ((green / count) shl 8) or (blue / count)
         }
-        ((red / count) shl 16) or ((green / count) shl 8) or (blue / count)
-    }.toIntArray()
+    }
+    return colors
+}
 
 @OptIn(UnstableApi::class)
 internal class TvAmbientPlayerView(context: Context) : PlayerView(context) {
@@ -195,6 +225,7 @@ private class TvAmbientLight(
 ) : View(host.context), Player.Listener {
     private val main = Handler(Looper.getMainLooper())
     private val paint = Paint(Paint.FILTER_BITMAP_FLAG)
+    private val strips = AmbientEdge.entries.map(::AmbientColorStrip)
     private val barBounds = RectF()
     private val sourceBounds = Rect()
     private val sample = Bitmap.createBitmap(SAMPLE_WIDTH, SAMPLE_HEIGHT, Bitmap.Config.ARGB_8888)
@@ -351,16 +382,15 @@ private class TvAmbientLight(
         val right = video.right.coerceIn(0, width).toFloat()
         val top = video.top.coerceIn(0, height).toFloat()
         val bottom = video.bottom.coerceIn(0, height).toFloat()
-        val alpha = (brightness * 255).roundToInt() shl 24
+        paint.alpha = (brightness * 255).roundToInt()
         fun bar(edge: AmbientEdge, x: Float, y: Float, endX: Float, endY: Float) {
             if (x == endX && y == endY) return
-            paint.color = alpha or colors[edge.ordinal]
             if (x == endX) {
                 barBounds.set(0f, minOf(y, endY), width.toFloat(), maxOf(y, endY))
             } else {
                 barBounds.set(minOf(x, endX), top, maxOf(x, endX), bottom)
             }
-            canvas.drawBitmap(ambientFadeMasks[edge.ordinal], null, barBounds, paint)
+            canvas.drawBitmap(strips[edge.ordinal].bitmapFor(colors), null, barBounds, paint)
         }
         bar(AmbientEdge.TOP, 0f, top, 0f, top * (1f - spread))
         bar(AmbientEdge.BOTTOM, 0f, bottom, 0f, bottom + (height - bottom) * spread)
