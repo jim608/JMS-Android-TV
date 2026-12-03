@@ -370,11 +370,16 @@ void main() {
 
     Finder focusedCategory(String label) => find.descendant(
       of: find.widgetWithText(SettingsListTile, label).first,
-      matching: find.byWidgetPredicate((widget) => widget is Container && widget.foregroundDecoration != null),
+      matching: find.byWidgetPredicate(
+        (widget) => switch (widget) {
+          Container(foregroundDecoration: BoxDecoration(border: Border(:final top))) => top.color != Colors.transparent,
+          _ => false,
+        },
+      ),
     );
 
     expect(focusedCategory(strings.general), findsOneWidget);
-    expect(primaryFocus!.focusInDirection(TraversalDirection.down), isTrue);
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
     await tester.pumpAndSettle();
     expect(focusedCategory(strings.general), findsNothing);
     expect(focusedCategory(strings.settingsProfileTitle), findsOneWidget);

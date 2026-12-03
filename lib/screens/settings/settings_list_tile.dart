@@ -177,10 +177,10 @@ class SettingsListTile extends StatelessWidget {
               ? radius
               : const BorderRadiusDirectional.only(topStart: Radius.circular(8), bottomStart: Radius.circular(8)),
         ),
-        foregroundDecoration: focused
+        foregroundDecoration: cinematic
             ? BoxDecoration(
                 borderRadius: radius,
-                border: Border.all(color: scheme.onSurface, width: 2),
+                border: Border.all(color: focused ? scheme.onSurface : Colors.transparent, width: 2),
               )
             : null,
         child: FlatButton(
