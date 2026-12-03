@@ -118,6 +118,7 @@ class _HorizontalListState extends ConsumerState<HorizontalList> with TickerProv
 
   void _revealVertically(Duration duration) {
     final previous = _lastRevealed;
+    if (previous == this && !widget.alignFocusedItem) return;
     _lastRevealed = this;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted || !hasFocus) return;

@@ -10,6 +10,7 @@ import 'package:fladder/util/adaptive_layout/adaptive_layout.dart';
 import 'package:fladder/util/focus_provider.dart';
 import 'package:fladder/util/focus_helper.dart';
 import 'package:fladder/util/input_detector.dart';
+import 'package:fladder/widgets/shared/controller_navigation.dart';
 
 void main() {
   Future<void> pumpButton(
@@ -193,6 +194,78 @@ void main() {
     final decoration = container.foregroundDecoration! as BoxDecoration;
     expect((decoration.border! as Border).top.width, 3.5);
     await mouse.removePointer();
+  });
+
+  testWidgets(
+      'dismissing a dialog restores a visible opener without panning either axis',
+      (tester) async {
+    final opener = FocusNode();
+    final horizontal = ScrollController(initialScrollOffset: 80);
+    final vertical = ScrollController(initialScrollOffset: 120);
+    addTearDown(opener.dispose);
+    addTearDown(horizontal.dispose);
+    addTearDown(vertical.dispose);
+    await tester.pumpWidget(MaterialApp(
+      navigatorObservers: [ControllerFocusObserver(enabled: () => true)],
+      home: Scaffold(
+        body: SingleChildScrollView(
+          controller: vertical,
+          child: SingleChildScrollView(
+            controller: horizontal,
+            scrollDirection: Axis.horizontal,
+            child: SizedBox(
+              width: 1600,
+              height: 1200,
+              child: Stack(
+                children: [
+                  Positioned(
+                    left: 280,
+                    top: 260,
+                    child: Builder(
+                      builder: (context) => FilledButton(
+                        focusNode: opener,
+                        onPressed: () => showDialog<void>(
+                          context: context,
+                          builder: (context) => AlertDialog(
+                            title: const Text('Exit JMS?'),
+                            actions: [
+                              TextButton(
+                                autofocus: true,
+                                onPressed: () => Navigator.of(context).pop(),
+                                child: const Text('Cancel'),
+                              ),
+                            ],
+                          ),
+                        ),
+                        child: const Text('Selected card'),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    ));
+    opener.requestFocus();
+    await tester.pumpAndSettle();
+    final card = find.text('Selected card');
+    final position = tester.getTopLeft(card);
+    expect(horizontal.offset, 80);
+    expect(vertical.offset, 120);
+
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.pumpAndSettle();
+    expect(find.text('Exit JMS?'), findsOneWidget);
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.pumpAndSettle();
+
+    expect(find.text('Exit JMS?'), findsNothing);
+    expect(opener.hasPrimaryFocus, isTrue);
+    expect(horizontal.offset, 80);
+    expect(vertical.offset, 120);
+    expect(tester.getTopLeft(card), position);
   });
 
   testWidgets('focusing an already visible control does not recenter its list',

@@ -87,7 +87,8 @@ class ControllerFocusObserver extends NavigatorObserver {
           return;
         }
         opener.requestFocus();
-        Scrollable.ensureVisible(context, duration: Duration.zero);
+        Scrollable.ensureVisible(context, alignmentPolicy: ScrollPositionAlignmentPolicy.keepVisibleAtEnd);
+        Scrollable.ensureVisible(context, alignmentPolicy: ScrollPositionAlignmentPolicy.keepVisibleAtStart);
       }
     });
   }
