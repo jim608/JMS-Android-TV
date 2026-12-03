@@ -58,15 +58,22 @@ class PosterRow extends ConsumerWidget {
       return LayoutBuilder(
         builder: (context, constraints) {
           final viewport = constraints.hasBoundedWidth ? constraints.maxWidth : MediaQuery.sizeOf(context).width;
-          final available = (viewport - contentPadding.horizontal).clamp(1.0, double.infinity);
-          final columns = (available / 220).floor().clamp(1, 4);
-          final width = ((available - (columns - 1) * 8) / columns * posterSize).clamp(1.0, available);
-          final scaler = MediaQuery.textScalerOf(context);
-          final height = width * 9 / 16 + scaler.scale(18) * 1.25 + scaler.scale(15) * 1.3 + 18;
+          final available = (viewport - contentPadding.horizontal).clamp(
+            1.0,
+            double.infinity,
+          );
+          final columns = TVLandscapePoster.columns(viewport);
+          final gap = TVLandscapePoster.spacing(viewport);
+          final width = ((available - (columns - 1) * gap) / columns * posterSize).clamp(
+            1.0,
+            available,
+          );
+          final height = TVLandscapePoster.cardHeight(context, width);
           return HorizontalList<ItemBaseModel>(
             autoFocus: autoFocus,
             label: label.isNotEmpty ? label : null,
             contentPadding: contentPadding,
+            itemSpacing: gap,
             onLabelClick: onLabelClick,
             items: posters,
             height: height + contentPadding.vertical,

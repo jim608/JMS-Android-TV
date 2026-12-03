@@ -8,12 +8,16 @@ import 'package:transparent_image/transparent_image.dart';
 import 'package:fladder/jellyfin/jellyfin_open_api.swagger.dart' as dto;
 import 'package:fladder/l10n/generated/app_localizations.dart';
 import 'package:fladder/localization_delegates.dart';
+import 'package:fladder/models/item_base_model.dart';
 import 'package:fladder/models/items/album_model.dart';
 import 'package:fladder/models/items/episode_model.dart';
 import 'package:fladder/models/items/images_models.dart';
 import 'package:fladder/models/items/movie_model.dart';
+import 'package:fladder/models/library_search/library_search_options.dart';
 import 'package:fladder/providers/settings/home_settings_provider.dart';
 import 'package:fladder/routes/auto_router.gr.dart';
+import 'package:fladder/screens/library_search/widgets/library_views.dart';
+import 'package:fladder/screens/shared/media/components/poster_image.dart';
 import 'package:fladder/screens/shared/media/components/poster_overlays.dart';
 import 'package:fladder/screens/shared/media/poster_row.dart';
 import 'package:fladder/screens/shared/media/tv_poster_row.dart';
@@ -94,7 +98,10 @@ void main() {
     );
     await tester.pumpAndSettle();
     final l10n = AppLocalizations.of(tester.element(find.byType(Scaffold)));
-    expect(find.text(l10n.jmsSleepRemaining(l10n.minutesShort(40))), findsOneWidget);
+    expect(
+      find.text('${movie.type.label(l10n)} · ${l10n.jmsSleepRemaining(l10n.minutesShort(40))}'),
+      findsOneWidget,
+    );
     expect(
       find.text('${episode.seasonEpisodeLabel(l10n)} · ${l10n.jmsSleepRemaining(l10n.minutesShort(3))}'),
       findsOneWidget,
@@ -193,6 +200,10 @@ void main() {
     Finder artworkButton(int i) => find.descendant(of: card(i), matching: find.byType(FocusButton));
     FocusNode node(int i) => tester.state<FocusButtonState>(artworkButton(i)).focusNode;
     expect(tester.getSize(card(0)).width, inInclusiveRange(290, 315));
+    final artwork = tester.getSize(find.descendant(of: card(0), matching: find.byType(PosterImage)));
+    expect(artwork.width / artwork.height, closeTo(2.1, 0.02));
+    expect(tester.getRect(card(1)).left - tester.getRect(card(0)).right, closeTo(17.28, 0.5));
+    expect(tester.getRect(card(3)).right, closeTo(1264, 0.5));
     expect(tester.widget<ProgressOverlay>(find.byType(ProgressOverlay)).progress, 36);
     expect(card(12), findsNothing);
     node(0).requestFocus();
@@ -227,6 +238,55 @@ void main() {
     expect(tester.getRect(card(7)).right, lessThanOrEqualTo(1280));
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets(
+    'modern television categories use four landscape cards in a grid',
+    (tester) async {
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = const Size(1280, 720);
+      addTearDown(tester.view.reset);
+      final movies = List.generate(
+        8,
+        (index) => MovieModel.fromBaseDto(
+          dto.BaseItemDto(id: 'grid-$index', name: 'Grid film $index'),
+          null,
+        ),
+      );
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [modernTvInterfaceProvider.overrideWithValue(true)],
+          child: MaterialApp(
+            supportedLocales: AppLocalizations.supportedLocales,
+            localizationsDelegates: FladderLocalizations.localizationsDelegates,
+            builder: _television,
+            home: Scaffold(
+              body: CustomScrollView(
+                slivers: [
+                  LibraryViews(
+                    key: const ValueKey(FladderItemType.movie),
+                    items: movies,
+                    groupByType: GroupBy.none,
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      Rect bounds(int index) => tester.getRect(find.byKey(ValueKey('grid-$index')));
+      final artwork = tester.getSize(
+        find.descendant(
+          of: find.byKey(const ValueKey('grid-0')),
+          matching: find.byType(PosterImage),
+        ),
+      );
+      expect(artwork.width / artwork.height, closeTo(2.1, 0.02));
+      expect(bounds(3).top, bounds(0).top);
+      expect(bounds(4).top, greaterThan(bounds(3).top));
+      expect(tester.takeException(), isNull);
+    },
+  );
 
   testWidgets('modern TV keeps music artwork in its existing layout and skips an empty rail', (tester) async {
     final album = AlbumModel.fromBaseDto(const dto.BaseItemDto(id: 'album', name: 'Album'), null);

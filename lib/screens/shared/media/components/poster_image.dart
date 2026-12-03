@@ -43,6 +43,7 @@ class PosterImage extends ConsumerWidget {
   final BuildContext? revealContext;
   final Function(bool focus)? onFocusChanged;
   final bool showSyncStatus;
+  final bool tvLandscape;
 
   const PosterImage({
     required this.poster,
@@ -60,6 +61,7 @@ class PosterImage extends ConsumerWidget {
     this.revealContext,
     this.onFocusChanged,
     this.showSyncStatus = false,
+    this.tvLandscape = false,
     super.key,
   });
 
@@ -67,8 +69,18 @@ class PosterImage extends ConsumerWidget {
     final source = poster.getPosters;
     final fallback = poster.images;
 
-    final effectivePriority =
-        imagePriority ?? const [jelly.ImageType.primary, jelly.ImageType.thumb, jelly.ImageType.backdrop];
+    final effectivePriority = imagePriority ??
+        (tvLandscape
+            ? const [
+                jelly.ImageType.backdrop,
+                jelly.ImageType.thumb,
+                jelly.ImageType.primary,
+              ]
+            : const [
+                jelly.ImageType.primary,
+                jelly.ImageType.thumb,
+                jelly.ImageType.backdrop,
+              ]);
 
     for (final type in effectivePriority) {
       final image = switch (type) {
@@ -86,7 +98,7 @@ class PosterImage extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final radius = FladderTheme.smallShape.borderRadius;
+    final radius = tvLandscape ? BorderRadius.circular(12) : FladderTheme.smallShape.borderRadius;
     final padding = const EdgeInsets.all(5);
     final myKey = key ?? UniqueKey();
     final isPending = ref.watch(pendingItemsProvider.select((items) => items.contains(poster.id)));
@@ -99,6 +111,7 @@ class PosterImage extends ConsumerWidget {
     return Hero(
       tag: myKey,
       child: FocusButton(
+        borderRadius: radius,
         onTap: () async {
           if (onPressed != null) {
             onPressed?.call(() async {
@@ -123,6 +136,14 @@ class PosterImage extends ConsumerWidget {
           foregroundDecoration: BoxDecoration(
             borderRadius: radius,
             border: Border.all(width: 1, color: Colors.white.withAlpha(45)),
+            gradient: tvLandscape
+                ? const LinearGradient(
+                    begin: Alignment.bottomCenter,
+                    end: Alignment.topCenter,
+                    colors: [Color(0xB8080B0C), Colors.transparent],
+                    stops: [0, 0.54],
+                  )
+                : null,
           ),
           child: FladderImage(
             image: _resolveImage(),
@@ -159,7 +180,8 @@ class PosterImage extends ConsumerWidget {
             showProgress: true,
             progress: poster.progress,
             itemType: poster.type,
-            progressPadding: padding,
+            progressHeight: tvLandscape ? 3 : 7.5,
+            progressPadding: tvLandscape ? const EdgeInsets.fromLTRB(12, 0, 12, 6) : padding,
           ),
           if (inlineTitle)
             InlineTitleOverlay(

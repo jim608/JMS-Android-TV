@@ -23,6 +23,7 @@ import 'package:fladder/models/settings/client_settings_model.dart';
 import 'package:fladder/providers/library_filters_provider.dart';
 import 'package:fladder/providers/library_search_provider.dart';
 import 'package:fladder/providers/settings/client_settings_provider.dart';
+import 'package:fladder/providers/settings/home_settings_provider.dart';
 import 'package:fladder/routes/auto_router.gr.dart';
 import 'package:fladder/screens/collections/add_to_collection.dart';
 import 'package:fladder/screens/library_search/widgets/library_filter_chips.dart';
@@ -33,6 +34,7 @@ import 'package:fladder/screens/library_search/widgets/library_views.dart';
 import 'package:fladder/screens/library_search/widgets/suggestion_search_bar.dart';
 import 'package:fladder/screens/playlists/add_to_playlists.dart';
 import 'package:fladder/screens/shared/animated_fade_size.dart';
+import 'package:fladder/screens/shared/media/tv_slider_banner.dart';
 import 'package:fladder/screens/shared/nested_scaffold.dart';
 import 'package:fladder/util/adaptive_layout/adaptive_layout.dart';
 import 'package:fladder/util/debouncer.dart';
@@ -167,7 +169,18 @@ class _LibrarySearchScreenState extends ConsumerState<LibrarySearchScreen> {
         ? const <ItemBaseModel>[]
         : librarySearchResults.posters.hideEmptyChildren(librarySearchResults.filters.hideEmptyShows);
     final libraryViewType = ref.watch(libraryViewTypeProvider);
+    final categoryKey = widget.tvCategoryKey;
+    final tvCategoryTitle = categoryKey == null || !ref.watch(modernTvInterfaceProvider)
+        ? null
+        : switch (categoryKey) {
+            ValueKey<TvLibrarySection>(value: TvLibrarySection.anime) => context.localized.jmsTvAnimeTab,
+            ValueKey<TvLibrarySection>() =>
+              context.localized.jmsTvSeriesTab(FladderItemType.series.label(context.localized, count: 2)),
+            ValueKey<FladderItemType>(:final value) => value.label(context.localized, count: 2),
+            _ => null,
+          };
 
+    final toolbarSurface = tvCategoryTitle == null ? Theme.of(context).colorScheme.surface : TVSliderBanner.canvasColor;
     final floatingAppBar = AdaptiveLayout.layoutModeOf(context) != LayoutMode.single;
 
     final toolbarHeight = 55.0;
@@ -585,7 +598,19 @@ class _LibrarySearchScreenState extends ConsumerState<LibrarySearchScreen> {
           }
         },
         child: NestedScaffold(
-          background: BackgroundImage(images: postersList.map((e) => e.images).nonNulls.toList()),
+          background: tvCategoryTitle == null
+              ? BackgroundImage(images: postersList.map((e) => e.images).nonNulls.toList())
+              : const SizedBox.expand(
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      gradient: RadialGradient(
+                        center: Alignment(0.42, -1.2),
+                        radius: 1.2,
+                        colors: [Color(0xFF213B35), TVSliderBanner.canvasColor],
+                      ),
+                    ),
+                  ),
+                ),
           body: Scaffold(
             extendBody: true,
             backgroundColor: Colors.transparent,
@@ -645,12 +670,12 @@ class _LibrarySearchScreenState extends ConsumerState<LibrarySearchScreen> {
                                       begin: Alignment.topCenter,
                                       end: Alignment.bottomCenter,
                                       colors: [
-                                        Theme.of(context).colorScheme.surface.withAlpha(255),
-                                        Theme.of(context).colorScheme.surface.withAlpha(0),
+                                        toolbarSurface.withAlpha(255),
+                                        toolbarSurface.withAlpha(0),
                                       ],
                                     ),
                                   ),
-                                  child: useBlurredBackground
+                                  child: useBlurredBackground && tvCategoryTitle == null
                                       ? ShaderMask(
                                           shaderCallback: (bounds) {
                                             return LinearGradient(
@@ -695,6 +720,24 @@ class _LibrarySearchScreenState extends ConsumerState<LibrarySearchScreen> {
                               children: [
                                 PosterSizeWidget(),
                               ],
+                            ),
+                          ),
+                        if (tvCategoryTitle != null)
+                          SliverToBoxAdapter(
+                            child: Padding(
+                              padding: EdgeInsets.fromLTRB(
+                                TVSliderBanner.contentInset(mediaQuery.size.width),
+                                8,
+                                TVSliderBanner.contentInset(mediaQuery.size.width),
+                                16,
+                              ),
+                              child: Text(
+                                tvCategoryTitle,
+                                style: Theme.of(context).textTheme.headlineLarge?.copyWith(
+                                      color: const Color(0xFFF8FAF8),
+                                      fontWeight: FontWeight.w700,
+                                    ),
+                              ),
                             ),
                           ),
                         if (postersList.isNotEmpty)

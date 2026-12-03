@@ -17,14 +17,20 @@ import 'package:fladder/models/item_base_model.dart';
 import 'package:fladder/models/items/photos_model.dart';
 import 'package:fladder/models/items/playlist_model.dart';
 import 'package:fladder/models/library_search/library_search_options.dart';
+import 'package:fladder/models/library_search/tv_library_section.dart';
 import 'package:fladder/providers/library_search_provider.dart';
 import 'package:fladder/providers/settings/client_settings_provider.dart';
+import 'package:fladder/providers/settings/home_settings_provider.dart';
 import 'package:fladder/routes/auto_router.gr.dart';
+import 'package:fladder/screens/shared/media/components/poster_image.dart';
 import 'package:fladder/screens/shared/media/poster_list_item.dart';
 import 'package:fladder/screens/shared/media/poster_widget.dart';
+import 'package:fladder/screens/shared/media/tv_poster_row.dart';
+import 'package:fladder/screens/shared/media/tv_slider_banner.dart';
 import 'package:fladder/util/adaptive_layout/adaptive_layout.dart';
 import 'package:fladder/util/focus_provider.dart';
 import 'package:fladder/util/item_base_model/item_base_model_extensions.dart';
+import 'package:fladder/util/item_base_model/play_item_helpers.dart';
 import 'package:fladder/util/localization_helper.dart';
 import 'package:fladder/util/map_bool_helper.dart';
 import 'package:fladder/util/refresh_state.dart';
@@ -63,18 +69,33 @@ class LibraryViews extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final modernTvCategory =
+        (key is ValueKey<FladderItemType> || key is ValueKey<TvLibrarySection>) && ref.watch(modernTvInterfaceProvider);
+    final useLandscapeGrid = modernTvCategory && ref.watch(libraryViewTypeProvider) == LibraryViewTypes.grid;
     return SliverPadding(
-      padding: const EdgeInsets.symmetric(horizontal: 4),
+      padding: EdgeInsets.symmetric(
+        horizontal: useLandscapeGrid ? TVSliderBanner.contentInset(MediaQuery.sizeOf(context).width) : 4,
+      ),
       sliver: SliverAnimatedSwitcher(
-        duration: const Duration(milliseconds: 250),
-        child: _getWidget(context, ref),
+        duration: modernTvCategory && MediaQuery.disableAnimationsOf(context)
+            ? Duration.zero
+            : const Duration(milliseconds: 250),
+        child: _getWidget(context, ref, useLandscapeGrid),
       ),
     );
   }
 
-  Widget _getWidget(BuildContext context, WidgetRef ref) {
-    final selected = ref.watch(librarySearchProvider(key!).select((value) => value.selectedPosters));
-    final posterSizeMultiplier = ref.watch(clientSettingsProvider.select((value) => value.posterSize));
+  Widget _getWidget(
+    BuildContext context,
+    WidgetRef ref,
+    bool useLandscapeGrid,
+  ) {
+    final selected = ref.watch(
+      librarySearchProvider(key!).select((value) => value.selectedPosters),
+    );
+    final posterSizeMultiplier = ref.watch(
+      clientSettingsProvider.select((value) => value.posterSize),
+    );
     final libraryProvider = ref.read(librarySearchProvider(key!).notifier);
     final posterSize = MediaQuery.sizeOf(context).width /
         (AdaptiveLayout.poster(context).gridRatio *
@@ -96,7 +117,7 @@ class LibraryViews extends ConsumerWidget {
                 context.refreshData();
               }
             },
-          )
+          ),
         },
         if (ref.watch(librarySearchProvider(key!)
             .select((value) => value.folderOverwrite.included.firstOrNull?.type is PlaylistModel))) ...{
@@ -109,28 +130,56 @@ class LibraryViews extends ConsumerWidget {
                 context.refreshData();
               }
             },
-          )
-        }
+          ),
+        },
       ];
     }
 
     switch (ref.watch(libraryViewTypeProvider)) {
       case LibraryViewTypes.grid:
-        Widget createGrid(List<ItemBaseModel> items) {
+        Widget createGrid(List<ItemBaseModel> items, {double? availableWidth}) {
           final width = MediaQuery.of(context).size.width;
           final cellWidth = (width / posterSize).floorToDouble();
-          final crossAxisCount = ((width / cellWidth).floor()).clamp(2, 10);
+          final crossAxisCount =
+              useLandscapeGrid ? TVLandscapePoster.columns(width) : ((width / cellWidth).floor()).clamp(2, 10);
+          final spacing = useLandscapeGrid ? TVLandscapePoster.spacing(width) : 8.0;
+          final cardWidth =
+              availableWidth == null ? null : (availableWidth - spacing * (crossAxisCount - 1)) / crossAxisCount;
           return GridFocusTraveler(
             itemCount: items.length,
             crossAxisCount: crossAxisCount,
             gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
               crossAxisCount: crossAxisCount,
-              crossAxisSpacing: 8,
-              mainAxisSpacing: 8,
+              crossAxisSpacing: spacing,
+              mainAxisSpacing: useLandscapeGrid ? spacing + 6 : spacing,
+              mainAxisExtent: cardWidth == null ? null : TVLandscapePoster.cardHeight(context, cardWidth),
               childAspectRatio: items.getMostCommonType.aspectRatio,
             ),
             itemBuilder: (other, selectedIndex, index) {
               final item = items[index];
+              if (useLandscapeGrid) {
+                return TVLandscapePoster(
+                  key: Key(item.id),
+                  poster: item,
+                  extraMetadata: item.subTitle(sortingOptions),
+                  artworkBuilder: (revealContext) => PosterImage(
+                    poster: item,
+                    tvLandscape: true,
+                    revealContext: revealContext,
+                    playVideo: (_) => item.play(context, ref),
+                    excludeActions: excludeActions,
+                    otherActions: otherActions(item),
+                    selected: selected.contains(item),
+                    onUserDataChanged: (newData) => libraryProvider.updateUserData(item.id, newData),
+                    onItemRemoved: (oldItem) => libraryProvider.removeFromPosters([oldItem.id]),
+                    onItemUpdated: (newItem) => libraryProvider.updateItem(newItem),
+                    onPressed: (action, item) async => onItemPressed(action, key, item, ref, context),
+                    onFocusChanged: (focus) {
+                      if (focus) other.ensureVisible();
+                    },
+                  ),
+                );
+              }
               return PosterWidget(
                 key: Key(item.id),
                 poster: item,
@@ -153,6 +202,15 @@ class LibraryViews extends ConsumerWidget {
           );
         }
 
+        Widget gridFor(List<ItemBaseModel> items) => useLandscapeGrid
+            ? SliverLayoutBuilder(
+                builder: (context, constraints) => createGrid(
+                  items,
+                  availableWidth: constraints.crossAxisExtent,
+                ),
+              )
+            : createGrid(items);
+
         if (groupByType != GroupBy.none) {
           final groupedItems = groupItemsBy(context, items, groupByType);
           return MultiSliver(
@@ -163,11 +221,12 @@ class LibraryViews extends ConsumerWidget {
               return stickyHeaderBuilder(
                 context,
                 header: name,
-                sliver: createGrid(group),
+                sliver: gridFor(group),
               );
             },
           ).toList());
         } else {
+          if (useLandscapeGrid) return gridFor(items);
           return SliverPadding(
             padding: const EdgeInsets.symmetric(horizontal: 8),
             sliver: createGrid(items),

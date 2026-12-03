@@ -31,6 +31,7 @@ class HorizontalList<T> extends ConsumerStatefulWidget {
   final Function(int index)? onFocused;
   final bool scrollToEnd;
   final EdgeInsets contentPadding;
+  final double itemSpacing;
   final double? dominantRatio;
   final double? height;
   final bool shrinkWrap;
@@ -54,6 +55,7 @@ class HorizontalList<T> extends ConsumerStatefulWidget {
     this.onLabelClick,
     this.scrollToEnd = false,
     this.contentPadding = const EdgeInsets.symmetric(horizontal: 16),
+    this.itemSpacing = 8,
     this.subtext,
     this.shrinkWrap = false,
     this.dominantRatio,
@@ -76,7 +78,6 @@ class _HorizontalListState extends ConsumerState<HorizontalList> with TickerProv
   final GlobalKey _firstItemKey = GlobalKey();
   final GlobalKey _listViewKey = GlobalKey();
   final ScrollController _scrollController = JmsSmoothScrollController();
-  final contentPadding = 8.0;
   double? contentWidth;
   double? _firstItemWidth;
   bool hasFocus = false;
@@ -187,11 +188,11 @@ class _HorizontalListState extends ConsumerState<HorizontalList> with TickerProv
   double _cumulativeOffset(int index) {
     final widthBuilder = widget.itemWidthBuilder;
     if (widthBuilder == null) {
-      return index * ((_firstItemWidth ?? 0) + contentPadding);
+      return index * ((_firstItemWidth ?? 0) + widget.itemSpacing);
     }
     double offset = 0;
     for (var i = 0; i < index; i++) {
-      offset += widthBuilder(i) + contentPadding;
+      offset += widthBuilder(i) + widget.itemSpacing;
     }
     return offset;
   }
@@ -442,7 +443,7 @@ class _HorizontalListState extends ConsumerState<HorizontalList> with TickerProv
                         key: index == 0 ? _firstItemKey : null,
                         child: widget.itemBuilder(context, index),
                       ),
-                separatorBuilder: (context, index) => SizedBox(width: contentPadding),
+                separatorBuilder: (context, index) => SizedBox(width: widget.itemSpacing),
                 itemCount: widget.onLabelClick != null && AdaptiveLayout.inputDeviceOf(context) == InputDevice.dPad
                     ? widget.items.length + 1
                     : widget.items.length,
@@ -487,13 +488,13 @@ class _HorizontalListState extends ConsumerState<HorizontalList> with TickerProv
       double cumulative = 0;
       for (var i = 0; i < widget.items.length; i++) {
         final w = widget.itemWidthBuilder!(i);
-        if (offset < cumulative + w + contentPadding / 2) return i;
-        cumulative += w + contentPadding;
+        if (offset < cumulative + w + widget.itemSpacing / 2) return i;
+        cumulative += w + widget.itemSpacing;
       }
       return widget.items.length - 1;
     }
 
-    final totalItemWidth = _firstItemWidth! + contentPadding;
+    final totalItemWidth = _firstItemWidth! + widget.itemSpacing;
     final index = ((offset + totalItemWidth / 2) ~/ totalItemWidth).clamp(0, widget.items.length - 1);
 
     return index;
