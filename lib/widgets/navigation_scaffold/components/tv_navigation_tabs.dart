@@ -36,7 +36,12 @@ class TvNavigationTabs extends StatelessWidget {
         selected: selected,
         child: TextButton(
           focusNode: focusNode,
-          onPressed: action,
+          onPressed: action == null
+              ? null
+              : () {
+                  focusNode.requestFocus();
+                  action();
+                },
           onHover: (hovering) {
             if (hovering && !focusNode.hasPrimaryFocus) {
               focusNode.requestFocus();

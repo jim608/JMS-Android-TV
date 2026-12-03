@@ -338,54 +338,47 @@ class _TopNavigationBarState extends ConsumerState<TopNavigationBar> {
             ),
           ),
         ),
-        middle: Focus(
-          canRequestFocus: false,
-          onFocusChange: (focused) {
-            if (!focused) {
-              Future.microtask(() {
-                if (mounted) _contentGate.descendantsAreFocusable = true;
-              });
+        middle: TvNavigationTabs(
+          focusNodes: _tabFocus,
+          destinations: widget.destinations,
+          currentIndex: widget.currentIndex,
+          selectedTab: selectedTab,
+          onNavigate: (route) {
+            final router = context.router;
+            _contentGate.descendantsAreFocusable = false;
+            if (router.current.name == route.routeName && router.current.args == route.args) return;
+            _lastContentFocus = null;
+            if (route is DashboardRoute) {
+              router.navigate(route);
+            } else if (router.current.name == DashboardRoute.name) {
+              router.push(route);
+            } else {
+              router.replace(route);
             }
           },
-          child: TvNavigationTabs(
-            focusNodes: _tabFocus,
-            destinations: widget.destinations,
-            currentIndex: widget.currentIndex,
-            selectedTab: selectedTab,
-            onNavigate: (route) {
-              final router = context.router;
-              _contentGate.descendantsAreFocusable = false;
-              if (router.current.name == route.routeName && router.current.args == route.args) return;
-              _lastContentFocus = null;
-              if (route is DashboardRoute) {
-                router.navigate(route);
-              } else if (router.current.name == DashboardRoute.name) {
-                router.push(route);
-              } else {
-                router.replace(route);
-              }
-            },
-          ),
         ),
-        trailing: Theme(
-          data: theme.copyWith(
-            colorScheme: darkColors,
-            iconTheme: theme.iconTheme.copyWith(color: darkColors.onSurface),
-          ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              IconButton(
-                tooltip: context.localized.search,
-                icon: const Icon(IconsaxPlusLinear.search_normal_1),
-                onPressed: () => context.router.push(LibrarySearchRoute()),
-              ),
-              _moreMenu(context),
-              const SizedBox(width: 8),
-              const _TvHeaderClock(),
-              const SizedBox(width: 12),
-              const SettingsUserIcon(television: true),
-            ],
+        trailing: Listener(
+          onPointerDown: (_) => _contentGate.descendantsAreFocusable = true,
+          child: Theme(
+            data: theme.copyWith(
+              colorScheme: darkColors,
+              iconTheme: theme.iconTheme.copyWith(color: darkColors.onSurface),
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                IconButton(
+                  tooltip: context.localized.search,
+                  icon: const Icon(IconsaxPlusLinear.search_normal_1),
+                  onPressed: () => context.router.push(LibrarySearchRoute()),
+                ),
+                _moreMenu(context),
+                const SizedBox(width: 8),
+                const _TvHeaderClock(),
+                const SizedBox(width: 12),
+                const SettingsUserIcon(television: true),
+              ],
+            ),
           ),
         ),
       ),

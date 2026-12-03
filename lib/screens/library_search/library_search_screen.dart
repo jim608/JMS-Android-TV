@@ -664,7 +664,11 @@ class _LibrarySearchScreenState extends ConsumerState<LibrarySearchScreen> {
                               children: [
                                 Container(
                                   width: double.infinity,
-                                  height: AdaptiveLayout.inputDeviceOf(context) == InputDevice.dPad ? 160 : 80,
+                                  height: tvCategoryTitle != null
+                                      ? 110
+                                      : AdaptiveLayout.inputDeviceOf(context) == InputDevice.dPad
+                                          ? 160
+                                          : 80,
                                   decoration: BoxDecoration(
                                     gradient: LinearGradient(
                                       begin: Alignment.topCenter,
@@ -703,6 +707,7 @@ class _LibrarySearchScreenState extends ConsumerState<LibrarySearchScreen> {
                                     librarySearchResults: librarySearchResults,
                                     quickActions: generateQuickActions(true),
                                     isEmptySearchScreen: widget.autofocusSearch,
+                                    compactTvToolbar: tvCategoryTitle != null,
                                     refreshKey: refreshKey,
                                     uniqueKey: uniqueKey,
                                     libraryProvider: libraryProvider,
@@ -780,6 +785,7 @@ class LibraryAppBar extends ConsumerWidget {
   final LibrarySearchModel librarySearchResults;
   final List<ItemAction> quickActions;
   final bool isEmptySearchScreen;
+  final bool compactTvToolbar;
   final GlobalKey<RefreshIndicatorState> refreshKey;
   final Key uniqueKey;
   final LibrarySearchNotifier libraryProvider;
@@ -791,6 +797,7 @@ class LibraryAppBar extends ConsumerWidget {
     required this.librarySearchResults,
     this.quickActions = const [],
     required this.isEmptySearchScreen,
+    this.compactTvToolbar = false,
     required this.refreshKey,
     required this.uniqueKey,
     required this.libraryProvider,
@@ -800,10 +807,25 @@ class LibraryAppBar extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final sidePadding = compactTvToolbar
+        ? EdgeInsets.symmetric(horizontal: TVSliderBanner.contentInset(MediaQuery.sizeOf(context).width))
+        : AdaptiveLayout.adaptivePadding(context);
+    final filterChips = Flexible(
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.symmetric(vertical: 8).add(EdgeInsets.only(
+          right: compactTvToolbar ? 0 : sidePadding.right,
+        )),
+        scrollDirection: Axis.horizontal,
+        child: LibraryFilterChips(
+          key: uniqueKey,
+        ),
+      ),
+    );
+
     return Padding(
       padding: EdgeInsets.only(
         top: MediaQuery.paddingOf(context).top,
-        left: AdaptiveLayout.adaptivePadding(context).left,
+        left: sidePadding.left,
         bottom: 16,
       ),
       child: Column(
@@ -811,12 +833,12 @@ class LibraryAppBar extends ConsumerWidget {
           IntrinsicHeight(
             child: Padding(
               padding: EdgeInsets.only(
-                right: AdaptiveLayout.adaptivePadding(context).right,
+                right: sidePadding.right,
               ),
               child: Row(
                 spacing: 4,
                 children: [
-                  if (AdaptiveLayout.inputDeviceOf(context) != InputDevice.dPad)
+                  if (!compactTvToolbar && AdaptiveLayout.inputDeviceOf(context) != InputDevice.dPad)
                     SizedBox.square(
                       dimension: toolbarHeight,
                       child: PositionRoundedClip(
@@ -828,25 +850,26 @@ class LibraryAppBar extends ConsumerWidget {
                         ),
                       ),
                     ),
-                  Expanded(
-                    child: PositionRoundedClip(
-                      child: SuggestionSearchBar(
-                        autoFocus: isEmptySearchScreen,
-                        key: uniqueKey,
-                        title: librarySearchResults.searchBarTitle(context),
-                        debounceDuration: const Duration(seconds: 1),
-                        onItem: (value) async {
-                          await value.navigateTo(context);
-                          refreshKey.currentState?.show();
-                        },
-                        onSubmited: (value) async {
-                          if (librarySearchResults.filters.searchQuery != value) {
-                            libraryProvider.setSearch(value);
-                          }
-                        },
+                  if (!compactTvToolbar)
+                    Expanded(
+                      child: PositionRoundedClip(
+                        child: SuggestionSearchBar(
+                          autoFocus: isEmptySearchScreen,
+                          key: uniqueKey,
+                          title: librarySearchResults.searchBarTitle(context),
+                          debounceDuration: const Duration(seconds: 1),
+                          onItem: (value) async {
+                            await value.navigateTo(context);
+                            refreshKey.currentState?.show();
+                          },
+                          onSubmited: (value) async {
+                            if (librarySearchResults.filters.searchQuery != value) {
+                              libraryProvider.setSearch(value);
+                            }
+                          },
+                        ),
                       ),
                     ),
-                  ),
                   SizedBox.square(
                     dimension: toolbarHeight,
                     child: PositionRoundedClip(
@@ -897,7 +920,8 @@ class LibraryAppBar extends ConsumerWidget {
                       ),
                     ),
                   ),
-                  if (AdaptiveLayout.layoutModeOf(context) == LayoutMode.single)
+                  if (compactTvToolbar) filterChips,
+                  if (!compactTvToolbar && AdaptiveLayout.layoutModeOf(context) == LayoutMode.single)
                     SizedBox.square(
                       dimension: toolbarHeight,
                       child: const PositionRoundedClip(
@@ -908,44 +932,35 @@ class LibraryAppBar extends ConsumerWidget {
               ),
             ),
           ),
-          Row(
-            spacing: 6,
-            children: [
-              if (AdaptiveLayout.inputDeviceOf(context) != InputDevice.dPad)
-                ScrollStatePosition(
-                  controller: scrollController,
-                  positionBuilder: (state) => AnimatedFadeSize(
-                    child: state != ScrollState.top
-                        ? Tooltip(
-                            message: context.localized.scrollToTop,
-                            child: IconButton.filled(
-                              onPressed: () => scrollController.animateTo(0,
-                                  duration: const Duration(milliseconds: 500), curve: Curves.easeInOutCubic),
-                              icon: const Icon(
-                                IconsaxPlusLinear.arrow_up,
+          if (!compactTvToolbar)
+            Row(
+              spacing: 6,
+              children: [
+                if (AdaptiveLayout.inputDeviceOf(context) != InputDevice.dPad)
+                  ScrollStatePosition(
+                    controller: scrollController,
+                    positionBuilder: (state) => AnimatedFadeSize(
+                      child: state != ScrollState.top
+                          ? Tooltip(
+                              message: context.localized.scrollToTop,
+                              child: IconButton.filled(
+                                onPressed: () => scrollController.animateTo(0,
+                                    duration: const Duration(milliseconds: 500), curve: Curves.easeInOutCubic),
+                                icon: const Icon(
+                                  IconsaxPlusLinear.arrow_up,
+                                ),
                               ),
-                            ),
-                          )
-                        : const SizedBox.shrink(),
+                            )
+                          : const SizedBox.shrink(),
+                    ),
                   ),
-                ),
-              Flexible(
-                child: SingleChildScrollView(
-                  padding: const EdgeInsets.symmetric(vertical: 8).add(EdgeInsets.only(
-                    right: AdaptiveLayout.adaptivePadding(context).right,
-                  )),
-                  scrollDirection: Axis.horizontal,
-                  child: LibraryFilterChips(
-                    key: uniqueKey,
-                  ),
-                ),
-              ),
-            ],
-          ),
+                filterChips,
+              ],
+            ),
           if (AdaptiveLayout.inputDeviceOf(context) == InputDevice.dPad)
             Container(
               padding: EdgeInsets.only(
-                right: AdaptiveLayout.adaptivePadding(context).right,
+                right: sidePadding.right,
               ),
               child: Row(
                 spacing: 4,

@@ -260,9 +260,18 @@ void main() {
               builder: (context, data) {
                 final key = data.argsAs<LibrarySearchRouteArgs>().key as ValueKey;
                 final type = (key.value as Enum).name;
-                return Center(child: TextButton(key: ValueKey(type),
+                return Center(child: TextButton(key: ValueKey(type), autofocus: true,
                     onPressed: () => context.router.push(DetailsRoute(id: type)), child: Text(type)));
               },
+            ),
+            NamedRouteDef(
+              name: FavouritesRoute.name,
+              path: 'favourites',
+              builder: (_, _) => TextButton(
+                autofocus: true,
+                onPressed: () {},
+                child: const Text('favorite card'),
+              ),
             ),
             NamedRouteDef(name: DetailsRoute.name, path: 'details', builder: (context, _) =>
               Center(child: TextButton(onPressed: () => context.router.maybePop(), child: const Text('Back to category')))),
@@ -443,8 +452,15 @@ void main() {
     expect(tester.getCenter(avatar).dx, greaterThan(tester.getCenter(clock).dx));
     final avatarFocus = topBarNode.traversalDescendants
         .singleWhere((node) => node.rect.contains(tester.getCenter(avatar)));
-    avatarFocus.requestFocus();
-    await tester.pump();
+    await tester.tap(find.widgetWithText(TextButton, 'Home'));
+    await tester.pumpAndSettle();
+    for (var step = 0; step < 7; step++) {
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+      await tester.pumpAndSettle();
+      expect(topBarNode.hasFocus, isTrue, reason: 'Right step ${step + 1}');
+    }
+    expect(find.text('favorite card'), findsOneWidget);
+    expect(FocusManager.instance.primaryFocus, same(avatarFocus));
     await tester.sendKeyEvent(LogicalKeyboardKey.arrowLeft);
     await tester.pump();
     expect(FocusManager.instance.primaryFocus, isNot(same(avatarFocus)));
