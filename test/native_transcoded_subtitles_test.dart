@@ -73,6 +73,33 @@ void main() {
     }
   });
 
+  test('only a confirmed missing hardware decoder limits AV1 direct playback', () {
+    final tv = defaultProfile(PlayerOptions.nativePlayer);
+    for (final decoder in [null, true, false]) {
+      final profile = playbackDeviceProfile(
+        profile: tv,
+        player: PlayerOptions.nativePlayer,
+        liveTv: false,
+        lowResourceTv: true,
+        requestedBitrate: 20000000,
+        hardwareAv1Decoder: decoder,
+      )!;
+      if (decoder != false) {
+        expect(profile, same(tv));
+        continue;
+      }
+      final av1 = profile.codecProfiles!.singleWhere((codec) => codec.codec == 'av1');
+      expect(
+        {for (final condition in av1.conditions!) condition.property: condition.value},
+        {ProfileConditionValue.width: '1280', ProfileConditionValue.height: '720'},
+      );
+      expect(av1.conditions!.every((condition) =>
+        condition.isRequired == true && condition.condition == ProfileConditionType.lessthanequal), isTrue);
+      expect(profile.codecProfiles!.first, same(tv.codecProfiles!.first));
+      expect(profile.transcodingProfiles, tv.transcodingProfiles);
+    }
+  });
+
   test(
     'native negotiates styled and plain text sidecars and burns bitmap formats',
     () {

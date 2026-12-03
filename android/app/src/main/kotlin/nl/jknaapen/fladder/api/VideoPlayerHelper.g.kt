@@ -1193,6 +1193,7 @@ interface NativeVideoActivity {
   fun launchActivity(callback: (Result<StartResult>) -> Unit)
   fun disposeActivity()
   fun isLeanBackEnabled(): Boolean
+  fun hasHardwareAv1Decoder(): Boolean?
 
   companion object {
     /** The codec used by NativeVideoActivity. */
@@ -1243,6 +1244,21 @@ interface NativeVideoActivity {
           channel.setMessageHandler { _, reply ->
             val wrapped: List<Any?> = try {
               listOf(api.isLeanBackEnabled())
+            } catch (exception: Throwable) {
+              VideoPlayerHelperPigeonUtils.wrapError(exception)
+            }
+            reply.reply(wrapped)
+          }
+        } else {
+          channel.setMessageHandler(null)
+        }
+      }
+      run {
+        val channel = BasicMessageChannel<Any?>(binaryMessenger, "dev.flutter.pigeon.nl_jknaapen_fladder.video.NativeVideoActivity.hasHardwareAv1Decoder$separatedMessageChannelSuffix", codec)
+        if (api != null) {
+          channel.setMessageHandler { _, reply ->
+            val wrapped: List<Any?> = try {
+              listOf(api.hasHardwareAv1Decoder())
             } catch (exception: Throwable) {
               VideoPlayerHelperPigeonUtils.wrapError(exception)
             }

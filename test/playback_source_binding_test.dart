@@ -25,6 +25,7 @@ import 'package:fladder/models/settings/arguments_model.dart';
 import 'package:fladder/models/settings/video_player_settings.dart';
 import 'package:fladder/models/syncing/sync_item.dart';
 import 'package:fladder/models/syncing/sync_settings_model.dart';
+import 'package:fladder/profiles/default_profile.dart' show tvHardwareAv1DecoderProvider;
 import 'package:fladder/providers/api_provider.dart';
 import 'package:fladder/providers/arguments_provider.dart';
 import 'package:fladder/providers/connectivity_provider.dart' as connectivity;
@@ -251,6 +252,7 @@ void main() {
             VideoPlayerSettingsModel(playerOptions: PlayerOptions.libMPV),
           )),
       lowResourceModeProvider.overrideWithValue(true),
+      tvHardwareAv1DecoderProvider.overrideWith((ref) async => false),
       videoPlayerProvider.overrideWith((ref) => _Loader(ref, wrapper)),
       mediaPlaybackProvider.overrideWith((ref) => MediaPlaybackModel(
         position: const Duration(seconds: 5), playing: true)),
@@ -459,6 +461,7 @@ void main() {
       expect(request.enableDirectPlay, isTrue);
       expect(request.maxStreamingBitrate, isNull);
       expect(request.deviceProfile!.transcodingProfiles!.single.conditions!.single.value, '10000000');
+      expect(request.deviceProfile!.codecProfiles!.where((codec) => codec.codec == 'av1'), hasLength(1));
     }
   });
 

@@ -12,6 +12,8 @@ import VideoPlayerControlsCallback
 import VideoPlayerListenerCallback
 import android.annotation.SuppressLint
 import android.content.Intent
+import android.media.MediaCodecList
+import android.media.MediaFormat
 import android.os.Build
 import android.os.PowerManager
 import android.os.Handler
@@ -231,4 +233,16 @@ class MainActivity : AudioServiceFragmentActivity(), NativeVideoActivity {
     }
 
     override fun isLeanBackEnabled(): Boolean = leanBackEnabled(applicationContext)
+
+    override fun hasHardwareAv1Decoder(): Boolean? {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return null
+        return try {
+            MediaCodecList(MediaCodecList.REGULAR_CODECS).codecInfos.any { codec ->
+                !codec.isEncoder && codec.isHardwareAccelerated &&
+                    codec.supportedTypes.any { it.equals(MediaFormat.MIMETYPE_VIDEO_AV1, ignoreCase = true) }
+            }
+        } catch (_: RuntimeException) {
+            null
+        }
+    }
 }

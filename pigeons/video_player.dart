@@ -189,6 +189,8 @@ abstract class NativeVideoActivity {
   void disposeActivity();
 
   bool isLeanBackEnabled();
+
+  bool? hasHardwareAv1Decoder();
 }
 
 @HostApi()

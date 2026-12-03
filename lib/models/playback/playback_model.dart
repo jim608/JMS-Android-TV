@@ -359,21 +359,28 @@ String? _reportingPlaylistItemId(PlaybackInfoResponse? info) {
 }
 
 class PlaybackModelHelper {
-  DeviceProfile? _playbackProfile(PlayerOptions player, {required bool liveTv, int? requestedBitrate}) =>
-      playbackDeviceProfile(
-        profile: ref.read(videoProfileProvider),
-        player: player,
-        liveTv: liveTv,
-        lowResourceTv: !liveTv && player == PlayerOptions.nativePlayer &&
-            ref.read(argumentsStateProvider).leanBackMode &&
-            ref.read(lowResourceModeProvider),
-        requestedBitrate: requestedBitrate,
-      );
-
   const PlaybackModelHelper({required this.ref, this.captureReporting});
 
   final Ref ref;
   final PlaybackReportingCapture? Function()? captureReporting;
+
+  Future<DeviceProfile?> _playbackProfile(PlayerOptions player, {required bool liveTv, int? requestedBitrate}) async {
+    final profile = ref.read(videoProfileProvider);
+    final lowResourceTv = !liveTv &&
+        player == PlayerOptions.nativePlayer &&
+        ref.read(argumentsStateProvider).leanBackMode &&
+        ref.read(lowResourceModeProvider);
+    final hardwareAv1Decoder = lowResourceTv ? await ref.read(tvHardwareAv1DecoderProvider.future) : null;
+    return playbackDeviceProfile(
+      profile: profile,
+      player: player,
+      liveTv: liveTv,
+      lowResourceTv: lowResourceTv,
+      requestedBitrate: requestedBitrate,
+      hardwareAv1Decoder: hardwareAv1Decoder,
+    );
+  }
+
   static final _segmentsLoader = PlaybackOptionalMetadataLoader();
   static final _trickPlayLoader = PlaybackOptionalMetadataLoader();
   static const _optionalMetadataBudget = Duration(seconds: 3);
@@ -784,17 +791,19 @@ class PlaybackModelHelper {
           detail:
               'profile=$profileKind pref=${videoPlayerSettings.wantedPlayer.name} '
               'direct_req=${type != PlaybackType.transcode} bitrate=${requestedBitrate ?? 0}');
+      final profile = await _playbackProfile(
+        videoPlayerSettings.wantedPlayer,
+        liveTv: type == PlaybackType.tv,
+        requestedBitrate: requestedBitrate,
+      );
+      if (reportingCapture?.isCurrent == false) return null;
       final playbackRequest = PlaybackInfoDto(
         startTimeTicks: startPosition?.toRuntimeTicks,
         audioStreamIndex: audioStreamIndex,
         subtitleStreamIndex: subStreamIndex,
         enableTranscoding: true,
         autoOpenLiveStream: true,
-        deviceProfile: _playbackProfile(
-          videoPlayerSettings.wantedPlayer,
-          liveTv: type == PlaybackType.tv,
-          requestedBitrate: requestedBitrate,
-        ),
+        deviceProfile: profile,
         userId: userId,
         enableDirectPlay: type != PlaybackType.transcode,
         enableDirectStream: type != PlaybackType.transcode,
@@ -1131,6 +1140,14 @@ class PlaybackModelHelper {
 
     if (!stillOwnsPlayback()) return;
     final requestedBitrate = playbackModel.bitRateOptions.enabledFirst.entries.firstOrNull?.key.bitRate;
+    final profile = playbackModel is TvPlaybackModel
+        ? ref.read(videoProfileProvider)
+        : await _playbackProfile(
+            ownerPlayer.backend ?? ref.read(videoPlayerSettingsProvider).wantedPlayer,
+            liveTv: false,
+            requestedBitrate: requestedBitrate,
+          );
+    if (!stillOwnsPlayback()) return;
     final playbackRequest = PlaybackInfoDto(
       startTimeTicks: currentPosition.toRuntimeTicks,
       audioStreamIndex: audioIndex,
@@ -1142,13 +1159,7 @@ class PlaybackModelHelper {
           ? playbackModel.subStreams?.firstWhereOrNull((stream) => stream.index == subIndex)?.isBitmapSubtitle == true
           : null,
       autoOpenLiveStream: true,
-      deviceProfile: playbackModel is TvPlaybackModel
-          ? ref.read(videoProfileProvider)
-          : _playbackProfile(
-              ownerPlayer.backend ?? ref.read(videoPlayerSettingsProvider).wantedPlayer,
-              liveTv: false,
-              requestedBitrate: requestedBitrate,
-            ),
+      deviceProfile: profile,
       userId: userId,
       maxStreamingBitrate: requestedBitrate,
       mediaSourceId: playbackModel.mediaStreams?.currentVersionStream?.id,
