@@ -184,6 +184,7 @@ void main() {
     bool signedIn = true,
     bool? classic,
     bool modernTv = false,
+    Locale locale = const Locale('en'),
   }) async {
     tester.view.physicalSize = size;
     tester.view.devicePixelRatio = 1;
@@ -292,7 +293,7 @@ void main() {
       container: container,
       child: MaterialApp.router(
         routerConfig: router.config(navigatorObservers: () => [observer]),
-        locale: const Locale('en'),
+        locale: locale,
         localizationsDelegates: FladderLocalizations.localizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
         builder: (context, child) => MediaQuery(
@@ -373,6 +374,17 @@ void main() {
   }
   Finder entryInk() =>
       find.descendant(of: entry(), matching: find.byType(InkWell)).first;
+
+  for (final (locale, anime, series) in const [
+    (Locale.fromSubtags(languageCode: 'zh', scriptCode: 'Hant'), '動漫', '影集'),
+    (Locale.fromSubtags(languageCode: 'zh', scriptCode: 'Hans'), '动漫', '剧集'),
+  ]) {
+    testWidgets('TV category tabs follow ${locale.toLanguageTag()}', (tester) async {
+      await dashboard(tester, modernTv: true, television: true, controller: true, locale: locale);
+      expect(find.text(anime), findsOneWidget);
+      expect(find.text(series), findsOneWidget);
+    });
+  }
 
   testWidgets('TV remote can return from Series to Home and a pointer can hover between tabs', (tester) async {
     final contentFocus = FocusNode();

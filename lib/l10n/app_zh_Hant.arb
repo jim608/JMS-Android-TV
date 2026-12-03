@@ -1,6 +1,6 @@
 {
-  "jmsTvAnimeTab": "動漫（ANIME）",
-  "jmsTvSeriesTab": "{series}（SERIES）",
+  "jmsTvAnimeTab": "動漫",
+  "jmsTvSeriesTab": "{series}",
   "segmentActionOff": "關閉",
   "segmentActionPromptOnly": "只顯示提示",
   "segmentActionAutoSkip": "自動跳過",
