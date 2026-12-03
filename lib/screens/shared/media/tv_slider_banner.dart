@@ -9,6 +9,7 @@ import 'package:fladder/models/items/episode_model.dart';
 import 'package:fladder/models/items/movie_model.dart';
 import 'package:fladder/models/items/series_model.dart';
 import 'package:fladder/models/items/watched_state.dart';
+import 'package:fladder/providers/low_resource_provider.dart';
 import 'package:fladder/providers/user_provider.dart';
 import 'package:fladder/screens/details_screens/components/overview_header.dart';
 import 'package:fladder/screens/shared/media/components/media_header.dart';
@@ -18,6 +19,7 @@ import 'package:fladder/theme.dart';
 import 'package:fladder/util/adaptive_layout/adaptive_layout.dart';
 import 'package:fladder/util/fladder_image.dart';
 import 'package:fladder/util/focus_provider.dart';
+import 'package:fladder/util/image_sizing.dart';
 import 'package:fladder/util/item_base_model/item_base_model_extensions.dart';
 import 'package:fladder/util/item_base_model/play_item_helpers.dart';
 import 'package:fladder/util/localization_helper.dart';
@@ -325,7 +327,7 @@ class _FocusedFullBannerState extends ConsumerState<TVSliderBanner> {
   }
 }
 
-class _FeaturedBanner extends StatelessWidget {
+class _FeaturedBanner extends ConsumerWidget {
   final ItemBaseModel item;
   final int index;
   final int count;
@@ -349,12 +351,14 @@ class _FeaturedBanner extends StatelessWidget {
   });
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final strings = context.localized;
     final material = MaterialLocalizations.of(context);
     final theme = Theme.of(context);
     final size = MediaQuery.sizeOf(context);
-    final reduceMotion = MediaQuery.disableAnimationsOf(context);
+    final pixelRatio = MediaQuery.devicePixelRatioOf(context);
+    final lowResource = ref.watch(lowResourceModeProvider);
+    final reduceMotion = MediaQuery.disableAnimationsOf(context) || lowResource;
     final original = switch (item) {
       MovieModel(:final originalTitle) || SeriesModel(:final originalTitle) => originalTitle.trim(),
       _ => '',
@@ -450,7 +454,13 @@ class _FeaturedBanner extends StatelessWidget {
                   key: ValueKey(item.id),
                   image: item.tvPosterLarge,
                   alignment: const Alignment(0.20, -0.12),
-                  decodeHeight: (size.height * MediaQuery.devicePixelRatioOf(context)).clamp(520, 1080).round(),
+                  decodeHeight: lowResource ? null : (size.height * pixelRatio).clamp(520, 1080).round(),
+                  maxImageSize: lowResource
+                      ? ImageRequestSize(
+                          width: (size.width * pixelRatio).clamp(1, 1280).round(),
+                          height: (size.height * pixelRatio).clamp(1, 720).round(),
+                        )
+                      : null,
                   frameBuilder: reduceMotion ? (_, child, _, _) => child : null,
                   imageErrorBuilder: (_, _, _) => const SizedBox.shrink(),
                 ),

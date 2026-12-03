@@ -6,19 +6,23 @@ import 'package:fladder/routes/auto_router.gr.dart';
 import 'package:fladder/jellyfin/jellyfin_open_api.swagger.dart' as dto;
 import 'package:fladder/localization_delegates.dart';
 import 'package:fladder/models/item_base_model.dart';
+import 'package:fladder/models/items/images_models.dart';
 import 'package:fladder/models/items/movie_model.dart';
 import 'package:fladder/models/settings/home_settings_model.dart';
+import 'package:fladder/providers/low_resource_provider.dart';
 import 'package:fladder/providers/settings/home_settings_provider.dart';
 import 'package:fladder/screens/dashboard/home_banner_widget.dart';
 import 'package:fladder/screens/shared/media/tv_slider_banner.dart';
 import 'package:fladder/util/adaptive_layout/adaptive_layout.dart';
 import 'package:fladder/util/adaptive_layout/adaptive_layout_model.dart';
 import 'package:fladder/util/focus_provider.dart';
+import 'package:fladder/util/image_sizing.dart';
 import 'package:fladder/util/poster_defaults.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:transparent_image/transparent_image.dart';
 
 MovieModel movie(String id, {double progress = 0}) => MovieModel.fromBaseDto(
   dto.BaseItemDto(
@@ -34,6 +38,22 @@ MovieModel movie(String id, {double progress = 0}) => MovieModel.fromBaseDto(
 
 const zhHant = Locale.fromSubtags(languageCode: 'zh', scriptCode: 'Hant');
 
+class _FeaturedArtwork extends ImageData {
+  _FeaturedArtwork() : super(key: 'test-featured-art');
+
+  @override
+  final imageProvider = MemoryImage(kTransparentImage);
+  String? requestedSize;
+  BoxFit? requestedFit;
+
+  @override
+  ImageProvider sizedImageProvider(ImageRequestSize size, BoxFit fit) {
+    requestedSize = size.cacheSuffix;
+    requestedFit = fit;
+    return imageProvider;
+  }
+}
+
 Future<void> mount(
   WidgetTester tester,
   List<ItemBaseModel> items, {
@@ -42,9 +62,11 @@ Future<void> mount(
   double textScale = 1,
   bool denyPlayback = false,
   bool disableAnimations = true,
+  bool lowResource = false,
+  Size physicalSize = const Size(960, 540),
 }) async {
   tester.view.devicePixelRatio = 1;
-  tester.view.physicalSize = const Size(960, 540);
+  tester.view.physicalSize = physicalSize;
   final home = Builder(
     builder: (context) => MediaQuery(
       data: MediaQuery.of(context).copyWith(
@@ -105,6 +127,7 @@ Future<void> mount(
     ProviderScope(
       overrides: [
         modernTvInterfaceProvider.overrideWithValue(modern),
+        lowResourceModeProvider.overrideWithValue(lowResource),
         homeSettingsProvider.overrideWith(
           (ref) => HomeSettingsNotifier(ref)..initialize(HomeSettingsModel(homeBanner: HomeBanner.tvSliderBanner)),
         ),
@@ -143,6 +166,34 @@ Future<void> mount(
 }
 
 void main() {
+  testWidgets('low resource TV bounds featured artwork downloads and skips both fades', (tester) async {
+    addTearDown(tester.view.reset);
+    final artwork = _FeaturedArtwork();
+    final featured = movie('A').copyWith(images: ImagesData(backDrop: [artwork]));
+    await mount(
+      tester,
+      [featured],
+      disableAnimations: false,
+      lowResource: true,
+      physicalSize: const Size(1920, 1080),
+    );
+
+    final hero = find.byKey(const ValueKey('A'));
+    final switcher = find.ancestor(of: hero, matching: find.byType(AnimatedSwitcher));
+    final image = tester.widget<Image>(find.descendant(of: hero, matching: find.byType(Image)));
+    expect(artwork.requestedSize, '1280x720');
+    expect(artwork.requestedFit, BoxFit.contain);
+    expect(image.fit, BoxFit.cover);
+    expect(
+      image.image,
+      isA<ResizeImage>().having((provider) => provider.width, 'width', 1280)
+        .having((provider) => provider.height, 'height', 720),
+    );
+    expect(image.opacity, isNull);
+    expect(tester.widget<AnimatedSwitcher>(switcher).duration, Duration.zero);
+    expect(tester.takeException(), isNull);
+  });
+
   for (final canPlay in [true, false]) {
     final action = canPlay ? 'play' : 'details';
     testWidgets('returning to $action from a scrolled row restores the full featured artwork', (tester) async {

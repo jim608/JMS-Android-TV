@@ -21,6 +21,7 @@ class FladderImage extends ConsumerStatefulWidget {
   final bool disableBlur;
   final bool blurOnly;
   final int? decodeHeight;
+  final ImageRequestSize? maxImageSize;
   final bool cachedImage;
   const FladderImage({
     required this.image,
@@ -34,6 +35,7 @@ class FladderImage extends ConsumerStatefulWidget {
     this.disableBlur = false,
     this.blurOnly = false,
     this.decodeHeight,
+    this.maxImageSize,
     this.cachedImage = true,
     super.key,
   });
@@ -83,6 +85,15 @@ class _FladderImageState extends ConsumerState<FladderImage> with SingleTickerPr
 
   ImageProvider _imageProvider(ImageData image, BoxConstraints constraints) {
     if (!widget.cachedImage) return image.nonCachedImageProvider;
+    final maxImageSize = widget.maxImageSize;
+    if (maxImageSize != null && !maxImageSize.isEmpty) {
+      return ResizeImage(
+        image.sizedImageProvider(maxImageSize, BoxFit.contain),
+        policy: ResizeImagePolicy.fit,
+        width: maxImageSize.width,
+        height: maxImageSize.height,
+      );
+    }
     final decodeHeight = widget.decodeHeight;
     if (decodeHeight != null) {
       return ResizeImage(image.imageProvider, policy: ResizeImagePolicy.fit, height: decodeHeight);
