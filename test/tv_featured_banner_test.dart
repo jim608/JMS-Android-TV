@@ -166,6 +166,21 @@ Future<void> mount(
 }
 
 void main() {
+  testWidgets('cinematic TV hero follows the reference proportions', (tester) async {
+    addTearDown(tester.view.reset);
+    const display = Size(1600, 900);
+    await mount(tester, [movie('A')], physicalSize: display);
+
+    final art = tester.getRect(find.byKey(const ValueKey('A')));
+    final title = find.text('電影 A');
+    expect(art.height, closeTo(display.height * 0.618, 0.01));
+    expect(tester.getTopLeft(title).dx, closeTo(display.width * 0.051, 0.01));
+    expect(tester.widget<Text>(title).style?.fontSize, closeTo(display.width * 0.0645, 0.01));
+    expect(tester.widget<Text>(title).style?.fontFamily, 'serif');
+    expect(find.textContaining('2026  ·  電影'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('low resource TV bounds featured artwork downloads and skips both fades', (tester) async {
     addTearDown(tester.view.reset);
     final artwork = _FeaturedArtwork();

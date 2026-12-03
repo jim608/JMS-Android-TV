@@ -14,56 +14,80 @@ import 'package:fladder/util/localization_helper.dart';
 import 'package:fladder/util/theme_extensions.dart';
 
 class SettingsUserIcon extends ConsumerWidget {
-  const SettingsUserIcon({super.key});
+  const SettingsUserIcon({this.television = false, super.key});
+
+  final bool television;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final size = 24.0;
+    final size = television ? 14.0 : 24.0;
     final user = ref.watch(userProvider);
     final hasNewUpdate = ref.watch(hasNewUpdateProvider);
+    void openSettings() {
+      context.router.push(
+        AdaptiveLayout.layoutModeOf(context) == LayoutMode.single
+            ? const SettingsRoute()
+            : const ClientSettingsRoute(),
+      );
+    }
+
+    void lock() => context.router.push(const LockRoute());
+
+    final icon = Stack(
+      alignment: Alignment.bottomRight,
+      children: [
+        if (television && user == null)
+          const Center(child: Icon(Icons.person_outline_rounded))
+        else
+          UserIcon(user: user, cornerRadius: television ? 24 : 8),
+        if (hasNewUpdate)
+          Transform.translate(
+            offset: Offset(size / 4, size / 4),
+            child: Container(
+              width: size,
+              height: size,
+              decoration: BoxDecoration(
+                color: context.colors.surface,
+                shape: BoxShape.circle,
+              ),
+              child: Padding(
+                padding: const EdgeInsets.all(2),
+                child: FittedBox(
+                  child: Icon(
+                    IconsaxPlusBold.information,
+                    color: context.colors.primary,
+                  ),
+                ),
+              ),
+            ),
+          ),
+      ],
+    );
+
     return Tooltip(
       message: context.localized.settings,
       waitDuration: const Duration(seconds: 1),
-      child: FlatButton(
-        onLongPress: () => context.router.push(const LockRoute()),
-        onTap: () {
-          if (AdaptiveLayout.layoutModeOf(context) == LayoutMode.single) {
-            context.router.push(const SettingsRoute());
-          } else {
-            context.router.push(const ClientSettingsRoute());
-          }
-        },
-        child: Stack(
-          alignment: Alignment.bottomRight,
-          children: [
-            UserIcon(
-              user: user,
-              cornerRadius: 8,
-            ),
-            if (hasNewUpdate)
-              Transform.translate(
-                offset: Offset(size / 4, size / 4),
-                child: Container(
-                  width: size,
-                  height: size,
-                  decoration: BoxDecoration(
-                    color: context.colors.surface,
-                    shape: BoxShape.circle,
-                  ),
-                  child: Padding(
-                    padding: const EdgeInsets.all(2),
-                    child: FittedBox(
-                      child: Icon(
-                        IconsaxPlusBold.information,
-                        color: context.colors.primary,
-                      ),
-                    ),
-                  ),
-                ),
-              )
-          ],
-        ),
-      ),
+      child: television
+          ? OutlinedButton(
+              key: const ValueKey('tv-account-avatar'),
+              onPressed: openSettings,
+              onLongPress: lock,
+              style: OutlinedButton.styleFrom(
+                fixedSize: const Size.square(44),
+                minimumSize: const Size.square(44),
+                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                padding: const EdgeInsets.all(4),
+                shape: const CircleBorder(),
+                backgroundColor: const Color(0xB5192122),
+                foregroundColor: Colors.white,
+              ).copyWith(
+                side: WidgetStateProperty.resolveWith((states) => states.contains(WidgetState.focused)
+                    ? const BorderSide(color: Colors.white, width: 2)
+                    : const BorderSide(color: Color(0x47FFFFFF))),
+              ),
+              child: SizedBox.square(dimension: 34, child: HeroMode(enabled: false, child: icon)),
+            )
+          : FlatButton(onLongPress: lock, onTap: openSettings, child: icon),
     );
   }
 }

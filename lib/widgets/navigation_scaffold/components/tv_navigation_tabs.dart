@@ -52,13 +52,15 @@ class TvNavigationTabs extends StatelessWidget {
             ),
             shape: const WidgetStatePropertyAll(StadiumBorder()),
             backgroundColor: WidgetStateProperty.resolveWith((states) {
-              if (states.contains(WidgetState.focused)) return Colors.white;
-              return selected ? const Color(0xFF34403F) : Colors.transparent;
+              if (states.contains(WidgetState.focused)) return const Color(0xFFF5F7F7);
+              return selected ? const Color(0x29E1EEEB) : Colors.transparent;
             }),
             foregroundColor: WidgetStateProperty.resolveWith(
               (states) => states.contains(WidgetState.focused)
                   ? const Color(0xFF14201E)
-                  : Colors.white,
+                  : selected
+                      ? Colors.white
+                      : const Color(0xFFD5DCD9),
             ),
             overlayColor: const WidgetStatePropertyAll(Colors.white12),
             textStyle: WidgetStatePropertyAll(
@@ -73,11 +75,9 @@ class TvNavigationTabs extends StatelessWidget {
     }
 
     return DecoratedBox(
-      decoration: ShapeDecoration(
-        color: const Color(0xEF131D1D),
-        shape: StadiumBorder(
-          side: BorderSide(color: Colors.white.withAlpha(48)),
-        ),
+      decoration: const ShapeDecoration(
+        color: Color(0xC910191A),
+        shape: StadiumBorder(side: BorderSide(color: Color(0x30E5FFF5))),
       ),
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),

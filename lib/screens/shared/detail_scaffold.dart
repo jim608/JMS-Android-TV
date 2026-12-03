@@ -14,6 +14,7 @@ import 'package:fladder/providers/sync_provider.dart';
 import 'package:fladder/providers/user_provider.dart';
 import 'package:fladder/providers/window_title_provider.dart';
 import 'package:fladder/routes/auto_router.gr.dart';
+import 'package:fladder/screens/shared/media/tv_slider_banner.dart';
 import 'package:fladder/screens/syncing/sync_button.dart';
 import 'package:fladder/screens/syncing/sync_item_details.dart';
 import 'package:fladder/shaders/fade_edges.dart';
@@ -183,14 +184,15 @@ class _DetailScaffoldState extends ConsumerState<DetailScaffold> {
     final topBarPadding = AdaptiveLayout.of(context).topBarHeight;
     final directionalSidePadding =
         EdgeInsetsDirectional.only(start: sideBarPadding);
-    final horizontalPadding = tvVideo ? size.width * .05 : 16.0;
+    final horizontalPadding = tvVideo ? TVSliderBanner.contentInset(size.width) : 16.0;
+    final outerPadding = tvVideo ? horizontalPadding : horizontalBasePadding;
     final contentPadding = EdgeInsets.only(
       left: isRtl
-          ? horizontalBasePadding
+          ? outerPadding
           : sideBarPadding + horizontalPadding + safeArea.left,
       right: isRtl
           ? sideBarPadding + horizontalPadding + safeArea.right
-          : horizontalBasePadding,
+          : outerPadding,
     );
     final topRowPadding = safeArea
         .add(directionalSidePadding.resolve(Directionality.of(context)))
@@ -213,7 +215,7 @@ class _DetailScaffoldState extends ConsumerState<DetailScaffold> {
         },
         refreshOnStart: true,
         child: (context) => Scaffold(
-          backgroundColor: Theme.of(context).colorScheme.surface,
+          backgroundColor: tvVideo ? TVSliderBanner.canvasColor : Theme.of(context).colorScheme.surface,
           extendBodyBehindAppBar: true,
           body: Stack(
             children: [
@@ -284,7 +286,8 @@ class _DetailScaffoldState extends ConsumerState<DetailScaffold> {
                               gradient: LinearGradient(
                                 begin: AlignmentDirectional.centerStart,
                                 end: AlignmentDirectional.centerEnd,
-                                colors: [Color(0xDC050A0B), Color(0x82050A0B), Colors.transparent],
+                                colors: [Color(0xF2050B0D), Color(0x8C050B0D), Colors.transparent],
+                                stops: [0, .38, .78],
                               ),
                             ),
                           ),
@@ -296,7 +299,10 @@ class _DetailScaffoldState extends ConsumerState<DetailScaffold> {
                           gradient: LinearGradient(
                             begin: Alignment.topCenter,
                             end: Alignment.bottomCenter,
-                            colors: widget.posterFillsContent
+                            stops: tvVideo ? const [0, .46, 1] : null,
+                            colors: tvVideo
+                                ? const [Color(0x55070A0B), Color(0x61030808), TVSliderBanner.canvasColor]
+                                : widget.posterFillsContent
                                 ? [
                                     Theme.of(context)
                                         .colorScheme
@@ -360,6 +366,12 @@ class _DetailScaffoldState extends ConsumerState<DetailScaffold> {
                 Padding(
                   padding: topRowPadding,
                   child: FilledButton.tonalIcon(
+                    style: FilledButton.styleFrom(
+                      foregroundColor: Colors.white,
+                      backgroundColor: const Color(0xB8263132),
+                      shape: const StadiumBorder(),
+                      side: const BorderSide(color: Color(0x4DDAE8DF)),
+                    ),
                     onPressed: () => context.router.popBack(),
                     icon: const BackButtonIcon(),
                     label: Text(MaterialLocalizations.of(context).backButtonTooltip),

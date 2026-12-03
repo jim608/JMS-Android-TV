@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 
 import 'package:auto_route/auto_route.dart';
@@ -199,7 +201,7 @@ class _TopNavigationBarState extends ConsumerState<TopNavigationBar> {
                     height: height,
                     alignment: Alignment.topCenter,
                     child: Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 12),
+                      padding: EdgeInsets.symmetric(horizontal: modernTv ? 0 : 12),
                       child: Padding(
                         padding: const EdgeInsets.only(top: 8),
                         child: modernTv ? _modernHeader(context) : Row(
@@ -307,10 +309,10 @@ class _TopNavigationBarState extends ConsumerState<TopNavigationBar> {
   Widget _modernHeader(BuildContext context) {
     final args = context.router.current.args;
     final selectedTab = args is LibrarySearchRouteArgs ? args.key : null;
-    final horizontalPadding = (MediaQuery.sizeOf(context).width * .035).clamp(
-      8.0,
-      52.0,
-    );
+    final width = MediaQuery.sizeOf(context).width;
+    final horizontalPadding = (width * .051).clamp(18.0, 140.0);
+    final brandWidth = (width * .064).clamp(72.0, 140.0);
+    final logoSize = brandWidth * 1024 / 655;
     final theme = Theme.of(context);
     final darkColors = theme.brightness == Brightness.dark
         ? theme.colorScheme
@@ -325,14 +327,14 @@ class _TopNavigationBarState extends ConsumerState<TopNavigationBar> {
         leading: Semantics(
           image: true,
           label: 'JMS',
-          child: const SizedBox(
-            width: 86,
+          child: SizedBox(
+            width: brandWidth,
             child: OverflowBox(
-              minWidth: 128,
-              maxWidth: 128,
-              minHeight: 128,
-              maxHeight: 128,
-              child: FladderIconOutlined(size: 128, color: Colors.white),
+              minWidth: logoSize,
+              maxWidth: logoSize,
+              minHeight: logoSize,
+              maxHeight: logoSize,
+              child: FladderIconOutlined(size: logoSize, color: Colors.white),
             ),
           ),
         ),
@@ -370,23 +372,20 @@ class _TopNavigationBarState extends ConsumerState<TopNavigationBar> {
             colorScheme: darkColors,
             iconTheme: theme.iconTheme.copyWith(color: darkColors.onSurface),
           ),
-          child: DecoratedBox(
-            decoration: const ShapeDecoration(
-              color: Color(0xDF152020),
-              shape: StadiumBorder(),
-            ),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                IconButton(
-                  tooltip: context.localized.search,
-                  icon: const Icon(IconsaxPlusLinear.search_normal_1),
-                  onPressed: () => context.router.push(LibrarySearchRoute()),
-                ),
-                _moreMenu(context),
-                _settingsButton(context),
-              ],
-            ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              IconButton(
+                tooltip: context.localized.search,
+                icon: const Icon(IconsaxPlusLinear.search_normal_1),
+                onPressed: () => context.router.push(LibrarySearchRoute()),
+              ),
+              _moreMenu(context),
+              const SizedBox(width: 8),
+              const _TvHeaderClock(),
+              const SizedBox(width: 12),
+              const SettingsUserIcon(television: true),
+            ],
           ),
         ),
       ),
@@ -428,6 +427,46 @@ class _TopNavigationBarState extends ConsumerState<TopNavigationBar> {
           child: const Icon(IconsaxPlusLinear.search_normal_1),
         );
   }
+}
+
+class _TvHeaderClock extends StatefulWidget {
+  const _TvHeaderClock();
+
+  @override
+  State<_TvHeaderClock> createState() => _TvHeaderClockState();
+}
+
+class _TvHeaderClockState extends State<_TvHeaderClock> {
+  late TimeOfDay _time;
+  late final Timer _timer;
+
+  @override
+  void initState() {
+    super.initState();
+    _time = TimeOfDay.now();
+    _timer = Timer.periodic(const Duration(seconds: 30), (_) {
+      final time = TimeOfDay.now();
+      if (time != _time) setState(() => _time = time);
+    });
+  }
+
+  @override
+  void dispose() {
+    _timer.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => Text(
+        MaterialLocalizations.of(context).formatTimeOfDay(_time, alwaysUse24HourFormat: true),
+        key: const ValueKey('tv-header-clock'),
+        style: Theme.of(context).textTheme.titleLarge?.copyWith(
+              color: const Color(0xFFF8FAF8),
+              fontWeight: FontWeight.w500,
+              fontFeatures: const [FontFeature.tabularFigures()],
+              shadows: const [Shadow(color: Colors.black87, blurRadius: 6)],
+            ),
+      );
 }
 
 void _focusTopBar() {

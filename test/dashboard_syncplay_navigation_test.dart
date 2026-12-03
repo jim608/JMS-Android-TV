@@ -266,6 +266,11 @@ void main() {
             ),
             NamedRouteDef(name: DetailsRoute.name, path: 'details', builder: (context, _) =>
               Center(child: TextButton(onPressed: () => context.router.maybePop(), child: const Text('Back to category')))),
+            NamedRouteDef(name: SettingsRoute.name, path: 'settings', builder: (_, _) => const Text('settings content')),
+            NamedRouteDef(
+                name: ClientSettingsRoute.name,
+                path: 'client-settings',
+                builder: (_, _) => const Text('settings content')),
           ],
         )
       else
@@ -425,6 +430,31 @@ void main() {
       expectFocused(label);
       expect(find.text(label == 'Home' ? 'dashboard content' : 'series'), findsOneWidget);
     }
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('modern TV account avatar stays visible and opens settings with the controller', (tester) async {
+    await dashboard(tester, modernTv: true, television: true, controller: true, size: const Size(960, 540));
+    final avatar = find.byKey(const ValueKey('tv-account-avatar'));
+    final clock = find.byKey(const ValueKey('tv-header-clock'));
+    final account = find.descendant(of: avatar, matching: find.byType(UserIcon));
+    expect(account, findsOneWidget);
+    expect(tester.widget<UserIcon>(account).user, _account);
+    expect(tester.getCenter(avatar).dx, greaterThan(tester.getCenter(clock).dx));
+    final avatarFocus = topBarNode.traversalDescendants
+        .singleWhere((node) => node.rect.contains(tester.getCenter(avatar)));
+    avatarFocus.requestFocus();
+    await tester.pump();
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowLeft);
+    await tester.pump();
+    expect(FocusManager.instance.primaryFocus, isNot(same(avatarFocus)));
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+    await tester.pump();
+    expect(FocusManager.instance.primaryFocus, same(avatarFocus));
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.pumpAndSettle();
+    expect(find.text('settings content'), findsOneWidget);
+    expect(account, findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
