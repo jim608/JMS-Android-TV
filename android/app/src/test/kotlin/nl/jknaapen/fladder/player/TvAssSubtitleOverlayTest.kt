@@ -17,8 +17,8 @@ class TvAssSubtitleOverlayTest {
     fun capsTheAssCanvasProportionallyAndKeepsSmallFrames() {
         val handler = AssHandler(AssRenderType.OVERLAY_CANVAS, tvAssRenderConfig)
         val uhd = handler.computeRenderSize(3840, 2160)
-        assertEquals(1280, uhd.width)
-        assertEquals(720, uhd.height)
+        assertEquals(1920, uhd.width)
+        assertEquals(1080, uhd.height)
         val small = handler.computeRenderSize(640, 360)
         assertEquals(640, small.width)
         assertEquals(360, small.height)

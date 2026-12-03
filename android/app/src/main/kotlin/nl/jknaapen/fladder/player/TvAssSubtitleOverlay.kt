@@ -23,7 +23,7 @@ import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
 import kotlin.concurrent.withLock
 
-internal val tvAssRenderConfig = AssHandlerConfig(maxRenderPixels = 1280 * 720)
+internal val tvAssRenderConfig = AssHandlerConfig(maxRenderPixels = 1920 * 1080)
 private const val ASS_FRAME_INTERVAL_MS = 42L
 
 @OptIn(UnstableApi::class)
