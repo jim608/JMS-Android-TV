@@ -181,6 +181,7 @@ void main() {
     bool television = false,
     bool controller = false,
     FocusNode? contentFocus,
+    FocusNode? favoriteCardFocus,
     bool signedIn = true,
     bool? classic,
     bool modernTv = false,
@@ -270,6 +271,7 @@ void main() {
               builder: (_, _) => TextButton(
                 autofocus: true,
                 onPressed: () {},
+                focusNode: favoriteCardFocus,
                 child: const Text('favorite card'),
               ),
             ),
@@ -443,7 +445,14 @@ void main() {
   });
 
   testWidgets('modern TV account avatar stays visible and opens settings with the controller', (tester) async {
-    await dashboard(tester, modernTv: true, television: true, controller: true, size: const Size(960, 540));
+    final favoriteCardFocus = FocusNode();
+    addTearDown(favoriteCardFocus.dispose);
+    await dashboard(tester,
+        modernTv: true,
+        television: true,
+        controller: true,
+        size: const Size(960, 540),
+        favoriteCardFocus: favoriteCardFocus);
     final avatar = find.byKey(const ValueKey('tv-account-avatar'));
     final clock = find.byKey(const ValueKey('tv-header-clock'));
     final account = find.descendant(of: avatar, matching: find.byType(UserIcon));
@@ -460,6 +469,8 @@ void main() {
       expect(topBarNode.hasFocus, isTrue, reason: 'Right step ${step + 1}');
     }
     expect(find.text('favorite card'), findsOneWidget);
+    favoriteCardFocus.requestFocus();
+    await tester.pump();
     expect(FocusManager.instance.primaryFocus, same(avatarFocus));
     await tester.sendKeyEvent(LogicalKeyboardKey.arrowLeft);
     await tester.pump();

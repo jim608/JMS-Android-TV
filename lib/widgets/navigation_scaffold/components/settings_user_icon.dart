@@ -14,9 +14,10 @@ import 'package:fladder/util/localization_helper.dart';
 import 'package:fladder/util/theme_extensions.dart';
 
 class SettingsUserIcon extends ConsumerWidget {
-  const SettingsUserIcon({this.television = false, super.key});
+  const SettingsUserIcon({this.television = false, this.onNavigate, super.key});
 
   final bool television;
+  final VoidCallback? onNavigate;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -24,6 +25,7 @@ class SettingsUserIcon extends ConsumerWidget {
     final user = ref.watch(userProvider);
     final hasNewUpdate = ref.watch(hasNewUpdateProvider);
     void openSettings() {
+      onNavigate?.call();
       context.router.push(
         AdaptiveLayout.layoutModeOf(context) == LayoutMode.single
             ? const SettingsRoute()
@@ -31,7 +33,10 @@ class SettingsUserIcon extends ConsumerWidget {
       );
     }
 
-    void lock() => context.router.push(const LockRoute());
+    void lock() {
+      onNavigate?.call();
+      context.router.push(const LockRoute());
+    }
 
     final icon = Stack(
       alignment: Alignment.bottomRight,

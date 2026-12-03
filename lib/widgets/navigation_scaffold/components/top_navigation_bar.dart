@@ -307,6 +307,8 @@ class _TopNavigationBarState extends ConsumerState<TopNavigationBar> {
   );
 
   Widget _modernHeader(BuildContext context) {
+    void releaseContentFocus() => _contentGate.descendantsAreFocusable = true;
+
     final args = context.router.current.args;
     final selectedTab = args is LibrarySearchRouteArgs ? args.key : null;
     final width = MediaQuery.sizeOf(context).width;
@@ -358,7 +360,7 @@ class _TopNavigationBarState extends ConsumerState<TopNavigationBar> {
           },
         ),
         trailing: Listener(
-          onPointerDown: (_) => _contentGate.descendantsAreFocusable = true,
+          onPointerDown: (_) => releaseContentFocus(),
           child: Theme(
             data: theme.copyWith(
               colorScheme: darkColors,
@@ -370,13 +372,16 @@ class _TopNavigationBarState extends ConsumerState<TopNavigationBar> {
                 IconButton(
                   tooltip: context.localized.search,
                   icon: const Icon(IconsaxPlusLinear.search_normal_1),
-                  onPressed: () => context.router.push(LibrarySearchRoute()),
+                  onPressed: () {
+                    releaseContentFocus();
+                    context.router.push(LibrarySearchRoute());
+                  },
                 ),
-                _moreMenu(context),
+                _moreMenu(context, onSelected: releaseContentFocus),
                 const SizedBox(width: 8),
                 const _TvHeaderClock(),
                 const SizedBox(width: 12),
-                const SettingsUserIcon(television: true),
+                SettingsUserIcon(television: true, onNavigate: releaseContentFocus),
               ],
             ),
           ),
@@ -385,7 +390,7 @@ class _TopNavigationBarState extends ConsumerState<TopNavigationBar> {
     );
   }
 
-  Widget _moreMenu(BuildContext context) {
+  Widget _moreMenu(BuildContext context, {required VoidCallback onSelected}) {
     final signedIn = ref.watch(userProvider.select((account) => account != null));
     final destination = widget.currentIndex < 0 ? null : widget.destinations.elementAtOrNull(widget.currentIndex);
     final contextualAction = destination?.floatingActionButton;
@@ -393,7 +398,10 @@ class _TopNavigationBarState extends ConsumerState<TopNavigationBar> {
       builder: (menuContext, openRoom) => PopupMenuButton<VoidCallback>(
         tooltip: context.localized.moreOptions,
         icon: Icon(Icons.more_horiz, color: Theme.of(menuContext).colorScheme.onSurface),
-        onSelected: (action) => action(),
+        onSelected: (action) {
+          onSelected();
+          action();
+        },
         itemBuilder: (_) => [
           for (final entry in widget.destinations)
             if (entry.route is! DashboardRoute && entry.route is! FavouritesRoute && entry.action != null)
@@ -549,8 +557,7 @@ class _TopBarTraversalPolicy extends ReadingOrderTraversalPolicy {
       requestFocusCallback(next);
       final context = next.context;
       final switchingTab = context?.findAncestorWidgetOfExactType<TvNavigationTabs>() != null;
-      // A pushed route normally claims focus. Keep lateral repeats on the tabs until the viewer moves down.
-      contentGate.descendantsAreFocusable = !switchingTab;
+      // Late-loading shelves can claim focus. Only Down or activating a header utility releases the gate.
       if (switchingTab) {
         context!.findAncestorWidgetOfExactType<TextButton>()?.onPressed?.call();
       }
