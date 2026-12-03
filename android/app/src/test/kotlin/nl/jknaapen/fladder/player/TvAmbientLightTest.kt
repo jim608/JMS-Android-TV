@@ -1,11 +1,33 @@
 package nl.jknaapen.fladder.player
 
 import org.junit.Assert.assertArrayEquals
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class TvAmbientLightTest {
+    @Test
+    fun capturesFollowMovingPlaybackWithAtMostOneCheckEvery300Milliseconds() {
+        val clock = TvAmbientCaptureClock()
+        assertTrue(clock.beginSample(now = 0, position = 1_000))
+        assertFalse(clock.beginSample(now = 299, position = 1_299))
+        assertEquals(1L, clock.delayMs(now = 299))
+        assertFalse(clock.beginSample(now = 300, position = 1_000))
+        assertEquals(300L, clock.delayMs(now = 300))
+        assertTrue(clock.beginSample(now = 600, position = 1_600))
+        assertTrue(clock.beginSample(now = 900, position = 400))
+    }
+
+    @Test
+    fun aSeekOrNewFrameCanResampleTheSamePositionWithoutBursting() {
+        val clock = TvAmbientCaptureClock()
+        assertTrue(clock.beginSample(now = 0, position = 1_000))
+        clock.invalidatePosition()
+        assertFalse(clock.beginSample(now = 50, position = 1_000))
+        assertTrue(clock.beginSample(now = 300, position = 1_000))
+    }
+
     @Test
     fun ambientOnlySamplesWhenTheActualSurfaceLeavesVisibleGutters() {
         assertTrue(hasAmbientGutter(1920, 1080, AmbientBounds(0, 130, 1920, 950)))

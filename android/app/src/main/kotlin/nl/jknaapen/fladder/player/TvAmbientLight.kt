@@ -30,7 +30,26 @@ import kotlinx.coroutines.withContext
 
 private const val SAMPLE_WIDTH = 24
 private const val SAMPLE_HEIGHT = 14
-private const val TV_AMBIENT_INTERVAL_MS = 4_000L
+private const val TV_AMBIENT_MIN_INTERVAL_MS = 300L
+
+internal class TvAmbientCaptureClock {
+    private var lastCheckAt = -TV_AMBIENT_MIN_INTERVAL_MS
+    private var lastPosition: Long? = null
+
+    fun delayMs(now: Long): Long = (lastCheckAt + TV_AMBIENT_MIN_INTERVAL_MS - now).coerceAtLeast(0)
+
+    fun beginSample(now: Long, position: Long): Boolean {
+        if (delayMs(now) > 0) return false
+        lastCheckAt = now
+        if (position == lastPosition) return false
+        lastPosition = position
+        return true
+    }
+
+    fun invalidatePosition() {
+        lastPosition = null
+    }
+}
 
 internal enum class AmbientEdge { TOP, BOTTOM, LEFT, RIGHT }
 
@@ -102,7 +121,7 @@ private class TvAmbientLight(
     private var palette: IntArray? = null
     private var brightness = 0f
     private var spread = 0f
-    private var lastCopy = -TV_AMBIENT_INTERVAL_MS
+    private val captureClock = TvAmbientCaptureClock()
     private var copying = false
     private var unavailable = false
     private var waitingForFrame = false
@@ -139,6 +158,7 @@ private class TvAmbientLight(
         source.removeOnLayoutChangeListener(layoutChange)
         removeCallbacks(scheduledCopy)
         scene++
+        captureClock.invalidatePosition()
         palette = null
         super.onDetachedFromWindow()
     }
@@ -150,8 +170,15 @@ private class TvAmbientLight(
 
     override fun onIsPlayingChanged(isPlaying: Boolean) = scheduleCapture()
 
+    override fun onPositionDiscontinuity(oldPosition: Player.PositionInfo, newPosition: Player.PositionInfo, reason: Int) {
+        scene++
+        captureClock.invalidatePosition()
+        scheduleCapture()
+    }
+
     override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
         scene++
+        captureClock.invalidatePosition()
         palette = null
         unavailable = false
         waitingForFrame = true
@@ -161,6 +188,7 @@ private class TvAmbientLight(
 
     override fun onRenderedFirstFrame() {
         scene++
+        captureClock.invalidatePosition()
         unavailable = false
         waitingForFrame = false
         scheduleCapture()
@@ -181,15 +209,17 @@ private class TvAmbientLight(
     private fun scheduleCapture() {
         removeCallbacks(scheduledCopy)
         if (shouldCapture()) {
-            val delay = (lastCopy + TV_AMBIENT_INTERVAL_MS - SystemClock.uptimeMillis()).coerceAtLeast(0)
-            postDelayed(scheduledCopy, delay)
+            postDelayed(scheduledCopy, captureClock.delayMs(SystemClock.uptimeMillis()))
         }
     }
 
     private fun capture() {
         if (!shouldCapture()) return
+        if (!captureClock.beginSample(SystemClock.uptimeMillis(), player.currentPosition)) {
+            scheduleCapture()
+            return
+        }
         copying = true
-        lastCopy = SystemClock.uptimeMillis()
         val capturedScene = scene
         val surface = source.holder.surface
         CoroutineScope(Dispatchers.Main.immediate).launch {
@@ -207,8 +237,10 @@ private class TvAmbientLight(
                 if (status == PixelCopy.ERROR_SOURCE_INVALID || status == PixelCopy.ERROR_DESTINATION_INVALID) {
                     unavailable = true
                 }
-                palette = colors
-                invalidate()
+                if (!palette.contentEquals(colors)) {
+                    palette = colors
+                    invalidate()
+                }
             }
             scheduleCapture()
         }

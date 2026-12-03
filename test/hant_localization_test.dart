@@ -31,6 +31,7 @@ void main() {
     expect(traditional.posterColorsTitle, '產生海報配色');
     expect(traditional.incognitoModeLocal, '無痕模式（個人資料）');
     expect(traditional.showInSideBar, '顯示於側邊欄');
+    expect(traditional.jmsTvAmbientLight, '同步環境光');
     expect(traditional.addedToQueue(2), '已將 2 首曲目加入播放佇列');
     expect(traditional.queueItemCount(3), '3 個項目');
     expect(traditional.personAge(28), '年齡：28');
