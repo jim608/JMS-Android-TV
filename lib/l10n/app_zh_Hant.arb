@@ -2171,6 +2171,6 @@
   },
   "deepLinkItemNotFound": "您儲存的帳號都無法開啟這個項目。",
   "lowResourceModeTitle": "低資源模式",
-  "lowResourceModeDesc": "減少快取與緩衝區用量，並停用耗用資源的視覺特效，以降低記憶體用量。選擇「自動」時，記憶體為 3 GB 或以下的裝置會啟用此模式。",
+  "lowResourceModeDesc": "減少快取與緩衝區用量，並停用耗用資源的視覺特效。啟用此模式時，電視版預設的視訊轉碼上限為 10 Mbps。選擇「自動」時，記憶體為 3 GB 或以下的裝置會啟用此模式。",
   "lowResourceModeAuto": "自動"
 }

@@ -35,6 +35,44 @@ SubStreamModel _track(
 });
 
 void main() {
+  test('low-resource TV bounds default video transcodes without limiting direct playback', () {
+    final tv = defaultProfile(PlayerOptions.nativePlayer);
+    final limited = playbackDeviceProfile(
+      profile: tv,
+      player: PlayerOptions.nativePlayer,
+      liveTv: false,
+      lowResourceTv: true,
+    )!;
+
+    expect(limited.maxStreamingBitrate, tv.maxStreamingBitrate);
+    expect(limited.directPlayProfiles, tv.directPlayProfiles);
+    expect(limited.subtitleProfiles, tv.subtitleProfiles);
+    final condition = limited.transcodingProfiles!.single.conditions!.single;
+    expect(condition.property, ProfileConditionValue.videobitrate);
+    expect(condition.condition, ProfileConditionType.lessthanequal);
+    expect(condition.value, '10000000');
+
+    for (final (player, liveTv, lowResourceTv, requestedBitrate) in [
+      (PlayerOptions.nativePlayer, false, false, null),
+      (PlayerOptions.nativePlayer, true, true, null),
+      (PlayerOptions.nativePlayer, false, true, 0),
+      (PlayerOptions.nativePlayer, false, true, 20000000),
+      (PlayerOptions.libMPV, false, true, null),
+    ]) {
+      final profile = defaultProfile(player);
+      expect(
+        playbackDeviceProfile(
+          profile: profile,
+          player: player,
+          liveTv: liveTv,
+          lowResourceTv: lowResourceTv,
+          requestedBitrate: requestedBitrate,
+        ),
+        same(profile),
+      );
+    }
+  });
+
   test(
     'native negotiates styled and plain text sidecars and burns bitmap formats',
     () {

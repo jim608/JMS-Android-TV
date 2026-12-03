@@ -16,8 +16,24 @@ DeviceProfile? playbackDeviceProfile({
   required DeviceProfile profile,
   required PlayerOptions player,
   required bool liveTv,
-}) =>
-    liveTv && player != PlayerOptions.nativePlayer ? null : profile;
+  bool lowResourceTv = false,
+  int? requestedBitrate,
+}) {
+  if (liveTv) return player == PlayerOptions.nativePlayer ? profile : null;
+  if (player != PlayerOptions.nativePlayer || !lowResourceTv || requestedBitrate != null) return profile;
+
+  return profile.copyWith(transcodingProfiles: profile.transcodingProfiles?.map((transcode) {
+    if (transcode.type != DlnaProfileType.video || transcode.protocol != MediaStreamProtocol.hls) return transcode;
+    return transcode.copyWith(conditions: [
+      ...?transcode.conditions,
+      const ProfileCondition(
+        condition: ProfileConditionType.lessthanequal,
+        property: ProfileConditionValue.videobitrate,
+        value: '10000000',
+      ),
+    ]);
+  }).toList());
+}
 
 DeviceProfile defaultProfile(PlayerOptions player) => kIsWeb
     ? webProfile

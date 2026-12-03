@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:chopper/chopper.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/legacy.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -20,12 +21,14 @@ import 'package:fladder/models/items/trick_play_model.dart';
 import 'package:fladder/models/playback/direct_playback_model.dart';
 import 'package:fladder/models/playback/playback_model.dart';
 import 'package:fladder/models/playback/transcode_playback_model.dart';
+import 'package:fladder/models/settings/arguments_model.dart';
 import 'package:fladder/models/settings/video_player_settings.dart';
 import 'package:fladder/models/syncing/sync_item.dart';
 import 'package:fladder/models/syncing/sync_settings_model.dart';
-import 'package:fladder/profiles/default_profile.dart';
 import 'package:fladder/providers/api_provider.dart';
+import 'package:fladder/providers/arguments_provider.dart';
 import 'package:fladder/providers/connectivity_provider.dart' as connectivity;
+import 'package:fladder/providers/low_resource_provider.dart';
 import 'package:fladder/providers/service_provider.dart';
 import 'package:fladder/providers/settings/video_player_settings_provider.dart';
 import 'package:fladder/providers/sync_provider.dart';
@@ -163,7 +166,7 @@ class _ReloadWrapper extends MediaControlsWrapper {
 
 class _Wrapper extends Fake implements MediaControlsWrapper {
   @override
-  PlayerOptions get backend => PlayerOptions.libMPV;
+  PlayerOptions backend = PlayerOptions.libMPV;
   @override
   bool? get nativePlayWhenReady => null;
   @override
@@ -247,7 +250,7 @@ void main() {
           VideoPlayerSettingsProviderNotifier(ref)..applyRestoredSettings(
             VideoPlayerSettingsModel(playerOptions: PlayerOptions.libMPV),
           )),
-      videoProfileProvider.overrideWith((ref) => defaultProfile(PlayerOptions.libMPV)),
+      lowResourceModeProvider.overrideWithValue(true),
       videoPlayerProvider.overrideWith((ref) => _Loader(ref, wrapper)),
       mediaPlaybackProvider.overrideWith((ref) => MediaPlaybackModel(
         position: const Duration(seconds: 5), playing: true)),
@@ -432,6 +435,31 @@ void main() {
     expect(loader.ownership!(), isTrue);
     container.read(playBackModel.notifier).state = authorized.copyWith();
     expect(loader.ownership!(), isFalse);
+  });
+
+  test('initial TV playback and subtitle reload use the same transcode-only limit', () async {
+    final previousPlatform = debugDefaultTargetPlatformOverride;
+    final previousLeanBack = leanBackMode;
+    debugDefaultTargetPlatformOverride = TargetPlatform.android;
+    leanBackMode = true;
+    addTearDown(() {
+      debugDefaultTargetPlatformOverride = previousPlatform;
+      leanBackMode = previousLeanBack;
+    });
+    container.read(argumentsStateProvider.notifier).state = ArgumentsModel(leanBackMode: true);
+    wrapper.backend = PlayerOptions.nativePlayer;
+    api.sources = [source('B', 'Hant', transcode: true)];
+
+    final model = (await initial())!;
+    container.read(playBackModel.notifier).state = model;
+    await helper.shouldReload(model);
+
+    expect(api.requests, hasLength(2));
+    for (final request in api.requests) {
+      expect(request.enableDirectPlay, isTrue);
+      expect(request.maxStreamingBitrate, isNull);
+      expect(request.deviceProfile!.transcodingProfiles!.single.conditions!.single.value, '10000000');
+    }
   });
 
   test('transcode subtitle reload opens after the internal stop clears the old model', () async {

@@ -2350,7 +2350,7 @@
     "subtitleOffsetForward": "字幕前移",
     "subtitleOffset": "字幕偏移",
     "lowResourceModeTitle": "低资源模式",
-    "lowResourceModeDesc": "通过降低缓存与缓冲区并关闭复杂的视觉特效，在内存（RAM）有限的设备上减少内存占用。对于内存（RAM）在 3 GB 及以下的设备，此功能会自动启用。",
+    "lowResourceModeDesc": "减少缓存和缓冲区用量，并关闭占用资源的视觉特效。启用此模式时，电视版默认的视频转码上限为 10 Mbps。选择“自动”时，内存在 3 GB 及以下的设备会启用此模式。",
     "lowResourceModeAuto": "自动",
     "appLockPattern": "图案",
     "enterPin": "输入 PIN 码",

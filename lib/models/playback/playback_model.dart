@@ -33,8 +33,10 @@ import 'package:fladder/models/syncing/sync_item.dart';
 import 'package:fladder/models/video_stream_model.dart';
 import 'package:fladder/profiles/default_profile.dart';
 import 'package:fladder/providers/api_provider.dart';
+import 'package:fladder/providers/arguments_provider.dart';
 import 'package:fladder/providers/connectivity_provider.dart';
 import 'package:fladder/providers/captured_playback_reporting_provider.dart';
+import 'package:fladder/providers/low_resource_provider.dart';
 import 'package:fladder/providers/primary_subtitle_selection_provider.dart';
 import 'package:fladder/providers/service_provider.dart';
 import 'package:fladder/providers/settings/video_player_settings_provider.dart';
@@ -357,6 +359,17 @@ String? _reportingPlaylistItemId(PlaybackInfoResponse? info) {
 }
 
 class PlaybackModelHelper {
+  DeviceProfile? _playbackProfile(PlayerOptions player, {required bool liveTv, int? requestedBitrate}) =>
+      playbackDeviceProfile(
+        profile: ref.read(videoProfileProvider),
+        player: player,
+        liveTv: liveTv,
+        lowResourceTv: !liveTv && player == PlayerOptions.nativePlayer &&
+            ref.read(argumentsStateProvider).leanBackMode &&
+            ref.read(lowResourceModeProvider),
+        requestedBitrate: requestedBitrate,
+      );
+
   const PlaybackModelHelper({required this.ref, this.captureReporting});
 
   final Ref ref;
@@ -777,10 +790,10 @@ class PlaybackModelHelper {
         subtitleStreamIndex: subStreamIndex,
         enableTranscoding: true,
         autoOpenLiveStream: true,
-        deviceProfile: playbackDeviceProfile(
-          profile: ref.read(videoProfileProvider),
-          player: videoPlayerSettings.wantedPlayer,
+        deviceProfile: _playbackProfile(
+          videoPlayerSettings.wantedPlayer,
           liveTv: type == PlaybackType.tv,
+          requestedBitrate: requestedBitrate,
         ),
         userId: userId,
         enableDirectPlay: type != PlaybackType.transcode,
@@ -1117,6 +1130,7 @@ class PlaybackModelHelper {
         playbackModel.mediaStreams?.defaultSubStreamIndex);
 
     if (!stillOwnsPlayback()) return;
+    final requestedBitrate = playbackModel.bitRateOptions.enabledFirst.entries.firstOrNull?.key.bitRate;
     final playbackRequest = PlaybackInfoDto(
       startTimeTicks: currentPosition.toRuntimeTicks,
       audioStreamIndex: audioIndex,
@@ -1128,10 +1142,15 @@ class PlaybackModelHelper {
           ? playbackModel.subStreams?.firstWhereOrNull((stream) => stream.index == subIndex)?.isBitmapSubtitle == true
           : null,
       autoOpenLiveStream: true,
-      deviceProfile: ref.read(videoProfileProvider),
+      deviceProfile: playbackModel is TvPlaybackModel
+          ? ref.read(videoProfileProvider)
+          : _playbackProfile(
+              ownerPlayer.backend ?? ref.read(videoPlayerSettingsProvider).wantedPlayer,
+              liveTv: false,
+              requestedBitrate: requestedBitrate,
+            ),
       userId: userId,
-      maxStreamingBitrate: playbackModel
-          .bitRateOptions.enabledFirst.entries.firstOrNull?.key.bitRate,
+      maxStreamingBitrate: requestedBitrate,
       mediaSourceId: playbackModel.mediaStreams?.currentVersionStream?.id,
     );
     final Response<PlaybackInfoResponse>? response = reportingCapture == null
