@@ -172,8 +172,13 @@ abstract class BaseAppWrapperState<T extends BaseAppWrapper> extends ConsumerSta
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
+    final signedIn = ref.read(userProvider) != null;
+    final television = ref.read(argumentsStateProvider).leanBackMode;
+    if (television && signedIn && state == AppLifecycleState.resumed) {
+      ref.read(connectivityStatusProvider.notifier).checkConnectivity(immediate: true);
+    }
     final ignoreLifeCycle = ref.read(lockScreenActiveProvider) ||
-        ref.read(userProvider) == null ||
+        !signedIn ||
         ref.read(videoPlayerProvider).lastState?.playing == true ||
         nativeActivityStarted;
 
@@ -185,7 +190,7 @@ abstract class BaseAppWrapperState<T extends BaseAppWrapper> extends ConsumerSta
 
     switch (state) {
       case AppLifecycleState.resumed:
-        ref.read(connectivityStatusProvider.notifier).checkConnectivity();
+        if (!television) ref.read(connectivityStatusProvider.notifier).checkConnectivity();
         if (_hidden) {
           _enableTimeOut();
           _hidden = false;

@@ -11,7 +11,9 @@ import 'package:fladder/background/update_notifications_worker.dart';
 import 'package:fladder/models/account_model.dart';
 import 'package:fladder/models/credentials_model.dart';
 import 'package:fladder/models/login_screen_model.dart';
+import 'package:fladder/models/settings/arguments_model.dart';
 import 'package:fladder/providers/api_provider.dart';
+import 'package:fladder/providers/arguments_provider.dart';
 import 'package:fladder/providers/auth_provider.dart';
 import 'package:fladder/providers/connectivity_provider.dart';
 import 'package:fladder/providers/shared_provider.dart';
@@ -55,10 +57,11 @@ class _TestAuth extends AuthNotifier {
   }
 }
 
-ProviderContainer _container(AccountModel? account, {String? loginUrl}) {
+ProviderContainer _container(AccountModel? account, {String? loginUrl, bool television = false}) {
   final container = ProviderContainer(overrides: [
     userProvider.overrideWith(() => _TestUser(account)),
     authProvider.overrideWith((ref) => _TestAuth(ref, loginUrl)),
+    argumentsStateProvider.overrideWith((ref) => ArgumentsModel(leanBackMode: television)),
   ]);
   addTearDown(container.dispose);
   return container;
@@ -155,6 +158,77 @@ void main() {
                   ? http.Response('', 503)
                   : http.Response('{"Id":"synthetic-server"}', 200);
             }));
+  });
+
+  test('TV retries a transient primary failure when returning to the foreground', () async {
+    final requests = <Uri>[];
+    var failNext = false;
+    await http.runWithClient(() async {
+      final container = _container(_account(), television: true);
+      final notifier = container.read(connectivityStatusProvider.notifier);
+      await notifier.checkConnectivity(immediate: true);
+      await notifier.waitForProbe();
+      expect(container.read(connectivityStatusProvider), ConnectionState.wifi);
+
+      requests.clear();
+      failNext = true;
+      final observed = <ConnectionState>[];
+      final subscription = container.listen(connectivityStatusProvider, (_, next) => observed.add(next));
+      addTearDown(subscription.close);
+
+      await notifier.checkConnectivity(immediate: true);
+      await notifier.waitForProbe();
+      expect(requests, hasLength(2));
+      expect(requests.every((uri) => uri.host == 'media.example.invalid'), isTrue);
+      expect(observed, isNot(contains(ConnectionState.offline)));
+      expect(container.read(connectivityStatusProvider), ConnectionState.wifi);
+    }, () => MockClient((request) async {
+          requests.add(request.url);
+          if (failNext) {
+            failNext = false;
+            return http.Response('', 503);
+          }
+          return http.Response('{"Id":"synthetic-server"}', 200);
+        }));
+  });
+
+  test('TV checks the configured server when the network snapshot is temporarily empty', () async {
+    hardware = ['none'];
+    final requests = <Uri>[];
+    await http.runWithClient(() async {
+      final container = _container(_account(), television: true);
+      final notifier = container.read(connectivityStatusProvider.notifier);
+      await notifier.checkConnectivity(immediate: true);
+      await notifier.waitForProbe();
+      expect(requests, isNotEmpty);
+      expect(requests.every((uri) => uri.host == 'media.example.invalid'), isTrue);
+      expect(container.read(connectivityStatusProvider), ConnectionState.mobile);
+    }, () => MockClient((request) async {
+          requests.add(request.url);
+          return http.Response('{"Id":"synthetic-server"}', 200);
+        }));
+  });
+
+  test('TV stops after a bounded retry when the configured server stays unavailable', () async {
+    var requests = 0;
+    var unavailable = false;
+    await http.runWithClient(() async {
+      final container = _container(_account(), television: true);
+      final notifier = container.read(connectivityStatusProvider.notifier);
+      await notifier.checkConnectivity(immediate: true);
+      await notifier.waitForProbe();
+      unavailable = true;
+      requests = 0;
+      await notifier.checkConnectivity(immediate: true);
+      await notifier.waitForProbe();
+      expect(requests, 2);
+      expect(container.read(connectivityStatusProvider), ConnectionState.offline);
+    }, () => MockClient((_) async {
+          requests++;
+          return unavailable
+              ? http.Response('', 503)
+              : http.Response('{"Id":"synthetic-server"}', 200);
+        }));
   });
 
   test('primary changes trigger a new probe and retain mobile classification', () async {

@@ -10,6 +10,7 @@ import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 import 'package:fladder/jellyfin/jellyfin_open_api.swagger.dart';
 import 'package:fladder/providers/api_provider.dart';
+import 'package:fladder/providers/arguments_provider.dart';
 import 'package:fladder/providers/user_provider.dart';
 
 part 'connectivity_provider.g.dart';
@@ -179,8 +180,9 @@ class ConnectivityStatus extends _$ConnectivityStatus {
     final hardwareState = _parseHardwareState(results);
 
     if (hardwareState == ConnectionState.offline) {
-      if (!kIsWeb &&
-          defaultTargetPlatform == TargetPlatform.linux &&
+      final canProbeUnknownTransport = !kIsWeb &&
+          (defaultTargetPlatform == TargetPlatform.linux || ref.read(argumentsStateProvider).leanBackMode);
+      if (canProbeUnknownTransport &&
           (ref.read(userProvider)?.credentials.url.isNotEmpty ?? false)) {
         _handleBackendUnavailable();
         return;
@@ -224,9 +226,15 @@ class ConnectivityStatus extends _$ConnectivityStatus {
       final remoteUrl = user.credentials.url;
       if (remoteUrl.isNotEmpty) {
         _lastProbe = DateTime.now();
-        final checkServer = await fetchSystemInfoDynamic(
-          normalizeUrl(remoteUrl),
-        );
+        final baseUrl = normalizeUrl(remoteUrl);
+        var checkServer = await fetchSystemInfoDynamic(baseUrl);
+
+        if (checkServer == null && _probeId == id && ref.read(argumentsStateProvider).leanBackMode) {
+          // The resumed TV task can reach the server once its network route settles.
+          await Future<void>.delayed(const Duration(milliseconds: 350));
+          if (_probeId != id) return;
+          checkServer = await fetchSystemInfoDynamic(baseUrl);
+        }
 
         if (_probeId != id) return;
 
