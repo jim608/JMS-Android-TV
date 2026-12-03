@@ -1123,7 +1123,7 @@
         }
     },
     "television": "电视",
-    "exitFladderDesc": "您确定要关闭 JMS 吗？",
+    "exitFladderDesc": "是否要退出 JMS？",
     "quickConnectPostFailed": "无法获取快速连接代码",
     "quickConnectLoginUsingCode": "使用快速连接",
     "quickConnectEnterCodeDescription": "输入以下代码登录",

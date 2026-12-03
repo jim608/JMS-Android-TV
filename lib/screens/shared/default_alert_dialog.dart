@@ -13,8 +13,9 @@ Future<void> showDefaultAlertDialog(
   FutureOr Function(BuildContext context)? accept,
   String? acceptTitle,
   FutureOr Function(BuildContext context)? decline,
-  String declineTitle,
-) {
+  String declineTitle, {
+  bool autofocusDecline = false,
+}) {
   return showDialog(
     context: context,
     builder: (context) => AlertDialog(
@@ -24,7 +25,9 @@ Future<void> showDefaultAlertDialog(
         if (decline != null)
           Consumer(
             builder: (context, ref, child) => ElevatedButton(
-              autofocus: AdaptiveLayout.inputDeviceOf(context) == InputDevice.dPad,
+              autofocus:
+                  autofocusDecline ||
+                  AdaptiveLayout.inputDeviceOf(context) == InputDevice.dPad,
               onPressed: () => decline.call(context),
               child: Text(declineTitle),
             ),

@@ -1134,7 +1134,7 @@
         }
     },
     "television": "電視",
-    "exitFladderDesc": "你確定要關閉 JMS 嗎？",
+    "exitFladderDesc": "是否要退出 JMS？",
     "keyboardShortCuts": "按鍵快速鍵",
     "speedUp": "加速",
     "speedDown": "減速",

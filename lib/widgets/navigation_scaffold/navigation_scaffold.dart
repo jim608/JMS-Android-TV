@@ -1,4 +1,5 @@
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart' hide ConnectionState;
 
 import 'package:auto_route/auto_route.dart';
@@ -12,9 +13,11 @@ import 'package:fladder/providers/window_title_provider.dart';
 import 'package:fladder/routes/auto_router.dart';
 import 'package:fladder/screens/home_screen.dart';
 import 'package:fladder/screens/shared/animated_fade_size.dart';
+import 'package:fladder/screens/shared/default_alert_dialog.dart';
 import 'package:fladder/screens/shared/nested_bottom_appbar.dart';
 import 'package:fladder/screens/video_player/audio_player_full_screen.dart';
 import 'package:fladder/util/adaptive_layout/adaptive_layout.dart';
+import 'package:fladder/util/localization_helper.dart';
 import 'package:fladder/widgets/navigation_scaffold/components/destination_model.dart';
 import 'package:fladder/widgets/navigation_scaffold/components/drawer_back_gesture.dart';
 import 'package:fladder/widgets/navigation_scaffold/components/drawer_peek.dart';
@@ -47,6 +50,7 @@ class NavigationScaffold extends ConsumerStatefulWidget {
 
 class _NavigationScaffoldState extends ConsumerState<NavigationScaffold> {
   final GlobalKey<ScaffoldState> _key = GlobalKey();
+  bool _exitConfirmationOpen = false;
 
   int get currentIndex =>
       widget.destinations.indexWhere((element) => element.route?.routeName == widget.currentRouteName);
@@ -72,6 +76,28 @@ class _NavigationScaffoldState extends ConsumerState<NavigationScaffold> {
           ref.read(windowTitleProvider.notifier).clearStack();
         }
       });
+    }
+  }
+
+  Future<void> _confirmExit() async {
+    if (_exitConfirmationOpen) return;
+    _exitConfirmationOpen = true;
+    try {
+      await showDefaultAlertDialog(
+        context,
+        context.localized.exitFladderDesc,
+        null,
+        (dialogContext) {
+          Navigator.of(dialogContext).pop();
+          return SystemNavigator.pop();
+        },
+        context.localized.exit,
+        (dialogContext) => Navigator.of(dialogContext).pop(),
+        context.localized.cancel,
+        autofocusDecline: true,
+      );
+    } finally {
+      _exitConfirmationOpen = false;
     }
   }
 
@@ -198,14 +224,24 @@ class _NavigationScaffoldState extends ConsumerState<NavigationScaffold> {
           )
         : const SizedBox.shrink();
 
+    final confirmExitOnBack = !kIsWeb &&
+        defaultTargetPlatform == TargetPlatform.android &&
+        AdaptiveLayout.viewSizeOf(context) == ViewSize.television &&
+        currentIndex == 0;
     return PopScope(
-      canPop: !showAudioOverlay && currentIndex == 0,
+      canPop: !showAudioOverlay && currentIndex == 0 && !confirmExitOnBack,
       onPopInvokedWithResult: (didPop, result) {
         if (didPop) return;
         if (showAudioOverlay) {
           return;
         }
-        if (currentIndex != 0) {
+        if (confirmExitOnBack) {
+          if (_key.currentState?.isDrawerOpen == true) {
+            _key.currentState?.closeDrawer();
+          } else {
+            _confirmExit();
+          }
+        } else if (currentIndex != 0) {
           widget.destinations.first.action!();
         }
       },

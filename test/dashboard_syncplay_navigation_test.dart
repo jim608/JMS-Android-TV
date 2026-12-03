@@ -503,6 +503,55 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('Android TV home Back asks to exit and defaults to Cancel', (tester) async {
+    final messenger = tester.binding.defaultBinaryMessenger;
+    var exits = 0;
+    messenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
+      if (call.method == 'SystemNavigator.pop') exits++;
+      return null;
+    });
+    addTearDown(() => messenger.setMockMethodCallHandler(SystemChannels.platform, null));
+
+    final contentFocus = FocusNode();
+    addTearDown(contentFocus.dispose);
+    await dashboard(
+      tester,
+      modernTv: true,
+      television: true,
+      controller: true,
+      size: const Size(960, 540),
+      contentFocus: contentFocus,
+      locale: const Locale.fromSubtags(languageCode: 'zh', scriptCode: 'Hant'),
+    );
+    contentFocus.requestFocus();
+    await tester.pump();
+    exits = 0;
+
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    final dialog = find.byType(AlertDialog);
+    final cancel = find.descendant(of: dialog, matching: find.byType(ElevatedButton)).first;
+    expect(dialog, findsOneWidget);
+    expect(find.text('是否要退出 JMS？'), findsOneWidget);
+    expect(FocusManager.instance.primaryFocus!.rect.contains(tester.getCenter(cancel)), isTrue);
+    expect(exits, 0);
+
+    await tester.sendKeyEvent(LogicalKeyboardKey.select);
+    await tester.pumpAndSettle();
+    expect(dialog, findsNothing);
+    expect(FocusManager.instance.primaryFocus, same(contentFocus));
+    expect(exits, 0);
+
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pumpAndSettle();
+    expect(dialog, findsOneWidget);
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+    await tester.sendKeyEvent(LogicalKeyboardKey.select);
+    await tester.pumpAndSettle();
+    expect(dialog, findsNothing);
+    expect(exits, 1);
+  }, variant: const TargetPlatformVariant({TargetPlatform.android}));
+
   for (final rtl in [false, true]) {
     testWidgets('TV top navigation opens one watch room and restores D-pad focus, rtl=$rtl', (tester) async {
       final contentFocus = FocusNode();
