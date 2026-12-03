@@ -59,6 +59,7 @@ class FocusButton extends StatefulWidget {
   final bool forceFocusOutline;
   final Function(bool focus)? onFocusChanged;
   final BorderRadiusGeometry? borderRadius;
+  final BuildContext? revealContext;
   final KeyEventResult Function(FocusNode node, KeyEvent event)? onKeyEvent;
 
   const FocusButton({
@@ -76,6 +77,7 @@ class FocusButton extends StatefulWidget {
     this.forceFocusOutline = false,
     this.onFocusChanged,
     this.borderRadius,
+    this.revealContext,
     this.onKeyEvent,
     super.key,
   });
@@ -192,20 +194,22 @@ class FocusButtonState extends State<FocusButton> {
           if (value) {
             lastMainFocus = focusNode;
             WidgetsBinding.instance.addPostFrameCallback((_) async {
-              if (mounted && focusNode.hasFocus) {
+              if (!mounted || !focusNode.hasFocus) return;
+              final revealContext = widget.revealContext ?? context;
+              if (revealContext.mounted) {
                 final duration = MediaQuery.maybeOf(context)?.disableAnimations == true
                     ? Duration.zero
                     : const Duration(milliseconds: 150);
                 await Scrollable.ensureVisible(
-                  context,
+                  revealContext,
                   duration: duration,
                   alignmentPolicy: ScrollPositionAlignmentPolicy.keepVisibleAtEnd,
                 );
-                if (!mounted || !focusNode.hasFocus) return;
+                if (!mounted || !revealContext.mounted || !focusNode.hasFocus) return;
                 // The complementary policy reveals earlier cards. Both leave
                 // already visible controls at their existing scroll position.
                 await Scrollable.ensureVisible(
-                  context,
+                  revealContext,
                   duration: duration,
                   alignmentPolicy: ScrollPositionAlignmentPolicy.keepVisibleAtStart,
                 );

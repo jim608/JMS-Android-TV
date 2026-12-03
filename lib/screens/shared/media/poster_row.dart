@@ -73,6 +73,7 @@ class PosterRow extends ConsumerWidget {
             dominantRatio: width / height,
             itemWidthBuilder: (_) => width,
             revealAlignment: revealAlignment,
+            alignFocusedItem: false,
             itemBuilder: (context, index) {
               final poster = posters[index];
               return TVLandscapePoster(

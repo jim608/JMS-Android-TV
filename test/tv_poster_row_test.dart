@@ -190,18 +190,30 @@ void main() {
     await tester.pumpAndSettle();
 
     Finder card(int i) => find.byKey(ValueKey('movie-$i'));
-    FocusNode node(int i) =>
-        tester.state<FocusButtonState>(find.descendant(of: card(i), matching: find.byType(FocusButton))).focusNode;
+    Finder artworkButton(int i) => find.descendant(of: card(i), matching: find.byType(FocusButton));
+    FocusNode node(int i) => tester.state<FocusButtonState>(artworkButton(i)).focusNode;
     expect(tester.getSize(card(0)).width, inInclusiveRange(290, 315));
     expect(tester.widget<ProgressOverlay>(find.byType(ProgressOverlay)).progress, 36);
     expect(card(12), findsNothing);
     node(0).requestFocus();
     await tester.pumpAndSettle();
-    for (var i = 1; i <= 7; i++) {
+    final rail = tester.widget<ListView>(
+      find.byWidgetPredicate((widget) => widget is ListView && widget.scrollDirection == Axis.horizontal),
+    );
+    final initialOffset = rail.controller!.offset;
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+    await tester.pumpAndSettle();
+    expect(node(1).hasPrimaryFocus, isTrue);
+    expect(rail.controller!.offset, initialOffset, reason: 'A fully visible card needs no scroll');
+    for (var i = 2; i <= 7; i++) {
       await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
-      await tester.pumpAndSettle();
+      for (var frame = 0; frame < 5; frame++) {
+        await tester.pump(const Duration(milliseconds: 15));
+      }
+      expect(card(i), findsOneWidget, reason: 'ArrowRight should reveal movie $i');
       expect(node(i).hasPrimaryFocus, isTrue, reason: 'ArrowRight should focus movie $i');
     }
+    await tester.pumpAndSettle();
     expect(
       tester.widget<AnimatedScale>(find.descendant(of: card(7), matching: find.byType(AnimatedScale))).scale,
       greaterThan(1),

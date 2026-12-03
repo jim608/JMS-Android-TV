@@ -98,6 +98,7 @@ class TVLandscapePoster extends ConsumerWidget {
                       curve: Curves.easeOutCubic,
                       child: PosterImage(
                         poster: poster,
+                        revealContext: context,
                         placeholder: const _TVPosterPlaceholder(),
                         playVideo: (_) => poster.play(context, ref),
                         imagePriority:

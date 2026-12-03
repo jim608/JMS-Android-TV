@@ -39,6 +39,7 @@ class HorizontalList<T> extends ConsumerStatefulWidget {
   final BuildContext? revealContext;
   final double trailingSpace;
   final double revealAlignment;
+  final bool alignFocusedItem;
 
   const HorizontalList({
     this.autoFocus = false,
@@ -61,6 +62,7 @@ class HorizontalList<T> extends ConsumerStatefulWidget {
     this.revealContext,
     this.trailingSpace = 0,
     this.revealAlignment = 0.5,
+    this.alignFocusedItem = true,
     super.key,
   });
 
@@ -371,15 +373,17 @@ class _HorizontalListState extends ConsumerState<HorizontalList> with TickerProv
                 final correctIndex = _getCorrectIndexForNode(node);
                 if (correctIndex != -1) {
                   widget.onFocused?.call(correctIndex);
-                  final duration = _durationForInterval(intervalMillis);
-                  _scrollToPosition(correctIndex, duration: duration);
+                  if (widget.alignFocusedItem) {
+                    _scrollToPosition(correctIndex, duration: _durationForInterval(intervalMillis));
+                  }
                 }
               },
             ),
             onFocusChange: (value) {
+              if (hasFocus == value) return;
+              hasFocus = value;
               widget.onFocusChange?.call(value);
-              if (value && hasFocus != value) {
-                hasFocus = value;
+              if (value) {
                 final nodesOnSameRow = _nodesInRow(parentNode);
                 final currentNode = nodesOnSameRow.contains(lastFocused)
                     ? lastFocused
@@ -397,11 +401,10 @@ class _HorizontalListState extends ConsumerState<HorizontalList> with TickerProv
                   currentNode.requestFocus();
                   _revealVertically(_durationForInterval(null));
                 }
-              } else {
-                hasFocus = false;
               }
             },
             onGroupFocused: (groupNode) {
+              if (!groupNode.hasPrimaryFocus) return;
               final nodesOnSameRow = _nodesInRow(parentNode);
               final currentNode =
                   nodesOnSameRow.contains(lastFocused) ? lastFocused : _firstFullyVisibleNode(context, nodesOnSameRow);

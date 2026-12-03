@@ -40,6 +40,7 @@ class PosterImage extends ConsumerWidget {
   final Function(Function() action, ItemBaseModel item)? onPressed;
   final List<jelly.ImageType>? imagePriority;
   final Widget? placeholder;
+  final BuildContext? revealContext;
   final Function(bool focus)? onFocusChanged;
   final bool showSyncStatus;
 
@@ -56,6 +57,7 @@ class PosterImage extends ConsumerWidget {
     this.onUserDataChanged,
     this.imagePriority,
     this.placeholder,
+    this.revealContext,
     this.onFocusChanged,
     this.showSyncStatus = false,
     super.key,
@@ -110,6 +112,7 @@ class PosterImage extends ConsumerWidget {
           }
         },
         onFocusChanged: onFocusChanged,
+        revealContext: revealContext,
         onLongPress: () => _showBottomSheet(context, ref),
         onSecondaryTapDown: (details) => _showContextMenu(context, ref, details.globalPosition),
         child: Container(
