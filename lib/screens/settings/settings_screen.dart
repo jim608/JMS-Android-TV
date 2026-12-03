@@ -17,6 +17,7 @@ import 'package:fladder/screens/settings/settings_list_tile.dart';
 import 'package:fladder/screens/settings/settings_scaffold.dart';
 import 'package:fladder/screens/shared/default_alert_dialog.dart';
 import 'package:fladder/screens/shared/fladder_icon.dart';
+import 'package:fladder/screens/shared/media/tv_slider_banner.dart';
 import 'package:fladder/util/adaptive_layout/adaptive_layout.dart';
 import 'package:fladder/util/jms_smooth_scroll.dart';
 import 'package:fladder/util/localization_helper.dart';
@@ -40,9 +41,11 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   @override
   Widget build(BuildContext context) {
     final classic = ref.watch(classicInterfaceProvider);
-    return AutoTabsRouter(
+    final cinematic = ref.watch(modernTvInterfaceProvider);
+    final tabs = AutoTabsRouter(
       builder: (context, content) {
         _selectDefaultDesktopTab(context);
+        final singleLayout = AdaptiveLayout.layoutModeOf(context) == LayoutMode.single;
         return PopScope(
           canPop: context.tabsRouter.activeIndex == 0 || AdaptiveLayout.layoutModeOf(context) == LayoutMode.dual,
           onPopInvokedWithResult: (didPop, result) {
@@ -50,39 +53,30 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
               context.tabsRouter.setActiveIndex(0);
             }
           },
-          child: AdaptiveLayout.layoutModeOf(context) == LayoutMode.single
-              ? Card(
-                  elevation: 0,
-                  child: Stack(
-                    children: [
-                      _leftPane(context, classic),
-                      TabBackGesture(
-                        enabled: context.tabsRouter.activeIndex != 0,
-                        onBack: () => context.tabsRouter.setActiveIndex(0),
-                        child: content,
-                      ),
-                    ],
-                  ),
-                )
+          child: singleLayout
+              ? _singlePane(context, classic, cinematic, content)
               : LayoutBuilder(
                   builder: (context, constraints) {
                     final categoryWidth = constraints.maxWidth * 0.4;
+                    final categories = _leftPane(context, classic, cinematic);
+                    final page = Padding(
+                      padding: EdgeInsets.only(left: MediaQuery.paddingOf(context).left),
+                      child: content,
+                    );
                     return Row(
                       mainAxisSize: MainAxisSize.max,
                       crossAxisAlignment: CrossAxisAlignment.stretch,
+                      spacing: cinematic ? 20 : 0,
                       children: [
                         SizedBox(
-                          width: classic
+                          width: cinematic
+                              ? (constraints.maxWidth * 0.29).clamp(220.0, 320.0)
+                              : classic
                               ? categoryWidth
                               : categoryWidth.clamp(0.0, AdaptiveLayout.of(context).sideBarWidth + 336),
-                          child: _leftPane(context, classic),
+                          child: cinematic ? _cinematicPanel(context, categories) : categories,
                         ),
-                        Expanded(
-                          child: Padding(
-                            padding: EdgeInsets.only(left: MediaQuery.paddingOf(context).left),
-                            child: content,
-                          ),
-                        ),
+                        Expanded(child: cinematic ? _cinematicPanel(context, page) : page),
                       ],
                     );
                   },
@@ -90,7 +84,71 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
         );
       },
     );
+    if (!cinematic) return tabs;
+
+    final theme = Theme.of(context);
+    final inset = TVSliderBanner.contentInset(MediaQuery.sizeOf(context).width);
+    return TvSettingsStyle(
+      child: Theme(
+        data: theme.copyWith(
+          colorScheme: theme.colorScheme.copyWith(
+            primary: const Color(0xFF9EE8D3),
+            onPrimary: const Color(0xFF09201A),
+            primaryContainer: const Color(0xFF23423C),
+            onPrimaryContainer: const Color(0xFFCBF7E9),
+            secondaryContainer: const Color(0xFF253C36),
+            onSecondaryContainer: const Color(0xFFD7F4EA),
+            surface: const Color(0xFF111919),
+            surfaceContainer: const Color(0xFF192424),
+            surfaceContainerLow: const Color(0xFF213430),
+            surfaceContainerHighest: const Color(0xFF2A3838),
+            onSurface: const Color(0xFFF3F7F6),
+            onSurfaceVariant: const Color(0xFFB9C9C7),
+            outline: const Color(0xFF81918F),
+            outlineVariant: const Color(0xFF344240),
+          ),
+          focusColor: const Color(0x26FFFFFF),
+        ),
+        child: DecoratedBox(
+          decoration: const BoxDecoration(
+            gradient: LinearGradient(
+              begin: Alignment.topRight,
+              end: Alignment.bottomLeft,
+              colors: [Color(0xFF142322), TVSliderBanner.canvasColor],
+            ),
+          ),
+          child: Padding(
+            padding: EdgeInsets.fromLTRB(inset, AdaptiveLayout.of(context).topBarHeight + 12, inset, 20),
+            child: tabs,
+          ),
+        ),
+      ),
+    );
   }
+
+  Widget _singlePane(BuildContext context, bool classic, bool cinematic, Widget content) {
+    final panes = Stack(
+      children: [
+        _leftPane(context, classic, cinematic),
+        TabBackGesture(
+          enabled: context.tabsRouter.activeIndex != 0,
+          onBack: () => context.tabsRouter.setActiveIndex(0),
+          child: content,
+        ),
+      ],
+    );
+    return cinematic ? _cinematicPanel(context, panes) : Card(elevation: 0, child: panes);
+  }
+
+  Widget _cinematicPanel(BuildContext context, Widget child) => Material(
+    color: context.colors.surface,
+    shape: RoundedRectangleBorder(
+      borderRadius: BorderRadius.circular(20),
+      side: BorderSide(color: context.colors.outlineVariant),
+    ),
+    clipBehavior: Clip.antiAlias,
+    child: child,
+  );
 
   void _selectDefaultDesktopTab(BuildContext context) {
     if (AdaptiveLayout.layoutModeOf(context) != LayoutMode.dual || context.tabsRouter.activeIndex != 0) return;
@@ -121,7 +179,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     }
   }
 
-  Widget _leftPane(BuildContext context, bool classic) {
+  Widget _leftPane(BuildContext context, bool classic, bool cinematic) {
     void navigateTo(PageRouteInfo route) => context.tabsRouter.navigate(route);
 
     bool containsRoute(PageRouteInfo route) =>
@@ -213,14 +271,14 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     ];
 
     return Padding(
-      padding: EdgeInsetsDirectional.only(start: AdaptiveLayout.of(context).sideBarWidth),
+      padding: EdgeInsetsDirectional.only(start: cinematic ? 0 : AdaptiveLayout.of(context).sideBarWidth),
       child: Container(
-        color: context.colors.surface,
+        color: cinematic ? null : context.colors.surface,
         child: SettingsScaffold(
           label: context.localized.settings,
           scrollController: scrollController,
           showBackButtonNested: AdaptiveLayout.inputDeviceOf(context) != InputDevice.dPad,
-          showUserIcon: true,
+          showUserIcon: !cinematic,
           items: [
             if (hasNewUpdate && newRelease != null) ...[
               Card(
@@ -234,7 +292,9 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
               ),
               const SizedBox(height: 8),
             ],
-            if (classic) ...[
+            if (cinematic)
+              ...categories
+            else if (classic) ...[
               ...categories,
               const FractionallySizedBox(widthFactor: 0.25, child: Divider()),
             ] else

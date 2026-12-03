@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import 'package:fladder/screens/settings/settings_scaffold.dart';
 import 'package:fladder/screens/shared/flat_button.dart';
 import 'package:fladder/util/adaptive_layout/adaptive_layout.dart';
 import 'package:fladder/widgets/shared/ensure_visible.dart';
@@ -137,6 +138,19 @@ class SettingsListTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (!TvSettingsStyle.of(context)) return _buildTile(context);
+
+    return Focus(
+      canRequestFocus: false,
+      skipTraversal: true,
+      includeSemantics: false,
+      child: Builder(builder: (context) => _buildTile(context, cinematic: true, focused: Focus.of(context).hasFocus)),
+    );
+  }
+
+  Widget _buildTile(BuildContext context, {bool cinematic = false, bool focused = false}) {
+    final scheme = Theme.of(context).colorScheme;
+    final radius = BorderRadius.circular(12);
     final iconWidget = icon != null ? Icon(icon) : null;
 
     final leadingWidget = (leading ?? iconWidget) != null
@@ -158,15 +172,20 @@ class SettingsListTile extends StatelessWidget {
     return LayoutBuilder(builder: (context, constraints) {
       return Container(
         decoration: BoxDecoration(
-          color: selected ? Theme.of(context).colorScheme.surfaceContainerLow : Colors.transparent,
-          borderRadius: const BorderRadiusDirectional.only(
-            topStart: Radius.circular(8),
-            bottomStart: Radius.circular(8),
-          ),
+          color: selected ? scheme.surfaceContainerLow : Colors.transparent,
+          borderRadius: cinematic
+              ? radius
+              : const BorderRadiusDirectional.only(topStart: Radius.circular(8), bottomStart: Radius.circular(8)),
         ),
-        margin: EdgeInsets.zero,
+        foregroundDecoration: focused
+            ? BoxDecoration(
+                borderRadius: radius,
+                border: Border.all(color: scheme.onSurface, width: 2),
+              )
+            : null,
         child: FlatButton(
           onTap: onTap,
+          borderRadiusGeometry: cinematic ? radius : null,
           autoFocus: AdaptiveLayout.inputDeviceOf(context) == InputDevice.dPad && autoFocus,
           onFocusChange: (value) {
             if (value) {

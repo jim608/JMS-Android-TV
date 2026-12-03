@@ -5,7 +5,9 @@ import 'package:fladder/jellyfin/jellyfin_open_api.swagger.dart';
 import 'package:fladder/localization_delegates.dart';
 import 'package:fladder/models/account_model.dart';
 import 'package:fladder/models/credentials_model.dart';
+import 'package:fladder/models/settings/arguments_model.dart';
 import 'package:fladder/models/syncing/sync_settings_model.dart';
+import 'package:fladder/providers/arguments_provider.dart';
 import 'package:fladder/providers/connectivity_provider.dart' as network;
 import 'package:fladder/providers/cultures_provider.dart';
 import 'package:fladder/providers/settings/home_settings_provider.dart';
@@ -30,6 +32,7 @@ import 'package:fladder/util/poster_defaults.dart';
 import 'package:fladder/util/update_checker.dart';
 import 'package:fladder/util/update_controller.dart';
 import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/legacy.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -79,6 +82,7 @@ class _Viewer extends User {
 Future<RootStackRouter> _mount(
   WidgetTester tester, {
   required bool phone,
+  bool tv = false,
   bool classic = false,
   double scale = 1,
   bool preferencesLoaded = true,
@@ -86,7 +90,11 @@ Future<RootStackRouter> _mount(
   bool startAtHome = false,
 }) async {
   tester.view.devicePixelRatio = 1;
-  tester.view.physicalSize = phone ? const Size(320, 700) : const Size(1280, 800);
+  tester.view.physicalSize = tv
+      ? const Size(960, 540)
+      : phone
+      ? const Size(320, 700)
+      : const Size(1280, 800);
   addTearDown(tester.view.reset);
   SharedPreferences.setMockInitialValues({});
   final prefs = await SharedPreferences.getInstance();
@@ -124,6 +132,7 @@ Future<RootStackRouter> _mount(
   await tester.pumpWidget(
     ProviderScope(
       overrides: [
+        if (tv) argumentsStateProvider.overrideWith((ref) => ArgumentsModel(leanBackMode: true)),
         sharedPreferencesProvider.overrideWithValue(prefs),
         sharedUtilityProvider.overrideWith((ref) => SharedUtility(ref: ref, sharedPreferences: prefs)),
         if (!allCategories) classicInterfaceProvider.overrideWithValue(classic),
@@ -144,15 +153,23 @@ Future<RootStackRouter> _mount(
         routerConfig: router.config(),
         builder: (context, child) => AdaptiveLayout(
           data: AdaptiveLayoutModel(
-            viewSize: phone ? ViewSize.phone : ViewSize.desktop,
+            viewSize: tv
+                ? ViewSize.television
+                : phone
+                ? ViewSize.phone
+                : ViewSize.desktop,
             layoutMode: phone ? LayoutMode.single : LayoutMode.dual,
-            inputDevice: phone ? InputDevice.touch : InputDevice.pointer,
-            platform: phone ? TargetPlatform.android : TargetPlatform.windows,
-            isDesktop: !phone,
+            inputDevice: tv
+                ? InputDevice.dPad
+                : phone
+                ? InputDevice.touch
+                : InputDevice.pointer,
+            platform: tv || phone ? TargetPlatform.android : TargetPlatform.windows,
+            isDesktop: !phone && !tv,
             posterDefaults: const PosterDefaults(size: 240, ratio: 0.55),
             controller: const {},
             sideBarWidth: 0,
-            topBarHeight: 0,
+            topBarHeight: tv ? 72 : 0,
             statusBarHeight: 0,
           ),
           child: MediaQuery(
@@ -334,6 +351,45 @@ void main() {
     expect(find.text(strings.settingsClientDesc), findsNothing);
     expect(find.text(strings.settingsPlayerTitle), findsOneWidget);
     expect(find.byType(PinnedHeaderSliver), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('modern TV settings align the panels and follow the remote focus', (tester) async {
+    await _mount(tester, phone: false, tv: true, allCategories: true);
+    final panels = find.byType(SettingsScaffold);
+    final menu = tester.getRect(panels.first);
+    final page = tester.getRect(panels.last);
+    final strings = tester.element(panels.first).localized;
+    expect(menu.left, closeTo(960 * 0.051, 0.01));
+    expect(page.right, closeTo(960 * 0.949, 0.01));
+    expect(menu.top, 84);
+    expect(page.top, menu.top);
+    expect(menu.right, lessThan(page.left));
+    expect(find.byType(UserIcon), findsNothing);
+    expect(find.byType(ClientSettingsPage), findsOneWidget);
+
+    Finder focusedCategory(String label) => find.descendant(
+      of: find.widgetWithText(SettingsListTile, label).first,
+      matching: find.byWidgetPredicate((widget) => widget is Container && widget.foregroundDecoration != null),
+    );
+
+    expect(focusedCategory(strings.general), findsOneWidget);
+    expect(primaryFocus!.focusInDirection(TraversalDirection.down), isTrue);
+    await tester.pumpAndSettle();
+    expect(focusedCategory(strings.general), findsNothing);
+    expect(focusedCategory(strings.settingsProfileTitle), findsOneWidget);
+    await tester.sendKeyEvent(LogicalKeyboardKey.select);
+    await tester.pumpAndSettle();
+    expect(find.byType(ProfileSettingsPage), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('classic TV settings keep the existing sidebar', (tester) async {
+    await _mount(tester, phone: false, tv: true, classic: true);
+    final sidebar = find.byType(SettingsScaffold).first;
+    expect(tester.getRect(sidebar).left, 0);
+    expect(find.byType(PinnedHeaderSliver), findsNothing);
+    expect(find.byType(TvSettingsStyle), findsNothing);
     expect(tester.takeException(), isNull);
   });
 

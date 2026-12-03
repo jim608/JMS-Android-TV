@@ -7,6 +7,7 @@ import 'package:iconsax_plus/iconsax_plus.dart';
 import 'package:fladder/models/settings/key_combinations.dart';
 import 'package:fladder/providers/settings/client_settings_provider.dart';
 import 'package:fladder/providers/settings/video_player_settings_provider.dart';
+import 'package:fladder/screens/settings/settings_scaffold.dart';
 import 'package:fladder/screens/shared/fladder_notification_overlay.dart';
 import 'package:fladder/theme.dart';
 import 'package:fladder/util/localization_helper.dart';
@@ -30,6 +31,35 @@ class KeyCombinationWidget extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final comboKey = currentKey ?? defaultKey;
+    final controls = [
+      KeyListenerWidget(
+        currentKey: comboKey,
+        onChanged: (value) => onChanged(comboKey.setKeys(value?.key, modifier: value?.modifier)),
+      ),
+      if (comboKey.key != null) ...[
+        const Opacity(opacity: 0.25, child: Text("alt")),
+        KeyListenerWidget(
+          currentKey: comboKey.altSet,
+          onChanged: (value) => onChanged(comboKey.setKeys(value?.key, modifier: value?.modifier, alt: true)),
+        ),
+      ],
+      AnimatedSwitcher(
+        duration: const Duration(milliseconds: 250),
+        child: IconButton(
+          onPressed: currentKey == defaultKey || currentKey == null ? null : () => onChanged(defaultKey),
+          iconSize: 24,
+          icon: const Icon(IconsaxPlusBold.broom),
+        ),
+      ),
+    ];
+    if (TvSettingsStyle.of(context)) {
+      return Wrap(
+        alignment: WrapAlignment.end,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        spacing: 6,
+        children: controls,
+      );
+    }
     return Row(
       mainAxisAlignment: MainAxisAlignment.end,
       children: [
@@ -39,34 +69,7 @@ class KeyCombinationWidget extends StatelessWidget {
             mainAxisAlignment: MainAxisAlignment.end,
             mainAxisSize: MainAxisSize.min,
             spacing: 6,
-            children: [
-              KeyListenerWidget(
-                currentKey: comboKey,
-                onChanged: (value) => onChanged(comboKey.setKeys(
-                  value?.key,
-                  modifier: value?.modifier,
-                )),
-              ),
-              if (comboKey.key != null) ...[
-                const Opacity(opacity: 0.25, child: Text("alt")),
-                KeyListenerWidget(
-                  currentKey: comboKey.altSet,
-                  onChanged: (value) => onChanged(comboKey.setKeys(
-                    value?.key,
-                    modifier: value?.modifier,
-                    alt: true,
-                  )),
-                ),
-              ],
-              AnimatedSwitcher(
-                duration: const Duration(milliseconds: 250),
-                child: IconButton(
-                  onPressed: currentKey == defaultKey || currentKey == null ? null : () => onChanged(defaultKey),
-                  iconSize: 24,
-                  icon: const Icon(IconsaxPlusBold.broom),
-                ),
-              )
-            ],
+            children: controls,
           ),
         ),
       ],

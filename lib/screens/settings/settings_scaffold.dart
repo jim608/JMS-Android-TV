@@ -12,6 +12,15 @@ import 'package:fladder/util/adaptive_layout/adaptive_layout.dart';
 import 'package:fladder/util/jms_smooth_scroll.dart';
 import 'package:fladder/util/router_extension.dart';
 
+class TvSettingsStyle extends InheritedWidget {
+  const TvSettingsStyle({required super.child, super.key});
+
+  static bool of(BuildContext context) => context.dependOnInheritedWidgetOfExactType<TvSettingsStyle>() != null;
+
+  @override
+  bool updateShouldNotify(TvSettingsStyle oldWidget) => false;
+}
+
 class SettingsScaffold extends ConsumerWidget {
   final String label;
   final ScrollController? scrollController;
@@ -39,12 +48,15 @@ class SettingsScaffold extends ConsumerWidget {
     final singleLayout =
         AdaptiveLayout.layoutModeOf(context) == LayoutMode.single;
     final classic = ref.watch(classicInterfaceProvider);
+    final cinematic = TvSettingsStyle.of(context);
+    final theme = Theme.of(context);
     final showNestedBack = showBackButtonNested && !ref.watch(argumentsStateProvider.select((value) => value.htpcMode));
     return Scaffold(
+      backgroundColor: cinematic ? theme.colorScheme.surface : null,
       floatingActionButtonLocation: FloatingActionButtonLocation.centerFloat,
       floatingActionButton: floatingActionButton,
       body: Padding(
-        padding: EdgeInsets.only(top: AdaptiveLayout.of(context).topBarHeight),
+        padding: EdgeInsets.only(top: cinematic ? 0 : AdaptiveLayout.of(context).topBarHeight),
         child: Column(
           children: [
             Flexible(
@@ -56,20 +68,29 @@ class SettingsScaffold extends ConsumerWidget {
                     if (!classic)
                       PinnedHeaderSliver(
                         child: Material(
-                          color: Theme.of(context).scaffoldBackgroundColor,
+                          color: cinematic ? theme.colorScheme.surface : theme.scaffoldBackgroundColor,
                           child: SafeArea(
                             bottom: false,
                             child: Padding(
-                              padding: const EdgeInsetsDirectional.fromSTEB(8, 8, 16, 8),
+                              padding: cinematic
+                                  ? const EdgeInsetsDirectional.fromSTEB(18, 15, 20, 12)
+                                  : const EdgeInsetsDirectional.fromSTEB(8, 8, 16, 8),
                               child: Row(
                                 children: [
-                                  if (singleLayout || showNestedBack)
-                                    BackButton(onPressed: () => backAction(context)),
-                                  const SizedBox(width: 8),
+                                  if (singleLayout || showNestedBack) BackButton(onPressed: () => backAction(context)),
+                                  if (!cinematic || singleLayout || showNestedBack) const SizedBox(width: 8),
                                   Expanded(
                                     child: Semantics(
                                       header: true,
-                                      child: Text(label, style: Theme.of(context).textTheme.headlineSmall),
+                                      child: Text(
+                                        label,
+                                        style: cinematic
+                                            ? theme.textTheme.headlineMedium?.copyWith(
+                                                color: theme.colorScheme.onSurface,
+                                                fontWeight: FontWeight.w700,
+                                              )
+                                            : theme.textTheme.headlineSmall,
+                                      ),
                                     ),
                                   ),
                                   if (showUserIcon)
@@ -137,9 +158,9 @@ class SettingsScaffold extends ConsumerWidget {
                         ),
                       ),
                     SliverPadding(
-                      padding: singleLayout
-                          ? padding.copyWith(top: 0, bottom: 0)
-                          : EdgeInsets.zero,
+                      padding: (singleLayout ? padding.copyWith(top: 0, bottom: 0) : EdgeInsets.zero).add(
+                        cinematic ? const EdgeInsets.symmetric(horizontal: 12, vertical: 4) : EdgeInsets.zero,
+                      ),
                       sliver: SliverList.separated(
                         itemBuilder: (context, index) => items[index],
                         separatorBuilder: (context, index) =>
@@ -147,9 +168,7 @@ class SettingsScaffold extends ConsumerWidget {
                         itemCount: items.length,
                       ),
                     ),
-                    const SliverToBoxAdapter(
-                        child:
-                            SizedBox(height: kBottomNavigationBarHeight + 40)),
+                    SliverToBoxAdapter(child: SizedBox(height: cinematic ? 20 : kBottomNavigationBarHeight + 40)),
                   ],
                 ),
               ),
