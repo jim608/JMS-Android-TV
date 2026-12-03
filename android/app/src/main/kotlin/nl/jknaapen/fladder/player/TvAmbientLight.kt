@@ -3,10 +3,9 @@ package nl.jknaapen.fladder.player
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Canvas
-import android.graphics.LinearGradient
 import android.graphics.Paint
 import android.graphics.Rect
-import android.graphics.Shader
+import android.graphics.RectF
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
@@ -31,6 +30,7 @@ import kotlinx.coroutines.withContext
 private const val SAMPLE_WIDTH = 24
 private const val SAMPLE_HEIGHT = 14
 private const val TV_AMBIENT_MIN_INTERVAL_MS = 300L
+private const val TV_AMBIENT_FADE_MS = 240L
 
 internal class TvAmbientCaptureClock {
     private var lastCheckAt = -TV_AMBIENT_MIN_INTERVAL_MS
@@ -52,6 +52,68 @@ internal class TvAmbientCaptureClock {
 }
 
 internal enum class AmbientEdge { TOP, BOTTOM, LEFT, RIGHT }
+
+internal class TvAmbientPalette {
+    private val from = IntArray(AmbientEdge.entries.size)
+    private val displayed = IntArray(AmbientEdge.entries.size)
+    private var target: IntArray? = null
+    private var fadeStartedAt: Long? = null
+
+    val isFading: Boolean get() = fadeStartedAt != null
+
+    fun setTarget(colors: IntArray, now: Long): Boolean {
+        if (target.contentEquals(colors)) return false
+        if (target == null) colors.copyInto(displayed)
+        displayed.copyInto(from)
+        target = colors
+        fadeStartedAt = now.takeUnless { from.contentEquals(colors) }
+        return true
+    }
+
+    fun frame(now: Long): IntArray? {
+        val colors = target ?: return null
+        val start = fadeStartedAt ?: return displayed
+        val elapsed = (now - start).coerceAtLeast(0)
+        if (elapsed >= TV_AMBIENT_FADE_MS) {
+            colors.copyInto(displayed)
+            fadeStartedAt = null
+        } else {
+            for (index in displayed.indices) {
+                val first = from[index]
+                val last = colors[index]
+                fun channel(shift: Int): Int {
+                    val begin = (first ushr shift) and 255
+                    val end = (last ushr shift) and 255
+                    return begin + ((end - begin) * elapsed / TV_AMBIENT_FADE_MS).toInt()
+                }
+                displayed[index] = (channel(16) shl 16) or (channel(8) shl 8) or channel(0)
+            }
+        }
+        return displayed
+    }
+
+    fun freeze() {
+        if (!isFading) return
+        target = displayed.copyOf()
+        fadeStartedAt = null
+    }
+
+    fun clear() {
+        target = null
+        fadeStartedAt = null
+    }
+}
+
+private val ambientFadeMasks by lazy {
+    // The alpha ramp is static, and Canvas tints it with the current edge color.
+    AmbientEdge.entries.map { edge ->
+        val vertical = edge == AmbientEdge.TOP || edge == AmbientEdge.BOTTOM
+        val increasing = edge == AmbientEdge.TOP || edge == AmbientEdge.LEFT
+        val ramp = IntArray(256) { index -> (if (increasing) index else 255 - index) shl 24 }
+        val bitmap = Bitmap.createBitmap(ramp, if (vertical) 1 else 256, if (vertical) 256 else 1, Bitmap.Config.ARGB_8888)
+        bitmap.extractAlpha().also { bitmap.recycle() }
+    }
+}
 
 internal data class AmbientBounds(val left: Int, val top: Int, val right: Int, val bottom: Int)
 
@@ -115,10 +177,12 @@ private class TvAmbientLight(
     private val player: Player,
 ) : View(host.context), Player.Listener {
     private val main = Handler(Looper.getMainLooper())
-    private val paint = Paint()
+    private val paint = Paint(Paint.FILTER_BITMAP_FLAG)
+    private val barBounds = RectF()
+    private val sourceBounds = Rect()
     private val sample = Bitmap.createBitmap(SAMPLE_WIDTH, SAMPLE_HEIGHT, Bitmap.Config.ARGB_8888)
     private val pixels = IntArray(SAMPLE_WIDTH * SAMPLE_HEIGHT)
-    private var palette: IntArray? = null
+    private val palette = TvAmbientPalette()
     private var brightness = 0f
     private var spread = 0f
     private val captureClock = TvAmbientCaptureClock()
@@ -159,27 +223,35 @@ private class TvAmbientLight(
         removeCallbacks(scheduledCopy)
         scene++
         captureClock.invalidatePosition()
-        palette = null
+        palette.clear()
         super.onDetachedFromWindow()
     }
 
     override fun onWindowVisibilityChanged(visibility: Int) {
         super.onWindowVisibilityChanged(visibility)
+        if (visibility != VISIBLE) palette.freeze()
         scheduleCapture()
     }
 
-    override fun onIsPlayingChanged(isPlaying: Boolean) = scheduleCapture()
+    override fun onIsPlayingChanged(isPlaying: Boolean) {
+        if (!isPlaying) {
+            scene++
+            palette.freeze()
+        }
+        scheduleCapture()
+    }
 
     override fun onPositionDiscontinuity(oldPosition: Player.PositionInfo, newPosition: Player.PositionInfo, reason: Int) {
         scene++
         captureClock.invalidatePosition()
+        palette.freeze()
         scheduleCapture()
     }
 
     override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
         scene++
         captureClock.invalidatePosition()
-        palette = null
+        palette.clear()
         unavailable = false
         waitingForFrame = true
         invalidate()
@@ -195,10 +267,9 @@ private class TvAmbientLight(
     }
 
     private fun videoBounds(): AmbientBounds {
-        val bounds = Rect()
-        source.getDrawingRect(bounds)
-        host.offsetDescendantRectToMyCoords(source, bounds)
-        return AmbientBounds(bounds.left, bounds.top, bounds.right, bounds.bottom)
+        source.getDrawingRect(sourceBounds)
+        host.offsetDescendantRectToMyCoords(source, sourceBounds)
+        return AmbientBounds(sourceBounds.left, sourceBounds.top, sourceBounds.right, sourceBounds.bottom)
     }
 
     private fun shouldCapture(): Boolean =
@@ -236,9 +307,9 @@ private class TvAmbientLight(
             if (capturedScene == scene && shouldCapture()) {
                 if (status == PixelCopy.ERROR_SOURCE_INVALID || status == PixelCopy.ERROR_DESTINATION_INVALID) {
                     unavailable = true
-                }
-                if (!palette.contentEquals(colors)) {
-                    palette = colors
+                    palette.clear()
+                    invalidate()
+                } else if (colors != null && palette.setTarget(colors, SystemClock.uptimeMillis())) {
                     invalidate()
                 }
             }
@@ -255,9 +326,9 @@ private class TvAmbientLight(
     }
 
     override fun onDraw(canvas: Canvas) {
-        val colors = palette ?: return
         val video = videoBounds()
         if (!hasAmbientGutter(width, height, video)) return
+        val colors = palette.frame(SystemClock.uptimeMillis()) ?: return
 
         val left = video.left.coerceIn(0, width).toFloat()
         val right = video.right.coerceIn(0, width).toFloat()
@@ -266,18 +337,18 @@ private class TvAmbientLight(
         val alpha = (brightness * 255).roundToInt() shl 24
         fun bar(edge: AmbientEdge, x: Float, y: Float, endX: Float, endY: Float) {
             if (x == endX && y == endY) return
-            val color = alpha or colors[edge.ordinal]
-            paint.shader = LinearGradient(x, y, endX, endY, color, color and 0x00ffffff, Shader.TileMode.CLAMP)
+            paint.color = alpha or colors[edge.ordinal]
             if (x == endX) {
-                canvas.drawRect(0f, minOf(y, endY), width.toFloat(), maxOf(y, endY), paint)
+                barBounds.set(0f, minOf(y, endY), width.toFloat(), maxOf(y, endY))
             } else {
-                canvas.drawRect(minOf(x, endX), top, maxOf(x, endX), bottom, paint)
+                barBounds.set(minOf(x, endX), top, maxOf(x, endX), bottom)
             }
+            canvas.drawBitmap(ambientFadeMasks[edge.ordinal], null, barBounds, paint)
         }
         bar(AmbientEdge.TOP, 0f, top, 0f, top * (1f - spread))
         bar(AmbientEdge.BOTTOM, 0f, bottom, 0f, bottom + (height - bottom) * spread)
         bar(AmbientEdge.LEFT, left, 0f, left * (1f - spread), 0f)
         bar(AmbientEdge.RIGHT, right, 0f, right + (width - right) * spread, 0f)
-        paint.shader = null
+        if (palette.isFading) postInvalidateOnAnimation()
     }
 }

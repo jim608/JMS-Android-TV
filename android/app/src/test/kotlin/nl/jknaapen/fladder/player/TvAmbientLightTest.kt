@@ -3,10 +3,52 @@ package nl.jknaapen.fladder.player
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class TvAmbientLightTest {
+    @Test
+    fun aNewPaletteFadesThroughIntermediateColorsAndRetargetsFromTheDisplayedColor() {
+        val palette = TvAmbientPalette()
+        val red = intArrayOf(0xff0000, 0, 0, 0)
+        val blue = intArrayOf(0x0000ff, 0, 0, 0)
+        val green = intArrayOf(0x00ff00, 0, 0, 0)
+        assertNull(palette.frame(0))
+        assertTrue(palette.setTarget(red, 0))
+        assertEquals(0xff0000, palette.frame(0)!![0])
+        assertFalse(palette.isFading)
+
+        assertTrue(palette.setTarget(blue, 300))
+        assertTrue(palette.isFading)
+        assertEquals(0xc0003f, palette.frame(360)!![0])
+        assertEquals(0x80007f, palette.frame(420)!![0])
+        assertFalse(palette.setTarget(blue, 425))
+        assertTrue(palette.setTarget(green, 430))
+        assertEquals(0x80007f, palette.frame(430)!![0])
+        assertEquals(0x00ff00, palette.frame(670)!![0])
+        assertFalse(palette.isFading)
+    }
+
+    @Test
+    fun pausingAColorFadeHoldsTheLastDrawnColorUntilTheNextSample() {
+        val palette = TvAmbientPalette()
+        val black = IntArray(4)
+        val white = IntArray(4) { 0xffffff }
+        palette.setTarget(black, 0)
+        palette.setTarget(white, 300)
+        val displayed = palette.frame(420)!!.copyOf()
+
+        palette.freeze()
+        assertFalse(palette.isFading)
+        assertArrayEquals(displayed, palette.frame(900))
+        palette.setTarget(white, 900)
+        assertArrayEquals(displayed, palette.frame(900))
+        assertArrayEquals(white, palette.frame(1140))
+        palette.clear()
+        assertNull(palette.frame(1200))
+    }
+
     @Test
     fun capturesFollowMovingPlaybackWithAtMostOneCheckEvery300Milliseconds() {
         val clock = TvAmbientCaptureClock()
