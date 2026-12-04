@@ -1,3 +1,15 @@
+# JMS 0.12.1-jms.72
+
+## Added
+
+- The TV home screen uses full-width featured artwork with remote shortcuts to Resume Video and Show Details. Movies, Anime, and Series use a four-column layout, and media details share the same visual style.
+- The Jellyfin account avatar in the top-right corner opens the redesigned two-pane Settings screen.
+
+## Fixed
+
+- Movies, Anime, and Series share the search button in the top-right corner. Their existing library filters and library picker are available on each page.
+- The top navigation retains remote focus while Favorites loads. In Settings, a white border marks the focused row.
+
 # JMS 0.12.1-jms.71
 
 ## Added
