@@ -1,3 +1,15 @@
+# JMS 0.12.1-jms.74
+
+## Fixed
+
+- Movies and series without artwork now use a landscape placeholder so their titles stay inside the card.
+- Two-line Continue Watching cards reserve room for the remaining minutes when you increase the text size.
+- In the Seerr season picker, press Up from Close while Submit is disabled to scroll to the first selectable season.
+
+## Update notes
+
+- Android TV and Google TV share a universal ARM APK. Choose Update on the TV to keep your accounts and settings when upgrading.
+
 # JMS 0.12.1-jms.73
 
 ## Added
