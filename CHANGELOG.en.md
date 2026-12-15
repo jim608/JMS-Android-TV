@@ -1,3 +1,20 @@
+# JMS 0.12.1-jms.73
+
+## Added
+
+- Choose Rewatch on a series or season page, or accept the prompt when replaying a completed series. Next Up includes episodes you have already watched.
+- When you sign in to JMS, it tries to connect to your linked Seerr account in the background. JMS checks and restores the matching session when you reopen the app or switch accounts.
+- Open How to use JMS from More or Settings. Scan the QR codes under About to view the TV source code or report an issue.
+
+## Changed
+
+- Home, details, settings and playback controls now share a consistent TV layout. Press Back during a seek preview to keep the previous playing or paused state.
+
+## Update notes
+
+- Rewatch progress is local to each device, server and account. Your original watched status is preserved.
+- Seerr may require manual verification if its server identity cannot be confirmed or an expired session cannot be restored.
+
 # JMS 0.12.1-jms.72
 
 ## Added
