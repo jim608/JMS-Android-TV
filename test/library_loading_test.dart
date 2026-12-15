@@ -15,6 +15,8 @@ import 'package:fladder/models/library_search/library_search_options.dart';
 import 'package:fladder/models/syncing/sync_item.dart';
 import 'package:fladder/models/syncing/sync_settings_model.dart';
 import 'package:fladder/providers/api_provider.dart';
+import 'package:fladder/providers/settings/home_settings_provider.dart';
+import 'package:fladder/theme/tv_palette.dart';
 import 'package:fladder/providers/connectivity_provider.dart';
 import 'package:fladder/providers/jellyfin_websocket_provider.dart';
 import 'package:fladder/providers/library_screen_provider.dart';
@@ -248,7 +250,10 @@ void main() {
         recursive: true,
       );
       await tester.pumpWidget(ProviderScope(
-        overrides: [jellyApiProvider.overrideWith(() => _Api((_) => api))],
+        overrides: [
+          jellyApiProvider.overrideWith(() => _Api((_) => api)),
+          modernTvInterfaceProvider.overrideWithValue(true),
+        ],
         child: MaterialApp.router(
           localizationsDelegates: FladderLocalizations.localizationsDelegates,
           routerConfig: router.config(deepLinkBuilder: (_) => DeepLink([route])),
@@ -283,6 +288,10 @@ void main() {
       )));
       await tester.pumpAndSettle();
       expect(tester.widget<LibraryViews>(find.byType(LibraryViews)).items.single.name, title);
+      final background = find.byWidgetPredicate(
+        (w) => w is DecoratedBox && w.decoration == TvPalette.pinnedBarBackground,
+      );
+      expect(tester.getRect(background), tester.getRect(find.byType(LibraryAppBar)));
       expect(tester.takeException(), isNull);
     });
   }

@@ -35,6 +35,7 @@ import 'package:fladder/screens/shared/media/tv_slider_banner.dart';
 import 'package:fladder/screens/shared/nested_scaffold.dart';
 import 'package:fladder/screens/shared/nested_sliver_appbar.dart';
 import 'package:fladder/theme.dart';
+import 'package:fladder/theme/tv_palette.dart';
 import 'package:fladder/util/adaptive_layout/adaptive_layout.dart';
 import 'package:fladder/util/focus_provider.dart';
 import 'package:fladder/util/list_padding.dart';
@@ -127,11 +128,35 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
     final modernTV = ref.watch(modernTvInterfaceProvider);
     final dashboard = _buildDashboard(context, modernTV: modernTV);
     if (!modernTV) return dashboard;
+    final barHeight = AdaptiveLayout.of(context).topBarHeight;
+    final scroll = AdaptiveLayout.scrollOf(context, HomeTabs.dashboard);
     return Theme(
       data: ThemesData.maybeOf(context)?.dark ??
           FladderTheme.theme(FladderTheme.defaultScheme(Brightness.dark), DynamicSchemeVariant.tonalSpot,
               locale: Localizations.localeOf(context)),
-      child: dashboard,
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          dashboard,
+          if (barHeight > 0)
+            Positioned(
+              top: 0,
+              left: 0,
+              right: 0,
+              height: barHeight + MediaQuery.paddingOf(context).top + 12,
+              child: IgnorePointer(
+                child: ListenableBuilder(
+                  listenable: scroll,
+                  builder: (context, child) {
+                    final scrolled = scroll.positions.any((position) => position.hasPixels && position.pixels > 0);
+                    return scrolled ? child! : const SizedBox.shrink();
+                  },
+                  child: const DecoratedBox(decoration: TvPalette.pinnedBarBackground),
+                ),
+              ),
+            ),
+        ],
+      ),
     );
   }
 

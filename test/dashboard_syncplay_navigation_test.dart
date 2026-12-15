@@ -8,6 +8,9 @@ import 'package:fladder/localization_delegates.dart';
 import 'package:fladder/models/account_model.dart';
 import 'package:fladder/models/credentials_model.dart';
 import 'package:fladder/models/item_base_model.dart';
+import 'package:fladder/models/items/movie_model.dart';
+import 'package:fladder/models/settings/home_settings_model.dart';
+import 'package:fladder/theme/tv_palette.dart';
 import 'package:fladder/models/settings/client_settings_model.dart';
 import 'package:fladder/models/views_model.dart';
 import 'package:fladder/providers/api_provider.dart';
@@ -89,6 +92,15 @@ class _Views extends ViewsNotifier {
 
 class _Dashboard extends DashboardNotifier {
   _Dashboard(super.ref);
+
+  void loadFilms() {
+    final films = List.generate(8, (i) => MovieModel.fromBaseDto(
+      jellyfin.BaseItemDto(id: '$i', name: 'Feature $i', type: jellyfin.BaseItemKind.movie),
+      null,
+    ));
+    state = state.copyWith(resumeVideo: films, nextUp: films, loadedSections: DashboardSorting.values.toSet());
+  }
+
   @override
   Future<void> fetchNextUpAndResume() async {}
 
@@ -185,6 +197,7 @@ void main() {
     bool signedIn = true,
     bool? classic,
     bool modernTv = false,
+    bool realTvDashboard = false,
     Locale locale = const Locale('en'),
   }) async {
     tester.view.physicalSize = size;
@@ -197,7 +210,7 @@ void main() {
     addTearDown(() => messenger.setMockMethodCallHandler(
         const MethodChannel('window_manager'), null));
     final container = ProviderContainer(overrides: [
-      if (modernTv) modernTvInterfaceProvider.overrideWithValue(true),
+      if (modernTv || realTvDashboard) modernTvInterfaceProvider.overrideWithValue(true),
       if (classic != null) classicInterfaceProvider.overrideWithValue(classic),
       userProvider.overrideWith(() => _User(signedIn)),
       jellyfinWebSocketProvider.overrideWith((_) => const Stream.empty()),
@@ -360,6 +373,32 @@ void main() {
         music ? findsOneWidget : findsNothing);
     return container;
   }
+
+  testWidgets('TV keeps the artwork visible at rest and shields navigation while scrolling', (tester) async {
+    final container = await dashboard(
+      tester,
+      size: const Size(1280, 720),
+      television: true,
+      controller: true,
+      realTvDashboard: true,
+    );
+    (container.read(dashboardProvider.notifier) as _Dashboard).loadFilms();
+    await tester.pumpAndSettle();
+    final background = find.byWidgetPredicate(
+      (w) => w is DecoratedBox && w.decoration == TvPalette.pinnedBarBackground,
+    );
+    final feed = find.descendant(of: find.byType(DashboardScreen), matching: find.byType(CustomScrollView)).first;
+    final scroll = tester.widget<CustomScrollView>(feed).controller!;
+    expect(background, findsNothing);
+    expect(scroll.position.maxScrollExtent, greaterThan(0));
+    scroll.jumpTo(scroll.position.maxScrollExtent / 2);
+    await tester.pumpAndSettle();
+    expect(background, findsOneWidget);
+    expect(tester.getRect(background).bottom, greaterThanOrEqualTo(tester.getRect(find.byType(TvNavigationTabs)).bottom));
+    scroll.jumpTo(0);
+    await tester.pumpAndSettle();
+    expect(background, findsNothing);
+  });
 
   Finder entry() => find.byType(SyncPlayNavigationButton).hitTestable();
   for (final classic in [false, true]) {

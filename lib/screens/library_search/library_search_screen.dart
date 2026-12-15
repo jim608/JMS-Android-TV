@@ -35,6 +35,7 @@ import 'package:fladder/screens/library_search/widgets/suggestion_search_bar.dar
 import 'package:fladder/screens/playlists/add_to_playlists.dart';
 import 'package:fladder/screens/shared/animated_fade_size.dart';
 import 'package:fladder/screens/shared/media/tv_slider_banner.dart';
+import 'package:fladder/theme/tv_palette.dart';
 import 'package:fladder/screens/shared/nested_scaffold.dart';
 import 'package:fladder/util/adaptive_layout/adaptive_layout.dart';
 import 'package:fladder/util/debouncer.dart';
@@ -180,8 +181,8 @@ class _LibrarySearchScreenState extends ConsumerState<LibrarySearchScreen> {
             _ => null,
           };
 
-    final toolbarSurface = tvCategoryTitle == null ? Theme.of(context).colorScheme.surface : TVSliderBanner.canvasColor;
-    final floatingAppBar = AdaptiveLayout.layoutModeOf(context) != LayoutMode.single;
+    final toolbarSurface = Theme.of(context).colorScheme.surface;
+    final floatingAppBar = tvCategoryTitle != null || AdaptiveLayout.layoutModeOf(context) != LayoutMode.single;
 
     final toolbarHeight = 55.0;
 
@@ -662,42 +663,41 @@ class _LibrarySearchScreenState extends ConsumerState<LibrarySearchScreen> {
                             controller: scrollController,
                             visibleBuilder: (visible) => Stack(
                               children: [
-                                Container(
-                                  width: double.infinity,
-                                  height: tvCategoryTitle != null
-                                      ? 110
-                                      : AdaptiveLayout.inputDeviceOf(context) == InputDevice.dPad
-                                          ? 160
-                                          : 80,
-                                  decoration: BoxDecoration(
-                                    gradient: LinearGradient(
-                                      begin: Alignment.topCenter,
-                                      end: Alignment.bottomCenter,
-                                      colors: [
-                                        toolbarSurface.withAlpha(255),
-                                        toolbarSurface.withAlpha(0),
-                                      ],
+                                if (tvCategoryTitle != null)
+                                  const Positioned.fill(child: DecoratedBox(decoration: TvPalette.pinnedBarBackground))
+                                else
+                                  Container(
+                                    width: double.infinity,
+                                    height: AdaptiveLayout.inputDeviceOf(context) == InputDevice.dPad ? 160 : 80,
+                                    decoration: BoxDecoration(
+                                      gradient: LinearGradient(
+                                        begin: Alignment.topCenter,
+                                        end: Alignment.bottomCenter,
+                                        colors: [
+                                          toolbarSurface.withAlpha(255),
+                                          toolbarSurface.withAlpha(0),
+                                        ],
+                                      ),
                                     ),
+                                    child: useBlurredBackground
+                                        ? ShaderMask(
+                                            shaderCallback: (bounds) {
+                                              return LinearGradient(
+                                                begin: Alignment.topCenter,
+                                                end: Alignment.bottomCenter,
+                                                colors: [
+                                                  Colors.white.withAlpha(255),
+                                                  Colors.white.withAlpha(0),
+                                                ],
+                                              ).createShader(
+                                                Rect.fromLTRB(0, 10, bounds.width, bounds.height),
+                                              );
+                                            },
+                                            blendMode: BlendMode.dstIn,
+                                            child: const BackgroundImage(),
+                                          )
+                                        : null,
                                   ),
-                                  child: useBlurredBackground && tvCategoryTitle == null
-                                      ? ShaderMask(
-                                          shaderCallback: (bounds) {
-                                            return LinearGradient(
-                                              begin: Alignment.topCenter,
-                                              end: Alignment.bottomCenter,
-                                              colors: [
-                                                Colors.white.withAlpha(255),
-                                                Colors.white.withAlpha(0),
-                                              ],
-                                            ).createShader(
-                                              Rect.fromLTRB(0, 10, bounds.width, bounds.height),
-                                            );
-                                          },
-                                          blendMode: BlendMode.dstIn,
-                                          child: const BackgroundImage(),
-                                        )
-                                      : null,
-                                ),
                                 AnimatedSlide(
                                   duration: const Duration(milliseconds: 250),
                                   offset: visible || floatingAppBar ? Offset.zero : const Offset(0, -1),
