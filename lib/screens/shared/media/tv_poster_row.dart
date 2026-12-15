@@ -35,6 +35,7 @@ import 'package:fladder/widgets/shared/modal_bottom_sheet.dart';
 const Duration _kAnimationDuration = Duration(milliseconds: 200);
 
 class TVLandscapePoster extends ConsumerWidget {
+  static const Widget placeholder = _TVPosterPlaceholder();
   static const artworkRatio = 2.1;
   static double spacing(double width) => (width * 0.0135).clamp(8, 36).toDouble();
   static int columns(double width) => width > 850
@@ -73,23 +74,46 @@ class TVLandscapePoster extends ConsumerWidget {
   final WidgetBuilder? artworkBuilder;
   final Widget? extraMetadata;
 
-  String _subtitle(AppLocalizations l10n, {bool compact = false}) {
+  Widget _subtitle(AppLocalizations l10n, TextStyle? style, {required bool compact}) {
+    Text label(String value, {String? semantics}) => Text(
+          value,
+          semanticsLabel: semantics,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: style,
+        );
+
+    final episodeLabel = switch (poster) {
+      EpisodeModel episode when episode.episode > 0 => episode.seasonEpisodeLabel(l10n),
+      _ => null,
+    };
     if (showRemainingTime) {
       final total = poster.overview.runTime;
       final position = poster.userData.playBackPosition;
       if (total != null && position > Duration.zero && position < total && !poster.watched) {
         final minutes = ((total - position).inMicroseconds / Duration.microsecondsPerMinute).ceil();
-        final remaining = l10n.jmsSleepRemaining(l10n.minutesShort(minutes));
-        if (poster case final EpisodeModel episode when episode.episode > 0) {
-          return compact ? episode.seasonEpisodeLabel(l10n) : '${episode.seasonEpisodeLabel(l10n)} · $remaining';
+        final duration = l10n.minutesShort(minutes);
+        final remaining = l10n.jmsSleepRemaining(duration);
+        final description = episodeLabel ?? poster.type.label(l10n);
+        if (compact) {
+          return label(episodeLabel ?? remaining, semantics: '$description · $remaining');
         }
-        return compact ? remaining : '${poster.type.label(l10n)} · $remaining';
+        // Reserve space for the time first so larger type only shortens the description.
+        return Row(
+          spacing: 8,
+          children: [
+            Expanded(child: label(description)),
+            label('−$duration', semantics: remaining),
+          ],
+        );
       }
     }
-    if (poster case EpisodeModel episode when compact && episode.episode > 0) {
-      return episode.seasonEpisodeLabel(l10n);
-    }
-    return poster is EpisodeModel ? poster.label(l10n) ?? '' : poster.subText ?? poster.subTextShort(l10n) ?? poster.type.label(l10n);
+    if (compact && episodeLabel != null) return label(episodeLabel, semantics: poster.label(l10n));
+    return label(
+      poster is EpisodeModel
+          ? poster.label(l10n) ?? ''
+          : poster.subText ?? poster.subTextShort(l10n) ?? poster.type.label(l10n),
+    );
   }
 
   @override
@@ -113,13 +137,7 @@ class TVLandscapePoster extends ConsumerWidget {
         color: Colors.white,
       ),
     );
-    final subtitle = Text(
-      _subtitle(context.localized, compact: compact),
-      semanticsLabel: compact ? _subtitle(context.localized) : null,
-      maxLines: 1,
-      overflow: TextOverflow.ellipsis,
-      style: metadataStyle,
-    );
+    final subtitle = _subtitle(context.localized, metadataStyle, compact: compact);
     final reduceMotion = MediaQuery.disableAnimationsOf(context) || ref.watch(lowResourceModeProvider);
     return SizedBox(
       width: width,
@@ -155,7 +173,7 @@ class TVLandscapePoster extends ConsumerWidget {
                             PosterImage(
                               poster: poster,
                               revealContext: context,
-                              placeholder: const _TVPosterPlaceholder(),
+                              placeholder: TVLandscapePoster.placeholder,
                               playVideo: (_) => poster.play(context, ref),
                               imagePriority: imagePriority,
                               showSyncStatus: showSyncStatus,
@@ -408,7 +426,7 @@ class _TVPosterItem extends ConsumerWidget {
                 FladderImage(
                   key: ValueKey(poster.tvPosterLarge?.key ?? "${poster.id}_large"),
                   image: poster.tvPosterLarge,
-                  placeHolder: const _TVPosterPlaceholder(),
+                  placeHolder: TVLandscapePoster.placeholder,
                 ),
               AnimatedOpacity(
                 duration: _kAnimationDuration,
@@ -416,7 +434,7 @@ class _TVPosterItem extends ConsumerWidget {
                 child: FladderImage(
                   key: ValueKey(poster.tvPosterSmall?.key ?? "${poster.id}_small"),
                   image: poster.tvPosterSmall,
-                  placeHolder: const _TVPosterPlaceholder(),
+                  placeHolder: TVLandscapePoster.placeholder,
                 ),
               ),
               if (showLarge)

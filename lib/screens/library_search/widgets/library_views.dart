@@ -165,6 +165,7 @@ class LibraryViews extends ConsumerWidget {
                   artworkBuilder: (revealContext) => PosterImage(
                     poster: item,
                     tvLandscape: true,
+                    placeholder: TVLandscapePoster.placeholder,
                     revealContext: revealContext,
                     playVideo: (_) => item.play(context, ref),
                     excludeActions: excludeActions,

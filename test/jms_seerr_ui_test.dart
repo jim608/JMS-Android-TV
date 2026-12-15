@@ -99,6 +99,7 @@ void main() {
   Future<void> show(WidgetTester tester, Widget child,
       {bool dark = true,
       double scale = 1,
+      bool tv = false,
       Size size = const Size(432, 960)}) async {
     tester.view.physicalSize = size;
     tester.view.devicePixelRatio = 1;
@@ -128,16 +129,17 @@ void main() {
                   .copyWith(textScaler: TextScaler.linear(scale)),
               child: AdaptiveLayout(
                   data: AdaptiveLayoutModel(
-                      viewSize:
-                          size.width >= 600 ? ViewSize.desktop : ViewSize.phone,
-                      layoutMode: LayoutMode.single,
-                      inputDevice: size.width >= 600
-                          ? InputDevice.pointer
-                          : InputDevice.touch,
-                      platform: size.width >= 600
+                      viewSize: tv
+                          ? ViewSize.television
+                          : size.width >= 600 ? ViewSize.desktop : ViewSize.phone,
+                      layoutMode: tv ? LayoutMode.dual : LayoutMode.single,
+                      inputDevice: tv
+                          ? InputDevice.dPad
+                          : size.width >= 600 ? InputDevice.pointer : InputDevice.touch,
+                      platform: !tv && size.width >= 600
                           ? TargetPlatform.windows
                           : TargetPlatform.android,
-                      isDesktop: size.width >= 600,
+                      isDesktop: !tv && size.width >= 600,
                       posterDefaults:
                           const PosterDefaults(size: 160, ratio: 0.67),
                       controller: {
@@ -363,6 +365,42 @@ void main() {
     expect(fixture.reported, isTrue);
     expect(fixture.calls.last.url.path, '/api/v1/issue/91');
     expect(find.byType(SeerrReportDialog), findsNothing);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets('TV remote reaches a season below the fold before Submit is enabled', (tester) async {
+    fixture.requested = false;
+    final poster = await container.read(seerrApiProvider).fetchDashboardPosterFromIds(
+          tmdbId: 42,
+          mediaType: SeerrMediaType.tvshow,
+        );
+    await show(
+      tester,
+      Scaffold(
+        body: Builder(
+          builder: (context) => FilledButton(
+            onPressed: () => openSeerrRequestPopup(context, poster!),
+            child: const Text('開啟選季'),
+          ),
+        ),
+      ),
+      tv: true,
+      scale: 1.5,
+      size: const Size(960, 540),
+    );
+    await tester.tap(find.text('開啟選季'));
+    await tester.pumpAndSettle();
+    expect(FocusManager.instance.primaryFocus!.rect.contains(tester.getCenter(find.text('關閉'))), isTrue);
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowUp);
+    await tester.pumpAndSettle();
+    final season = find.ancestor(of: find.text('季 1'), matching: find.byType(FocusButton));
+    final target = find.descendant(of: season, matching: find.byType(InkWell)).first;
+    expect(target.hitTestable(), findsOneWidget);
+    expect(FocusManager.instance.primaryFocus!.rect.contains(tester.getCenter(target)), isTrue);
+    await tester.sendKeyEvent(LogicalKeyboardKey.select);
+    await tester.pumpAndSettle();
+    expect(tester.widget<Checkbox>(find.byType(Checkbox).first).value, isTrue);
+    expect(fixture.calls.where((call) => call.method == 'POST' && call.url.path == '/api/v1/request'), isEmpty);
     await tester.pumpWidget(const SizedBox.shrink());
   });
 

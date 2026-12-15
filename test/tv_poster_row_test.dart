@@ -1,4 +1,5 @@
 import 'package:auto_route/auto_route.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -105,6 +106,18 @@ void main() {
     expect(episodeLabel, findsOneWidget);
     expect(tester.widget<Text>(episodeLabel).semanticsLabel, contains(episodeRemaining));
     expect(find.text('2026'), findsNWidgets(3));
+    tester.view.physicalSize = const Size(960, 540);
+    tester.platformDispatcher.textScaleFactorTestValue = 1.5;
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    await tester.pumpAndSettle();
+    for (final minutes in [40, 3]) {
+      final label = find.textContaining(l10n.minutesShort(minutes));
+      expect(label, findsOneWidget);
+      final text = find.descendant(of: label, matching: find.byType(RichText));
+      expect(tester.renderObject<RenderParagraph>(text).didExceedMaxLines, isFalse);
+      expect(tester.widget<Text>(label).semanticsLabel, contains(l10n.jmsSleepRemaining(l10n.minutesShort(minutes))));
+    }
+
     expect(tester.takeException(), isNull);
   });
 
@@ -282,6 +295,14 @@ void main() {
       expect(artwork.width / artwork.height, closeTo(2.1, 0.02));
       expect(bounds(3).top, bounds(0).top);
       expect(bounds(4).top, greaterThan(bounds(3).top));
+      expect(tester.takeException(), isNull);
+
+      // The title below the artwork must remain visible when a short card has no image.
+      tester.view.physicalSize = const Size(960, 540);
+      tester.platformDispatcher.textScaleFactorTestValue = 1.5;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      await tester.pumpAndSettle();
+      expect(find.text('Grid film 0').hitTestable(), findsOneWidget);
       expect(tester.takeException(), isNull);
     },
   );

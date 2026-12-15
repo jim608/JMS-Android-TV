@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import 'package:auto_route/auto_route.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:iconsax_plus/iconsax_plus.dart';
 
@@ -50,6 +51,7 @@ class SeerrRequestPopup extends ConsumerStatefulWidget {
 
 class _SeerrRequestPopupState extends ConsumerState<SeerrRequestPopup> {
   final FocusNode _closeButtonFocusNode = FocusNode();
+  final FocusNode _seasonControls = FocusNode();
 
   @override
   void didChangeDependencies() {
@@ -69,6 +71,7 @@ class _SeerrRequestPopupState extends ConsumerState<SeerrRequestPopup> {
 
   @override
   void dispose() {
+    _seasonControls.dispose();
     _closeButtonFocusNode.dispose();
     super.dispose();
   }
@@ -290,11 +293,15 @@ class _SeerrRequestPopupState extends ConsumerState<SeerrRequestPopup> {
                     ),
                     if (model.type == SeerrMediaType.tvshow && seasons.isNotEmpty) ...[
                       const Divider(),
-                      SeerrSeasonsSection(
-                        model: model,
-                        requestState: requestState,
-                        seasons: seasons,
-                        seasonStatuses: seasonStatuses,
+                      Focus(
+                        focusNode: _seasonControls,
+                        canRequestFocus: false,
+                        child: SeerrSeasonsSection(
+                          model: model,
+                          requestState: requestState,
+                          seasons: seasons,
+                          seasonStatuses: seasonStatuses,
+                        ),
                       ),
                     ],
                     if (canShowAdvancedConfiguration) ...[
@@ -343,11 +350,28 @@ class _SeerrRequestPopupState extends ConsumerState<SeerrRequestPopup> {
                 ],
               ),
             ),
-            ElevatedButton(
-              autofocus: AdaptiveLayout.inputDeviceOf(context) == InputDevice.dPad,
-              focusNode: _closeButtonFocusNode,
-              onPressed: () => context.pop(),
-              child: Text(context.localized.close),
+            Focus(
+              canRequestFocus: false,
+              onKeyEvent: (_, event) {
+                // A long overview can put all seasons below the fixed footer.
+                // Until Submit is enabled, Up must still reach the scrollable list.
+                if (event is! KeyDownEvent ||
+                    event.logicalKey != LogicalKeyboardKey.arrowUp ||
+                    AdaptiveLayout.inputDeviceOf(context) != InputDevice.dPad ||
+                    requestState.canSubmitRequest) {
+                  return KeyEventResult.ignored;
+                }
+                final season = _seasonControls.traversalDescendants.firstOrNull;
+                if (season == null) return KeyEventResult.ignored;
+                season.requestFocus();
+                return KeyEventResult.handled;
+              },
+              child: ElevatedButton(
+                autofocus: AdaptiveLayout.inputDeviceOf(context) == InputDevice.dPad,
+                focusNode: _closeButtonFocusNode,
+                onPressed: () => context.pop(),
+                child: Text(context.localized.close),
+              ),
             )
           ],
         ),
