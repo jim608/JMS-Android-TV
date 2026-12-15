@@ -1,40 +1,42 @@
-# JMS · Jellyfin client
+# JMS for Android TV and Google TV
 
 [繁體中文](README.md) · **English**
 
-**Android TV / Google TV** users can install the same `-universal.apk` on 32-bit and 64-bit ARM systems. For the first upgrade from the ARMv7 test build, install the TV APK over the existing app to keep your settings. [TV releases](https://github.com/jim608/JMS-Android-TV/releases) · [Installation and updates](docs/JMS_ANDROID_TV.md#installation-and-updates)
+JMS is a Jellyfin client for Android TV and Google TV. Use your remote to browse movies, anime and series, pick up where you left off or watch a favourite season again.
 
-JMS (Jim608 Media Server) lets you browse your Jellyfin library, resume a film or episode, and choose audio and subtitle tracks on phones, computers, and TV interfaces. This repository maintains JMS for Android TV and Google TV. See [JMS-Android](https://github.com/jim608/JMS-Android) for the shared mobile, desktop and Web client. You will need a Jellyfin server address and an account from its administrator.
+[Download for TV](https://github.com/jim608/JMS-Android-TV/releases) · [Installation and updates](docs/JMS_ANDROID_TV.md#installation-and-updates) · [Changelog](CHANGELOG.en.md) · [Report an issue](https://github.com/jim608/JMS-Android-TV/issues)
 
-## Download and install
+## Install on your TV
 
-| Platform | Where to get JMS |
+1. Check that your TV or streaming box runs Android 7.0 or later and supports ARMv7 or ARM64. Have your Jellyfin server address and account ready.
+2. Download the file ending in `-universal.apk` from [TV releases](https://github.com/jim608/JMS-Android-TV/releases). The same APK works on 32-bit and 64-bit ARM systems. You can verify it against `SHA256SUMS.txt` from the same release.
+3. Open the APK on your TV and follow the Android prompts. If you have a previous JMS build signed with the same key, choose **Update** to keep your accounts and settings. The first upgrade from the older ARMv7 test build is manual.
+4. Open JMS and sign in to Jellyfin. To receive prereleases, enable them under **Settings → About**. Android will ask you to confirm each installation.
+
+## Use the remote
+
+| Task | Controls |
 | --- | --- |
-| Android TV / Google TV | Download the `-universal.apk` for ARMv7 and ARM64 from [TV releases](https://github.com/jim608/JMS-Android-TV/releases). |
-| Android ARM64 | Download the APK from [Android releases](https://github.com/jim608/JMS-Android/releases). The [.66 prerelease](https://github.com/jim608/JMS-Android/releases/tag/v0.12.1-jms.66) uses the existing JMS test signing key. |
-| Windows x64 | Get the Setup installer from [Windows releases](https://github.com/jim608/JMS-Desktop/releases). [Windows installation guide](https://github.com/jim608/JMS-Desktop/blob/jms/README.en.md) |
-| Linux x86_64 | Get the signed `-signed.flatpak` bundle from [Linux releases](https://github.com/jim608/JMS-Linux/releases). If you installed from a Flatpak repository, follow the [update guide](https://github.com/jim608/JMS-Linux/blob/jms/README.en.md) for that source. |
-| Steam Deck | The [Steam Deck guide](https://github.com/jim608/JMS-SteamDeck/blob/jms/README.en.md) covers Desktop Mode installation and controller use. [Deck test builds](https://github.com/jim608/JMS-SteamDeck/releases) have their own version numbers. |
+| Browse | Move left or right across the top tabs and down to a title. Press OK to open it. Pressing Back on Home asks before exiting. |
+| Preview a seek | Press OK during playback, move down to the timeline and press left or right to preview. Press OK to seek or Back to cancel and keep the previous playing or paused state. |
+| Change audio or subtitles | Choose Audio or Subtitles in the controls. If subtitles appear early, increase the offset. If late, decrease it. Set it to 0 to reset. Options depend on the player and subtitle track. |
+| Check playback | Open playback information to see whether the video is playing directly or the server is transcoding it. |
+| Find help | Open **How to use JMS** from More or Settings. Scan the QR codes under About to view the source or report an issue. |
 
-**First run on Android**
+## Rewatch a series
 
-1. Download the ARM64 APK for your chosen release. Verify it against that release’s `SHA256SUMS.txt`, then install it.
-2. Open JMS, enter your Jellyfin server address, and sign in. Select a title to play it or resume where you left off.
-3. To check for updates, open **Settings → About**. Enable prerelease updates if you want test builds. Android asks you to confirm installation after the download.
+Choose **Rewatch** on a series or season page. When you replay a completed season, the prompt also lets you choose the entire series, the current season or just that episode.
 
-## Watching and requesting media
+During a rewatch, finishing episode 1 puts episode 2 in **Next Up** even if you have already seen it. JMS keeps rewatch progress separately for each device, server and account. Choose **End rewatch** on the details page at any time. Your original watched status is preserved.
 
-- **Subtitle timing.** Supported players can adjust the offset and remember it for the account, edition, and subtitle track. MPV on Windows and Linux lets you adjust the primary and secondary tracks independently.
-- **Offline viewing.** Download videos to the device when your server permits it. You can see or cancel a queued download, then play completed downloads from the offline library.
-- **Watch Together.** Create or join rooms on a Jellyfin server with SyncPlay support. On TV, open Watch Together from the expanded top navigation bar. Available room controls depend on your account permissions.
-- **Seerr requests and reports.** If your administrator has configured Jellyseerr or Seerr, use your account to find titles missing from the library, track requests, or report playback issues.
-- **Playback preferences.** Switch themes, adjust ambient lighting, or set a sleep timer. Desktop users can opt in to sharing playback status on Discord.
+## Request titles and watch together
 
-## Interface preview
+- **Seerr** — When you sign in to JMS, it tries to connect to your linked Seerr account in the background. You may need to verify your account manually if JMS cannot confirm the server identity or restore your session.
+- **Watch together** — Each viewer signs in to the same Jellyfin server with their own account. Once a friend with permission creates a room, open **More → Watch together** on Home and enter the six-digit code. Both the server and player need SyncPlay support.
 
-![Desktop home screen of the JMS web app with a demo library](docs/images/jms-desktop-home.png)
+## Other platforms
 
-The screenshot shows the .44 web app with a demo library. See the [phone-width home screen](docs/images/jms-mobile-home.png), [title details](docs/images/jms-desktop-details.png), and [screenshot sources](docs/images/README.md).
+[Android mobile and Web source](https://github.com/jim608/JMS-Android) · [Windows](https://github.com/jim608/JMS-Desktop) · [Linux](https://github.com/jim608/JMS-Linux) · [Steam Deck](https://github.com/jim608/JMS-SteamDeck)
 
 ## Source and license
 
