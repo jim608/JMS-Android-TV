@@ -1,12 +1,11 @@
-# JMS 0.12.1-jms.74
+# JMS 0.12.1-jms.75
 
 ## 繁體中文 / Traditional Chinese
 
 ### 修正
 
-- 電影和影集沒有封面時，改用符合橫式卡片比例的預設圖示，避免片名超出畫面。
-- 放大介面文字後，首頁雙行續看卡片會保留剩餘分鐘數，過長的說明才會縮短。
-- 在 Seerr 選季視窗中，若「送出請求」尚未啟用，從「關閉」按遙控器向上鍵可捲到第一個可選的季。
+- 在首頁按遙控器向下鍵移到「繼續觀看」時，片名不再與 JMS 標誌和導覽列重疊。回到頂端後，推薦影片的背景圖會完整顯示。
+- 在電影、動漫和影集分頁捲動時，篩選和播放按鈕不再與下方的分類標題或海報重疊。放大介面文字後，工具列底色也會跟著調整高度。
 
 ### 更新注意事項
 
@@ -16,9 +15,8 @@
 
 ### Fixed
 
-- Movies and series without artwork now use a landscape placeholder so their titles stay inside the card.
-- Two-line Continue Watching cards reserve room for the remaining minutes when you increase the text size.
-- In the Seerr season picker, press Up from Close while Submit is disabled to scroll to the first selectable season.
+- Press Down on the home screen to reach Continue Watching without the featured title overlapping the JMS logo or navigation tabs. Returning to the top restores the full backdrop.
+- Category headings and posters no longer show through the filter and playback controls as you scroll through Movies, Anime or Series. The toolbar background now adjusts to larger text sizes.
 
 ### Update notes
 

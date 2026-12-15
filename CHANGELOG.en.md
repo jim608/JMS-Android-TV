@@ -1,3 +1,14 @@
+# JMS 0.12.1-jms.75
+
+## Fixed
+
+- Press Down on the home screen to reach Continue Watching without the featured title overlapping the JMS logo or navigation tabs. Returning to the top restores the full backdrop.
+- Category headings and posters no longer show through the filter and playback controls as you scroll through Movies, Anime or Series. The toolbar background now adjusts to larger text sizes.
+
+## Update notes
+
+- Android TV and Google TV share a universal ARM APK. Choose Update on the TV to keep your accounts and settings when upgrading.
+
 # JMS 0.12.1-jms.74
 
 ## Fixed
