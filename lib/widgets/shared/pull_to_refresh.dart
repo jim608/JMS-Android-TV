@@ -5,9 +5,9 @@ import 'package:flutter/services.dart';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import 'package:fladder/providers/jellyfin_websocket_provider.dart';
-import 'package:fladder/providers/user_provider.dart';
-import 'package:fladder/util/refresh_state.dart';
+import 'package:jms/providers/jellyfin_websocket_provider.dart';
+import 'package:jms/providers/user_provider.dart';
+import 'package:jms/util/refresh_state.dart';
 
 class PullToRefresh extends ConsumerStatefulWidget {
   final GlobalKey<RefreshIndicatorState>? refreshKey;

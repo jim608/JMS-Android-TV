@@ -6,11 +6,11 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:fladder/util/adaptive_layout/adaptive_layout.dart';
-import 'package:fladder/util/focus_provider.dart';
-import 'package:fladder/util/focus_helper.dart';
-import 'package:fladder/util/input_detector.dart';
-import 'package:fladder/widgets/shared/controller_navigation.dart';
+import 'package:jms/util/adaptive_layout/adaptive_layout.dart';
+import 'package:jms/util/focus_provider.dart';
+import 'package:jms/util/focus_helper.dart';
+import 'package:jms/util/input_detector.dart';
+import 'package:jms/widgets/shared/controller_navigation.dart';
 
 void main() {
   Future<void> pumpButton(

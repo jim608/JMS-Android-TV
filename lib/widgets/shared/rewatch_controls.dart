@@ -1,13 +1,13 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
-import 'package:fladder/models/item_base_model.dart';
-import 'package:fladder/models/items/episode_model.dart';
-import 'package:fladder/models/items/season_model.dart';
-import 'package:fladder/models/items/series_model.dart';
-import 'package:fladder/providers/rewatch_provider.dart';
-import 'package:fladder/theme/tv_palette.dart';
-import 'package:fladder/util/item_base_model/play_item_helpers.dart';
+import 'package:jms/models/item_base_model.dart';
+import 'package:jms/models/items/episode_model.dart';
+import 'package:jms/models/items/season_model.dart';
+import 'package:jms/models/items/series_model.dart';
+import 'package:jms/providers/rewatch_provider.dart';
+import 'package:jms/theme/tv_palette.dart';
+import 'package:jms/util/item_base_model/play_item_helpers.dart';
 
 String _text(BuildContext context, String zh, String en) =>
     Localizations.localeOf(context).languageCode == 'zh' ? zh : en;

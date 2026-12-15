@@ -4,11 +4,11 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/legacy.dart';
 
-import 'package:fladder/jellyfin/jellyfin_open_api.swagger.dart';
-import 'package:fladder/models/settings/video_player_settings.dart';
-import 'package:fladder/profiles/web_profile.dart';
-import 'package:fladder/providers/settings/video_player_settings_provider.dart';
-import 'package:fladder/src/video_player_helper.g.dart' show NativeVideoActivity;
+import 'package:jms/jellyfin/jellyfin_open_api.swagger.dart';
+import 'package:jms/models/settings/video_player_settings.dart';
+import 'package:jms/profiles/web_profile.dart';
+import 'package:jms/providers/settings/video_player_settings_provider.dart';
+import 'package:jms/src/video_player_helper.g.dart' show NativeVideoActivity;
 
 final videoProfileProvider = StateProvider.autoDispose<DeviceProfile>(
     (ref) => defaultProfile(ref.watch(videoPlayerSettingsProvider.select((value) => value.wantedPlayer))));

@@ -3,18 +3,18 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-import 'package:fladder/localization_delegates.dart';
-import 'package:fladder/models/settings/arguments_model.dart';
-import 'package:fladder/models/settings/home_settings_model.dart';
-import 'package:fladder/providers/arguments_provider.dart';
-import 'package:fladder/providers/settings/home_settings_provider.dart';
-import 'package:fladder/providers/shared_provider.dart';
-import 'package:fladder/screens/settings/client_sections/client_settings_theme.dart';
-import 'package:fladder/screens/settings/settings_list_tile.dart';
-import 'package:fladder/screens/settings/widgets/settings_list_group.dart';
-import 'package:fladder/util/adaptive_layout/adaptive_layout.dart';
-import 'package:fladder/util/adaptive_layout/adaptive_layout_model.dart';
-import 'package:fladder/util/poster_defaults.dart';
+import 'package:jms/localization_delegates.dart';
+import 'package:jms/models/settings/arguments_model.dart';
+import 'package:jms/models/settings/home_settings_model.dart';
+import 'package:jms/providers/arguments_provider.dart';
+import 'package:jms/providers/settings/home_settings_provider.dart';
+import 'package:jms/providers/shared_provider.dart';
+import 'package:jms/screens/settings/client_sections/client_settings_theme.dart';
+import 'package:jms/screens/settings/settings_list_tile.dart';
+import 'package:jms/screens/settings/widgets/settings_list_group.dart';
+import 'package:jms/util/adaptive_layout/adaptive_layout.dart';
+import 'package:jms/util/adaptive_layout/adaptive_layout_model.dart';
+import 'package:jms/util/poster_defaults.dart';
 
 void main() {
   test('modern television presentation follows TV mode and the classic preference', () {

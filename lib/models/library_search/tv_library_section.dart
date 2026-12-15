@@ -1,5 +1,5 @@
-import 'package:fladder/jellyfin/jellyfin_open_api.enums.swagger.dart';
-import 'package:fladder/models/view_model.dart';
+import 'package:jms/jellyfin/jellyfin_open_api.enums.swagger.dart';
+import 'package:jms/models/view_model.dart';
 
 enum TvLibrarySection {
   anime,

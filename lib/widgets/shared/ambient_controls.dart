@@ -2,10 +2,10 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/legacy.dart';
 
-import 'package:fladder/providers/settings/video_player_settings_provider.dart';
-import 'package:fladder/util/localization_helper.dart';
-import 'package:fladder/util/ambient_interval.dart';
-import 'package:fladder/widgets/shared/fladder_slider.dart';
+import 'package:jms/providers/settings/video_player_settings_provider.dart';
+import 'package:jms/util/localization_helper.dart';
+import 'package:jms/util/ambient_interval.dart';
+import 'package:jms/widgets/shared/jms_slider.dart';
 
 class AmbientControls extends ConsumerStatefulWidget {
   final bool television;
@@ -120,7 +120,7 @@ class _AmbientControlsState extends ConsumerState<AmbientControls> {
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Text('${context.localized.jmsAmbientIntensity}: ${(appearance.intensity * 100).round()}%'),
-        FladderSlider(
+        JmsSlider(
           key: const Key('ambient-intensity'),
           value: appearance.intensity,
           divisions: 20,
@@ -128,7 +128,7 @@ class _AmbientControlsState extends ConsumerState<AmbientControls> {
           onChangeEnd: (_) => _save(),
         ),
         Text('${context.localized.jmsAmbientSpread}: ${(appearance.spread * 100).round()}%'),
-        FladderSlider(
+        JmsSlider(
           key: const Key('ambient-spread'),
           value: appearance.spread,
           divisions: 20,
@@ -156,7 +156,7 @@ class _AmbientControlsState extends ConsumerState<AmbientControls> {
               child: Text(context.localized.jmsAmbientIntervalValue(interval.toStringAsFixed(3))),
             ),
           ]),
-          FladderSlider(
+          JmsSlider(
             key: const Key('ambient-interval'),
             value: interval,
             min: ambientMinimumIntervalSeconds,

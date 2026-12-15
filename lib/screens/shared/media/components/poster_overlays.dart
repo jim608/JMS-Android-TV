@@ -2,13 +2,13 @@ import 'package:material_ui/material_ui.dart';
 
 import 'package:iconsax_plus/iconsax_plus.dart';
 
-import 'package:fladder/models/item_base_model.dart';
-import 'package:fladder/models/items/photos_model.dart';
-import 'package:fladder/models/items/watched_state.dart';
-import 'package:fladder/theme.dart';
-import 'package:fladder/util/humanize_duration.dart';
-import 'package:fladder/util/localization_helper.dart';
-import 'package:fladder/widgets/shared/status_card.dart';
+import 'package:jms/models/item_base_model.dart';
+import 'package:jms/models/items/photos_model.dart';
+import 'package:jms/models/items/watched_state.dart';
+import 'package:jms/theme.dart';
+import 'package:jms/util/humanize_duration.dart';
+import 'package:jms/util/localization_helper.dart';
+import 'package:jms/widgets/shared/status_card.dart';
 
 class SelectedPosterOverlay extends StatelessWidget {
   final ItemBaseModel poster;

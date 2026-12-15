@@ -3,8 +3,8 @@ import 'dart:js_interop';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:web/web.dart' as web;
 
-import 'package:fladder/providers/video_player_provider.dart';
-import 'package:fladder/widgets/full_screen_helpers/full_screen_wrapper.dart';
+import 'package:jms/providers/video_player_provider.dart';
+import 'package:jms/widgets/full_screen_helpers/full_screen_wrapper.dart';
 
 class FullScreenHelper implements FullScreenWrapper {
   const FullScreenHelper._();

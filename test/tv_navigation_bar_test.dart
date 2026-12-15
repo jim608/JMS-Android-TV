@@ -1,10 +1,10 @@
 import 'dart:convert';
 
-import 'package:fladder/models/item_base_model.dart';
-import 'package:fladder/models/settings/client_settings_model.dart';
-import 'package:fladder/providers/settings/client_settings_provider.dart';
-import 'package:fladder/providers/settings/home_settings_provider.dart';
-import 'package:fladder/screens/library_search/library_search_screen.dart';
+import 'package:jms/models/item_base_model.dart';
+import 'package:jms/models/settings/client_settings_model.dart';
+import 'package:jms/providers/settings/client_settings_provider.dart';
+import 'package:jms/providers/settings/home_settings_provider.dart';
+import 'package:jms/screens/library_search/library_search_screen.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter/widgets.dart';

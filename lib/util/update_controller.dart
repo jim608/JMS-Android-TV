@@ -5,10 +5,10 @@ import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-import 'package:fladder/util/update_checker.dart';
-import 'package:fladder/util/update_source.dart';
-import 'package:fladder/util/jms_test_profile_policy.dart';
-import 'package:fladder/util/flatpak_update_capability.dart';
+import 'package:jms/util/update_checker.dart';
+import 'package:jms/util/update_source.dart';
+import 'package:jms/util/jms_test_profile_policy.dart';
+import 'package:jms/util/flatpak_update_capability.dart';
 
 enum UpdatePackageChannel { official, community, unknown }
 

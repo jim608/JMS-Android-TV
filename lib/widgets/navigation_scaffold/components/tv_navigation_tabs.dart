@@ -1,12 +1,12 @@
 import 'package:material_ui/material_ui.dart';
 
 import 'package:auto_route/auto_route.dart';
-import 'package:fladder/models/item_base_model.dart';
-import 'package:fladder/models/library_search/tv_library_section.dart';
-import 'package:fladder/routes/auto_router.gr.dart';
-import 'package:fladder/theme/tv_palette.dart';
-import 'package:fladder/util/localization_helper.dart';
-import 'package:fladder/widgets/navigation_scaffold/components/destination_model.dart';
+import 'package:jms/models/item_base_model.dart';
+import 'package:jms/models/library_search/tv_library_section.dart';
+import 'package:jms/routes/auto_router.gr.dart';
+import 'package:jms/theme/tv_palette.dart';
+import 'package:jms/util/localization_helper.dart';
+import 'package:jms/widgets/navigation_scaffold/components/destination_model.dart';
 
 class TvNavigationTabs extends StatelessWidget {
   const TvNavigationTabs({

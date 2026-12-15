@@ -3,10 +3,10 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/legacy.dart';
 
-import 'package:fladder/providers/video_player_provider.dart';
-import 'package:fladder/util/input_handler.dart';
-import 'package:fladder/util/localization_helper.dart';
-import 'package:fladder/util/subtitle_offset.dart';
+import 'package:jms/providers/video_player_provider.dart';
+import 'package:jms/util/input_handler.dart';
+import 'package:jms/util/localization_helper.dart';
+import 'package:jms/util/subtitle_offset.dart';
 
 final subtitleOffsetVisibleProvider =
     StateProvider.autoDispose<bool>((ref) => false);

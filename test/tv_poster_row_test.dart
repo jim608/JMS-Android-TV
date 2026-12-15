@@ -6,27 +6,27 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:transparent_image/transparent_image.dart';
 
-import 'package:fladder/jellyfin/jellyfin_open_api.swagger.dart' as dto;
-import 'package:fladder/l10n/generated/app_localizations.dart';
-import 'package:fladder/localization_delegates.dart';
-import 'package:fladder/models/item_base_model.dart';
-import 'package:fladder/models/items/album_model.dart';
-import 'package:fladder/models/items/episode_model.dart';
-import 'package:fladder/models/items/images_models.dart';
-import 'package:fladder/models/items/movie_model.dart';
-import 'package:fladder/models/library_search/library_search_options.dart';
-import 'package:fladder/providers/settings/home_settings_provider.dart';
-import 'package:fladder/routes/auto_router.gr.dart';
-import 'package:fladder/screens/library_search/widgets/library_views.dart';
-import 'package:fladder/screens/shared/media/components/poster_image.dart';
-import 'package:fladder/screens/shared/media/components/poster_overlays.dart';
-import 'package:fladder/screens/shared/media/poster_row.dart';
-import 'package:fladder/screens/shared/media/tv_poster_row.dart';
-import 'package:fladder/util/adaptive_layout/adaptive_layout.dart';
-import 'package:fladder/util/adaptive_layout/adaptive_layout_model.dart';
-import 'package:fladder/util/focus_provider.dart';
-import 'package:fladder/util/fladder_image.dart';
-import 'package:fladder/util/poster_defaults.dart';
+import 'package:jms/jellyfin/jellyfin_open_api.swagger.dart' as dto;
+import 'package:jms/l10n/generated/app_localizations.dart';
+import 'package:jms/localization_delegates.dart';
+import 'package:jms/models/item_base_model.dart';
+import 'package:jms/models/items/album_model.dart';
+import 'package:jms/models/items/episode_model.dart';
+import 'package:jms/models/items/images_models.dart';
+import 'package:jms/models/items/movie_model.dart';
+import 'package:jms/models/library_search/library_search_options.dart';
+import 'package:jms/providers/settings/home_settings_provider.dart';
+import 'package:jms/routes/auto_router.gr.dart';
+import 'package:jms/screens/library_search/widgets/library_views.dart';
+import 'package:jms/screens/shared/media/components/poster_image.dart';
+import 'package:jms/screens/shared/media/components/poster_overlays.dart';
+import 'package:jms/screens/shared/media/poster_row.dart';
+import 'package:jms/screens/shared/media/tv_poster_row.dart';
+import 'package:jms/util/adaptive_layout/adaptive_layout.dart';
+import 'package:jms/util/adaptive_layout/adaptive_layout_model.dart';
+import 'package:jms/util/focus_provider.dart';
+import 'package:jms/util/jms_image.dart';
+import 'package:jms/util/poster_defaults.dart';
 
 Widget _television(BuildContext context, Widget? child) => AdaptiveLayout(
   data: const AdaptiveLayoutModel(
@@ -147,8 +147,8 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    final art = tester.widget<FladderImage>(
-      find.descendant(of: find.byKey(const ValueKey('with-art')), matching: find.byType(FladderImage)),
+    final art = tester.widget<JmsImage>(
+      find.descendant(of: find.byKey(const ValueKey('with-art')), matching: find.byType(JmsImage)),
     );
     expect(art.image, same(backdrop));
     expect(find.image(backdrop.imageProvider), findsOneWidget);

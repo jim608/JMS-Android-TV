@@ -4,13 +4,13 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_typeahead/flutter_typeahead.dart';
 import 'package:iconsax_plus/iconsax_plus.dart';
 
-import 'package:fladder/models/item_base_model.dart';
-import 'package:fladder/providers/library_search_provider.dart';
-import 'package:fladder/providers/settings/home_settings_provider.dart';
-import 'package:fladder/screens/shared/outlined_text_field.dart';
-import 'package:fladder/theme.dart';
-import 'package:fladder/util/fladder_image.dart';
-import 'package:fladder/util/localization_helper.dart';
+import 'package:jms/models/item_base_model.dart';
+import 'package:jms/providers/library_search_provider.dart';
+import 'package:jms/providers/settings/home_settings_provider.dart';
+import 'package:jms/screens/shared/outlined_text_field.dart';
+import 'package:jms/theme.dart';
+import 'package:jms/util/jms_image.dart';
+import 'package:jms/util/localization_helper.dart';
 
 class SuggestionSearchBar extends ConsumerStatefulWidget {
   final String? title;
@@ -174,7 +174,7 @@ class _SearchBarState extends ConsumerState<SuggestionSearchBar> {
                               color: colors.surfaceContainerHighest,
                               child: Icon(suggestion.type.icon, color: colors.onSurfaceVariant),
                             )
-                          : FladderImage(image: image, fit: BoxFit.cover),
+                          : JmsImage(image: image, fit: BoxFit.cover),
                     ),
                   ),
                   const SizedBox(width: 12),
@@ -212,7 +212,7 @@ class _SearchBarState extends ConsumerState<SuggestionSearchBar> {
                       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(5)),
                       child: AspectRatio(
                         aspectRatio: 0.8,
-                        child: FladderImage(image: suggestion.images?.primary, fit: BoxFit.cover),
+                        child: JmsImage(image: suggestion.images?.primary, fit: BoxFit.cover),
                       ),
                     ),
                     const SizedBox(width: 8),

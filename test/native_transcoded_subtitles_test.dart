@@ -1,10 +1,10 @@
-import 'package:fladder/jellyfin/jellyfin_open_api.enums.swagger.dart';
-import 'package:fladder/models/items/media_streams_model.dart';
-import 'package:fladder/models/playback/playback_model.dart';
-import 'package:fladder/models/settings/video_player_settings.dart';
-import 'package:fladder/profiles/default_profile.dart';
-import 'package:fladder/src/video_player_helper.g.dart' show PlaybackState;
-import 'package:fladder/wrappers/players/native_player.dart';
+import 'package:jms/jellyfin/jellyfin_open_api.enums.swagger.dart';
+import 'package:jms/models/items/media_streams_model.dart';
+import 'package:jms/models/playback/playback_model.dart';
+import 'package:jms/models/settings/video_player_settings.dart';
+import 'package:jms/profiles/default_profile.dart';
+import 'package:jms/src/video_player_helper.g.dart' show PlaybackState;
+import 'package:jms/wrappers/players/native_player.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 class _Media extends Fake implements PlaybackModel {

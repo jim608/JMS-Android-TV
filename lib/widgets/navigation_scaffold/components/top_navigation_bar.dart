@@ -1,4 +1,4 @@
-import 'package:fladder/widgets/shared/jms_guide.dart';
+import 'package:jms/widgets/shared/jms_guide.dart';
 import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
@@ -8,31 +8,31 @@ import 'package:collection/collection.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:iconsax_plus/iconsax_plus.dart';
 
-import 'package:fladder/models/item_base_model.dart';
-import 'package:fladder/models/library_search/tv_library_section.dart';
-import 'package:fladder/models/settings/client_settings_model.dart';
-import 'package:fladder/providers/settings/client_settings_provider.dart';
-import 'package:fladder/providers/settings/home_settings_provider.dart';
-import 'package:fladder/providers/user_provider.dart';
-import 'package:fladder/routes/auto_router.dart';
-import 'package:fladder/routes/auto_router.gr.dart';
-import 'package:fladder/screens/shared/fladder_icon.dart';
-import 'package:fladder/screens/video_player/components/syncplay_dialog.dart';
-import 'package:fladder/theme/tv_palette.dart';
-import 'package:fladder/util/adaptive_layout/adaptive_layout.dart';
-import 'package:fladder/util/focus_provider.dart';
-import 'package:fladder/util/localization_helper.dart';
-import 'package:fladder/widgets/navigation_scaffold/components/adaptive_fab.dart';
-import 'package:fladder/widgets/navigation_scaffold/components/background_image.dart';
-import 'package:fladder/widgets/navigation_scaffold/components/destination_model.dart';
-import 'package:fladder/widgets/navigation_scaffold/components/navigation_button.dart';
-import 'package:fladder/widgets/navigation_scaffold/components/settings_user_icon.dart';
-import 'package:fladder/widgets/navigation_scaffold/components/syncplay_navigation_button.dart';
-import 'package:fladder/widgets/navigation_scaffold/components/tv_navigation_tabs.dart';
-import 'package:fladder/widgets/shared/custom_tooltip.dart';
-import 'package:fladder/widgets/shared/horizontal_list.dart';
-import 'package:fladder/widgets/shared/remote_control_entry.dart';
-import 'package:fladder/widgets/shared/syncplay_home_entry.dart';
+import 'package:jms/models/item_base_model.dart';
+import 'package:jms/models/library_search/tv_library_section.dart';
+import 'package:jms/models/settings/client_settings_model.dart';
+import 'package:jms/providers/settings/client_settings_provider.dart';
+import 'package:jms/providers/settings/home_settings_provider.dart';
+import 'package:jms/providers/user_provider.dart';
+import 'package:jms/routes/auto_router.dart';
+import 'package:jms/routes/auto_router.gr.dart';
+import 'package:jms/screens/shared/jms_icon.dart';
+import 'package:jms/screens/video_player/components/syncplay_dialog.dart';
+import 'package:jms/theme/tv_palette.dart';
+import 'package:jms/util/adaptive_layout/adaptive_layout.dart';
+import 'package:jms/util/focus_provider.dart';
+import 'package:jms/util/localization_helper.dart';
+import 'package:jms/widgets/navigation_scaffold/components/adaptive_fab.dart';
+import 'package:jms/widgets/navigation_scaffold/components/background_image.dart';
+import 'package:jms/widgets/navigation_scaffold/components/destination_model.dart';
+import 'package:jms/widgets/navigation_scaffold/components/navigation_button.dart';
+import 'package:jms/widgets/navigation_scaffold/components/settings_user_icon.dart';
+import 'package:jms/widgets/navigation_scaffold/components/syncplay_navigation_button.dart';
+import 'package:jms/widgets/navigation_scaffold/components/tv_navigation_tabs.dart';
+import 'package:jms/widgets/shared/custom_tooltip.dart';
+import 'package:jms/widgets/shared/horizontal_list.dart';
+import 'package:jms/widgets/shared/remote_control_entry.dart';
+import 'package:jms/widgets/shared/syncplay_home_entry.dart';
 
 final topBarNode = FocusScopeNode(debugLabel: 'topBarScope');
 
@@ -338,7 +338,7 @@ class _TopNavigationBarState extends ConsumerState<TopNavigationBar> {
               maxWidth: logoSize,
               minHeight: logoSize,
               maxHeight: logoSize,
-              child: FladderIconOutlined(size: logoSize, color: Colors.white),
+              child: JmsIconOutlined(size: logoSize, color: Colors.white),
             ),
           ),
         ),
