@@ -7,7 +7,7 @@ import tempfile
 import zipfile
 
 from jms_android_plugin_registrant import require_tv_plugin_registrant
-from jms_git_release import verify_build_record
+from jms_git_release import check_jms_lineage, verify_build_record
 from jms_publication import ROOT, SIGNER, evidence_file, publication_gates, read_json, save_json, sha256
 from package_jms_sources import committed_archive
 from prepare_jms_release import apk_info
@@ -91,6 +91,7 @@ def prepare(apk, record_path, output, sdk, policy_path=None):
             failures = publication_gates(policy, staged_apk, SIGNER, repository=REPOSITORY)
             if failures:
                 raise ValueError('; '.join(failures))
+            check_jms_lineage(REPOSITORY, online=True, expected=commit)
             status.update(status='RELEASE_CHECKS_PASSED', nativeSourceAudit='PASS', signingCustodyAudit='PASS')
         save_json(stage / 'publication-status.json', status)
         if policy_path is not None:
