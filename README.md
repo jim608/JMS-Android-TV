@@ -4,7 +4,7 @@
 
 JMS 是為 Android TV 和 Google TV 設計的 Jellyfin 用戶端。用遙控器瀏覽電影、動漫與影集，接續未看完的影片，或從第一集重新觀看。
 
-[下載 .75 預發行版 APK](https://github.com/jim608/JMS-Android-TV/releases/download/v0.12.1-jms.75/JMS-Android-TV-0.12.1-jms.75-universal.apk) · [版本說明及 SHA256SUMS.txt](https://github.com/jim608/JMS-Android-TV/releases/tag/v0.12.1-jms.75) · [下載電視版](https://github.com/jim608/JMS-Android-TV/releases) · [安裝與升級指南](docs/JMS_ANDROID_TV.md) · [版本紀錄](CHANGELOG.md) · [問題回報](https://github.com/jim608/JMS-Android-TV/issues)
+[下載 .76 預發行版 APK](https://github.com/jim608/JMS-Android-TV/releases/download/v0.12.1-jms.76/JMS-Android-TV-0.12.1-jms.76-universal.apk) · [版本說明及 SHA256SUMS.txt](https://github.com/jim608/JMS-Android-TV/releases/tag/v0.12.1-jms.76) · [下載電視版](https://github.com/jim608/JMS-Android-TV/releases) · [安裝與升級指南](docs/JMS_ANDROID_TV.md) · [版本紀錄](CHANGELOG.md) · [問題回報](https://github.com/jim608/JMS-Android-TV/issues)
 
 ## 在電視上安裝
 

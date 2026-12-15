@@ -1,3 +1,14 @@
+# JMS 0.12.1-jms.76
+
+## Changed
+
+- JMS reads the current account’s new settings first. If you haven’t saved any yet, it copies your previous playback preferences and leaves the originals intact.
+- JMS now maintains the player and picture-in-picture sources in its own repository. The package versions are unchanged.
+
+## Update notes
+
+- Android TV and Google TV share a universal ARM APK. Choose Update to keep your accounts and settings, then open JMS once to register background notifications again.
+
 # JMS 0.12.1-jms.75
 
 ## Fixed

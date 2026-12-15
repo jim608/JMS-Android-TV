@@ -1,23 +1,23 @@
-# JMS 0.12.1-jms.75
+# JMS 0.12.1-jms.76
 
 ## 繁體中文 / Traditional Chinese
 
-### 修正
+### 調整
 
-- 在首頁按遙控器向下鍵移到「繼續觀看」時，片名不再與 JMS 標誌和導覽列重疊。回到頂端後，推薦影片的背景圖會完整顯示。
-- 在電影、動漫和影集分頁捲動時，篩選和播放按鈕不再與下方的分類標題或海報重疊。放大介面文字後，工具列底色也會跟著調整高度。
+- JMS 會優先讀取目前帳號的新設定。若尚未儲存，會沿用舊版的播放偏好，並保留原有設定。
+- 播放器與子母畫面的原始碼改由 JMS 專案維護，這次沿用原本的套件版本。
 
 ### 更新注意事項
 
-- Android TV 與 Google TV 共用通用 ARM 安裝包。從上一版更新時，請在電視上選「更新」以保留登入資料和設定。
+- Android TV 與 Google TV 共用通用 ARM 安裝包。請選「更新」保留帳號與設定，更新後開啟一次 JMS，讓背景通知重新註冊。
 
 ## English
 
-### Fixed
+### Changed
 
-- Press Down on the home screen to reach Continue Watching without the featured title overlapping the JMS logo or navigation tabs. Returning to the top restores the full backdrop.
-- Category headings and posters no longer show through the filter and playback controls as you scroll through Movies, Anime or Series. The toolbar background now adjusts to larger text sizes.
+- JMS reads the current account’s new settings first. If you haven’t saved any yet, it copies your previous playback preferences and leaves the originals intact.
+- JMS now maintains the player and picture-in-picture sources in its own repository. The package versions are unchanged.
 
 ### Update notes
 
-- Android TV and Google TV share a universal ARM APK. Choose Update on the TV to keep your accounts and settings when upgrading.
+- Android TV and Google TV share a universal ARM APK. Choose Update to keep your accounts and settings, then open JMS once to register background notifications again.

@@ -4,7 +4,7 @@
 
 JMS is a Jellyfin client for Android TV and Google TV. Use your remote to browse movies, anime and series, pick up where you left off or watch a favourite season again.
 
-[Download the .75 prerelease APK](https://github.com/jim608/JMS-Android-TV/releases/download/v0.12.1-jms.75/JMS-Android-TV-0.12.1-jms.75-universal.apk) · [Release notes and SHA256SUMS.txt](https://github.com/jim608/JMS-Android-TV/releases/tag/v0.12.1-jms.75) · [Download for TV](https://github.com/jim608/JMS-Android-TV/releases) · [Installation and updates](docs/JMS_ANDROID_TV.md#installation-and-updates) · [Changelog](CHANGELOG.en.md) · [Report an issue](https://github.com/jim608/JMS-Android-TV/issues)
+[Download the .76 prerelease APK](https://github.com/jim608/JMS-Android-TV/releases/download/v0.12.1-jms.76/JMS-Android-TV-0.12.1-jms.76-universal.apk) · [Release notes and SHA256SUMS.txt](https://github.com/jim608/JMS-Android-TV/releases/tag/v0.12.1-jms.76) · [Download for TV](https://github.com/jim608/JMS-Android-TV/releases) · [Installation and updates](docs/JMS_ANDROID_TV.md#installation-and-updates) · [Changelog](CHANGELOG.en.md) · [Report an issue](https://github.com/jim608/JMS-Android-TV/issues)
 
 ## Install on your TV
 
