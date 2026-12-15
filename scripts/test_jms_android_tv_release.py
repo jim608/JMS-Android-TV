@@ -114,6 +114,29 @@ class TelevisionPreparation(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'established JMS APK signer'):
             self.prepare()
 
+    def test_signed_source_identity_survives_only_review_and_packaging_changes(self):
+        source = '1' * 40
+        head = '2' * 40
+        with patch.object(tv, 'check_jms_lineage', return_value=(tv.REPOSITORY, source)) as lineage, \
+                patch.object(tv, 'git') as git:
+            tv.verify_review_history(source)
+            lineage.assert_called_once_with('jim608/JMS-Android-TV', online=True)
+            git.assert_not_called()
+
+        review = 'config/jms_public_privacy_reviews.json'
+        with patch.object(tv, 'check_jms_lineage', return_value=(tv.REPOSITORY, head)), \
+                patch.object(tv, 'git', side_effect=['', review]) as git:
+            tv.verify_review_history(source)
+            git.assert_any_call('--no-replace-objects', 'merge-base', '--is-ancestor', source, head)
+            git.assert_any_call('--no-replace-objects', 'diff', '--name-only', '--no-renames', source, head, '--')
+
+        for changed in ('lib/main.dart', 'pubspec.lock', 'android/app/build.gradle', 'scripts/build_jms_android.ps1',
+                        'scripts/check_jms_git_privacy.py', 'config/jms_android_tv_updates.json'):
+            with self.subTest(path=changed), patch.object(tv, 'check_jms_lineage', return_value=(tv.REPOSITORY, head)), \
+                    patch.object(tv, 'git', side_effect=['', review + '\n' + changed]):
+                with self.assertRaisesRegex(ValueError, 'outside APK review'):
+                    tv.verify_review_history(source)
+
     def test_phone_publication_evidence_does_not_authorize_tv_release(self):
         self.write_apk()
         policy = self.root / 'policy.json'

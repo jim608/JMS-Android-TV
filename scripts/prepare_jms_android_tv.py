@@ -7,7 +7,7 @@ import tempfile
 import zipfile
 
 from jms_android_plugin_registrant import require_tv_plugin_registrant
-from jms_git_release import check_jms_lineage, verify_build_record
+from jms_git_release import check_jms_lineage, git, verify_build_record
 from jms_publication import ROOT, SIGNER, evidence_file, publication_gates, read_json, save_json, sha256
 from package_jms_sources import committed_archive
 from prepare_jms_release import apk_info
@@ -48,6 +48,24 @@ def verify_tv_apk(apk, sdk, record):
                         if not all(record[key].encode() in aot for key in ('buildId', 'sourceCommit')):
                             raise ValueError(f'{abi} AOT lacks the recorded build or source identity')
     return info, badging, signature
+
+
+def verify_review_history(source_commit):
+    """Allow post-build APK review evidence without rebinding the signed app."""
+    _, head = check_jms_lineage(REPOSITORY, online=True)
+    if source_commit == head:
+        return
+    # New ELF reviews include the final APK digest and cannot predate the APK.
+    # Check the exact original build inputs separately in committed_archive.
+    git('--no-replace-objects', 'merge-base', '--is-ancestor', source_commit, head)
+    changed = git('--no-replace-objects', 'diff', '--name-only', '--no-renames', source_commit, head, '--')
+    allowed = {
+        'config/jms_public_privacy_reviews.json',
+        'scripts/prepare_jms_android_tv.py',
+        'scripts/test_jms_android_tv_release.py',
+    }
+    if set(changed.splitlines()) - allowed:
+        raise ValueError('The TV publication branch contains changes outside APK review and packaging tools')
 
 
 def prepare(apk, record_path, output, sdk, policy_path=None):
@@ -91,7 +109,7 @@ def prepare(apk, record_path, output, sdk, policy_path=None):
             failures = publication_gates(policy, staged_apk, SIGNER, repository=REPOSITORY)
             if failures:
                 raise ValueError('; '.join(failures))
-            check_jms_lineage(REPOSITORY, online=True, expected=commit)
+            verify_review_history(commit)
             status.update(status='RELEASE_CHECKS_PASSED', nativeSourceAudit='PASS', signingCustodyAudit='PASS')
         save_json(stage / 'publication-status.json', status)
         if policy_path is not None:
