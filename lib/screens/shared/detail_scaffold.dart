@@ -407,7 +407,7 @@ class _DetailScaffoldState extends ConsumerState<DetailScaffold> {
                             decoration: BoxDecoration(
                                 color: backGroundColor,
                                 borderRadius:
-                                    FladderTheme.defaultShape.borderRadius),
+                                    JmsTheme.defaultShape.borderRadius),
                             child: Row(
                               mainAxisSize: MainAxisSize.min,
                               children: [
@@ -538,8 +538,8 @@ class _DetailScaffoldState extends ConsumerState<DetailScaffold> {
     );
     if (!tvVideo || Theme.brightnessOf(context) == Brightness.dark) return detail;
     return Theme(
-      data: ThemesData.maybeOf(context)?.dark ?? FladderTheme.theme(
-        FladderTheme.defaultScheme(Brightness.dark),
+      data: ThemesData.maybeOf(context)?.dark ?? JmsTheme.theme(
+        JmsTheme.defaultScheme(Brightness.dark),
         DynamicSchemeVariant.tonalSpot,
         locale: Localizations.localeOf(context),
       ),

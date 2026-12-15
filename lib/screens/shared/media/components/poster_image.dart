@@ -103,7 +103,7 @@ class PosterImage extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final replay = tvLandscape && poster is EpisodeModel &&
         ref.watch(rewatchProvider.select((entries) => entries[rewatchSeriesId(poster)]?.episodeId == poster.id));
-    final radius = tvLandscape ? BorderRadius.circular(12) : FladderTheme.smallShape.borderRadius;
+    final radius = tvLandscape ? BorderRadius.circular(12) : JmsTheme.smallShape.borderRadius;
     final padding = const EdgeInsets.all(5);
     final myKey = key ?? UniqueKey();
     final isPending = ref.watch(pendingItemsProvider.select((items) => items.contains(poster.id)));

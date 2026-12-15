@@ -323,7 +323,7 @@ void main() {
       child: MaterialApp.router(
         routerConfig: router.config(navigatorObservers: () => [observer]),
         locale: locale,
-        localizationsDelegates: FladderLocalizations.localizationsDelegates,
+        localizationsDelegates: JmsLocalizations.localizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
         builder: (context, child) => MediaQuery(
           data: MediaQuery.of(context).copyWith(

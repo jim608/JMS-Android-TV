@@ -129,7 +129,7 @@ void main() {
               ),
               supportedLocales: AppLocalizations.supportedLocales,
               localizationsDelegates:
-                  FladderLocalizations.localizationsDelegates,
+                  JmsLocalizations.localizationsDelegates,
               routerConfig: router.config(),
               builder: (context, child) => MediaQuery(
                 data: MediaQuery.of(

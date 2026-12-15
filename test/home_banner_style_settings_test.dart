@@ -70,7 +70,7 @@ void main() {
       UncontrolledProviderScope(
         container: container,
         child: MaterialApp(
-          localizationsDelegates: FladderLocalizations.localizationsDelegates,
+          localizationsDelegates: JmsLocalizations.localizationsDelegates,
           home: AdaptiveLayout(
             data: const AdaptiveLayoutModel(
               viewSize: ViewSize.desktop,

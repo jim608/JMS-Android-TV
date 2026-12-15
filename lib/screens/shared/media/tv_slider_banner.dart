@@ -134,7 +134,7 @@ class _FocusedFullBannerState extends ConsumerState<TVSliderBanner> {
   @override
   Widget build(BuildContext context) {
     if (widget.items.isEmpty) return const SizedBox.shrink();
-    final radius = FladderTheme.largeShape.borderRadius;
+    final radius = JmsTheme.largeShape.borderRadius;
 
     final isDpad = AdaptiveLayout.inputDeviceOf(context) == InputDevice.dPad;
     if (widget.cinematic) {

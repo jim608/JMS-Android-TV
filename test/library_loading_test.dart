@@ -255,7 +255,7 @@ void main() {
           modernTvInterfaceProvider.overrideWithValue(true),
         ],
         child: MaterialApp.router(
-          localizationsDelegates: FladderLocalizations.localizationsDelegates,
+          localizationsDelegates: JmsLocalizations.localizationsDelegates,
           routerConfig: router.config(deepLinkBuilder: (_) => DeepLink([route])),
           builder: (context, child) => AdaptiveLayout(
             data: const AdaptiveLayoutModel(

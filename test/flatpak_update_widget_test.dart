@@ -56,7 +56,7 @@ Future<void> _mount(WidgetTester tester, FlatpakUpdateController portal,
     ],
     child: MaterialApp(
       locale: locale,
-      localizationsDelegates: FladderLocalizations.localizationsDelegates,
+      localizationsDelegates: JmsLocalizations.localizationsDelegates,
       supportedLocales: AppLocalizations.supportedLocales,
       theme: ThemeData(visualDensity: VisualDensity.compact),
       home: Scaffold(

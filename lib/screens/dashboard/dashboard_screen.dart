@@ -132,7 +132,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
     final scroll = AdaptiveLayout.scrollOf(context, HomeTabs.dashboard);
     return Theme(
       data: ThemesData.maybeOf(context)?.dark ??
-          FladderTheme.theme(FladderTheme.defaultScheme(Brightness.dark), DynamicSchemeVariant.tonalSpot,
+          JmsTheme.theme(JmsTheme.defaultScheme(Brightness.dark), DynamicSchemeVariant.tonalSpot,
               locale: Localizations.localeOf(context)),
       child: Stack(
         fit: StackFit.expand,

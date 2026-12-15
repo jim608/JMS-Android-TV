@@ -84,7 +84,7 @@ void main() {
         child: MaterialApp(
           locale: locale,
           supportedLocales: AppLocalizations.supportedLocales,
-          localizationsDelegates: FladderLocalizations.localizationsDelegates,
+          localizationsDelegates: JmsLocalizations.localizationsDelegates,
           builder: _television,
           home: Scaffold(
             body: ListView(
@@ -135,7 +135,7 @@ void main() {
         overrides: [modernTvInterfaceProvider.overrideWithValue(true)],
         child: MaterialApp(
           supportedLocales: AppLocalizations.supportedLocales,
-          localizationsDelegates: FladderLocalizations.localizationsDelegates,
+          localizationsDelegates: JmsLocalizations.localizationsDelegates,
           builder: (context, child) => MediaQuery(
             data: MediaQuery.of(context).copyWith(textScaler: const TextScaler.linear(2)),
             child: _television(context, child),
@@ -200,7 +200,7 @@ void main() {
         child: MaterialApp.router(
           routerConfig: router.config(),
           supportedLocales: AppLocalizations.supportedLocales,
-          localizationsDelegates: FladderLocalizations.localizationsDelegates,
+          localizationsDelegates: JmsLocalizations.localizationsDelegates,
           builder: _television,
         ),
       ),
@@ -268,7 +268,7 @@ void main() {
           overrides: [modernTvInterfaceProvider.overrideWithValue(true)],
           child: MaterialApp(
             supportedLocales: AppLocalizations.supportedLocales,
-            localizationsDelegates: FladderLocalizations.localizationsDelegates,
+            localizationsDelegates: JmsLocalizations.localizationsDelegates,
             builder: _television,
             home: Scaffold(
               body: CustomScrollView(
@@ -314,7 +314,7 @@ void main() {
         overrides: [modernTvInterfaceProvider.overrideWithValue(true)],
         child: MaterialApp(
           supportedLocales: AppLocalizations.supportedLocales,
-          localizationsDelegates: FladderLocalizations.localizationsDelegates,
+          localizationsDelegates: JmsLocalizations.localizationsDelegates,
           builder: _television,
           home: Scaffold(
             body: Column(

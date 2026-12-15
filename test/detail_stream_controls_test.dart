@@ -48,7 +48,7 @@ void main() {
           child: MaterialApp(
             locale: locale,
             supportedLocales: const [locale],
-            localizationsDelegates: FladderLocalizations.localizationsDelegates,
+            localizationsDelegates: JmsLocalizations.localizationsDelegates,
             builder: (context, child) => MediaQuery(
               data: MediaQuery.of(context).copyWith(textScaler: const TextScaler.linear(2)),
               child: AdaptiveLayout(

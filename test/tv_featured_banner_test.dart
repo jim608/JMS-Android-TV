@@ -152,13 +152,13 @@ Future<void> mount(
               routerConfig: router.config(),
               locale: zhHant,
               supportedLocales: const [zhHant],
-              localizationsDelegates: FladderLocalizations.localizationsDelegates,
+              localizationsDelegates: JmsLocalizations.localizationsDelegates,
             )
           : MaterialApp(
               home: home,
               locale: zhHant,
               supportedLocales: const [zhHant],
-              localizationsDelegates: FladderLocalizations.localizationsDelegates,
+              localizationsDelegates: JmsLocalizations.localizationsDelegates,
             ),
     ),
   );
