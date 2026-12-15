@@ -10,12 +10,14 @@ import 'package:fladder/models/items/movie_model.dart';
 import 'package:fladder/models/items/series_model.dart';
 import 'package:fladder/models/items/watched_state.dart';
 import 'package:fladder/providers/low_resource_provider.dart';
+import 'package:fladder/providers/rewatch_provider.dart';
 import 'package:fladder/providers/user_provider.dart';
 import 'package:fladder/screens/details_screens/components/overview_header.dart';
 import 'package:fladder/screens/shared/media/components/media_header.dart';
 import 'package:fladder/screens/shared/media/components/media_play_button.dart';
 import 'package:fladder/screens/shared/media/components/small_detail_widgets.dart';
 import 'package:fladder/theme.dart';
+import 'package:fladder/theme/tv_palette.dart';
 import 'package:fladder/util/adaptive_layout/adaptive_layout.dart';
 import 'package:fladder/util/fladder_image.dart';
 import 'package:fladder/util/focus_provider.dart';
@@ -27,6 +29,7 @@ import 'package:fladder/widgets/navigation_scaffold/components/top_navigation_ba
 import 'package:fladder/widgets/shared/ensure_visible.dart';
 import 'package:fladder/widgets/shared/item_actions.dart';
 import 'package:fladder/widgets/shared/modal_bottom_sheet.dart';
+import 'package:fladder/widgets/shared/rewatch_controls.dart';
 
 const Duration _kAnimationDuration = Duration(milliseconds: 350);
 
@@ -38,7 +41,7 @@ class TVSliderBanner extends ConsumerStatefulWidget {
   final double maxHeight;
   final bool cinematic;
 
-  static const canvasColor = Color(0xFF080B0C);
+  static const canvasColor = TvPalette.canvas;
   static double contentInset(double width) => (width * 0.051).clamp(16, 112).toDouble();
 
   const TVSliderBanner({
@@ -372,26 +375,33 @@ class _FeaturedBanner extends ConsumerWidget {
       MovieModel(:final originalTitle) || SeriesModel(:final originalTitle) => originalTitle.trim(),
       _ => '',
     };
+    final replay = item is EpisodeModel &&
+        ref.watch(rewatchProvider.select((entries) => entries[rewatchSeriesId(item)]?.episodeId == item.id));
     final info = item.overview;
     final genres = info.genres.isNotEmpty ? info.genres : info.genreItems.map((genre) => genre.name);
     final year = info.productionYear ?? info.yearAired;
     final minutes = info.runTime?.inMinutes;
+    final streams = item.streamModel;
+    final video = streams?.videoStreams.firstOrNull;
+    final badges = <String>[
+      if (video != null && (video.width >= 3840 || video.height >= 2160)) '4K',
+      if (streams?.displayProfile?.value case final profile? when video?.videoRangeType != null) profile,
+    ];
     final metadata = [
       if (year != null) year.toString(),
       [item.type.label(strings), ...genres.where((name) => name.isNotEmpty).take(2)].join('・'),
       if (item case EpisodeModel episode) episode.episodeLabel(strings),
       if (minutes != null && minutes > 0) strings.minutesShort(minutes),
       if (info.parentalRating?.isNotEmpty == true) info.parentalRating!,
-      if (!item.watched && item.progress > 0 && item.progress < 100)
+      if ((replay || !item.watched) && item.progress > 0 && item.progress < 100)
         NumberFormat.percentPattern(strings.localeName).format(item.progress / 100)
       else if (item.watchedState(strings) case PartiallyPlayed(:final label))
         label
-      else if (item.watched)
+      else if (item.watched && !replay)
         strings.played,
     ].join('  ·  ');
-    final titleSize = (size.width * 0.0645).clamp(42.0, 160.0);
+    final titleSize = (size.width * 0.052).clamp(42.0, 160.0);
     final originalSize = (size.width * 0.0105).clamp(12.0, 26.0);
-    final labelSize = (size.width * 0.0115).clamp(15.0, 26.0);
     final actionSize = (size.width * 0.0128).clamp(17.0, 30.0);
     final controls = Wrap(
       spacing: actionSize * 0.45,
@@ -412,7 +422,15 @@ class _FeaturedBanner extends ConsumerWidget {
             onSecondaryTapDown: onSecondaryTapDown,
           ),
         _FeaturedButton(
+          key: const ValueKey('tv-feature-favorite'),
+          label: item.userData.isFavourite ? strings.removeAsFavorite : strings.addAsFavorite,
+          icon: item.userData.isFavourite ? Icons.check_rounded : Icons.add_rounded,
+          iconOnly: true,
+          onTap: () => item.toggleFavorite(context, ref),
+        ),
+        _FeaturedButton(
           key: const ValueKey('tv-feature-details'),
+          iconOnly: true,
           label: strings.showDetails,
           icon: Icons.info_outline_rounded,
           autoFocus: autoFocus && onPlay == null,
@@ -422,28 +440,36 @@ class _FeaturedBanner extends ConsumerWidget {
         ),
       ],
     );
+    final dotCount = count.clamp(1, 5);
+    final firstDot = (index - dotCount ~/ 2).clamp(0, count - dotCount);
     final pager = Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        Semantics(
-          label: material.tabLabel(tabIndex: index + 1, tabCount: count),
-          excludeSemantics: true,
-          child: Text(
-            [index + 1, count].map(material.formatDecimal).join(' / '),
-            style: theme.textTheme.labelLarge?.copyWith(
-              color: const Color(0xFFF6FAF8),
-              fontSize: (size.width * 0.0105).clamp(14.0, 25.0),
-              letterSpacing: 1.4,
-            ),
-          ),
-        ),
-        const SizedBox(width: 8),
         _FeaturedButton(
           key: const ValueKey('tv-feature-previous'),
           label: material.previousPageTooltip,
           icon: Icons.chevron_left_rounded,
           iconOnly: true,
           onTap: () => onStep(-1),
+        ),
+        Semantics(
+          label: material.tabLabel(tabIndex: index + 1, tabCount: count),
+          child: Row(
+            spacing: 6,
+            children: [
+              for (int i = firstDot; i < firstDot + dotCount; i++)
+                AnimatedContainer(
+                  key: ValueKey(('tv-feature-dot', i)),
+                  duration: reduceMotion ? Duration.zero : const Duration(milliseconds: 150),
+                  width: i == index ? 24 : 7,
+                  height: 7,
+                  decoration: ShapeDecoration(
+                    color: i == index ? Colors.white : Colors.white38,
+                    shape: const StadiumBorder(),
+                  ),
+                ),
+            ],
+          ),
         ),
         _FeaturedButton(
           key: const ValueKey('tv-feature-next'),
@@ -462,7 +488,7 @@ class _FeaturedBanner extends ConsumerWidget {
         children: [
           Positioned.fill(
             child: DecoratedBox(
-              decoration: const BoxDecoration(gradient: LinearGradient(colors: [Color(0xFF101717), Color(0xFF253A39)])),
+              decoration: const BoxDecoration(gradient: LinearGradient(colors: [TvPalette.canvas, TvPalette.panel])),
               child: AnimatedSwitcher(
                 duration: reduceMotion ? Duration.zero : const Duration(milliseconds: 240),
                 layoutBuilder: (current, previous) => Stack(fit: StackFit.expand, children: [...previous, ?current]),
@@ -489,7 +515,7 @@ class _FeaturedBanner extends ConsumerWidget {
                 gradient: LinearGradient(
                   begin: AlignmentDirectional.centerStart,
                   end: AlignmentDirectional.centerEnd,
-                  colors: [Color(0xDE040A0B), Color(0x85040A0B), Colors.transparent],
+                  colors: [Color(0xE5090B0F), Color(0x80090B0F), Colors.transparent],
                   stops: [0, 0.34, 0.68],
                 ),
               ),
@@ -499,10 +525,10 @@ class _FeaturedBanner extends ConsumerWidget {
                     begin: Alignment.topCenter,
                     end: Alignment.bottomCenter,
                     colors: [
-                      Color(0x72041010),
+                      Color(0x72090B0F),
                       Colors.transparent,
                       Colors.transparent,
-                      Color(0xB8080B0C),
+                      Color(0xB8090B0F),
                       TVSliderBanner.canvasColor,
                     ],
                     stops: [0, 0.29, 0.71, 0.94, 1],
@@ -525,24 +551,6 @@ class _FeaturedBanner extends ConsumerWidget {
                   mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Container(width: labelSize * 1.65, height: 2, color: const Color(0xFF9EE8D3)),
-                        SizedBox(width: labelSize * 0.65),
-                        Flexible(
-                          child: Text(
-                            strings.recommended,
-                            style: theme.textTheme.labelLarge?.copyWith(
-                              color: const Color(0xFFD1EFE4),
-                              fontSize: labelSize,
-                              letterSpacing: labelSize * 0.10,
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
                     TweenAnimationBuilder<double>(
                       key: ValueKey(('tv-feature-copy', item.id)),
                       tween: Tween(begin: copyMoves ? 4 : 0, end: 0),
@@ -557,6 +565,7 @@ class _FeaturedBanner extends ConsumerWidget {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
+                            if (replay) RewatchBadge(item: item),
                             Semantics(
                               header: true,
                               child: Text(
@@ -564,9 +573,10 @@ class _FeaturedBanner extends ConsumerWidget {
                                 maxLines: 2,
                                 overflow: TextOverflow.ellipsis,
                                 style: theme.textTheme.headlineLarge?.copyWith(
-                                  color: const Color(0xFFF8FAF8),
+                                  color: Colors.white,
                                   fontWeight: FontWeight.w800,
                                   fontFamily: 'serif',
+                                  fontStyle: FontStyle.italic,
                                   fontFamilyFallback: const ['NotoSansTC'],
                                   fontSize: titleSize,
                                   letterSpacing: titleSize * 0.065,
@@ -580,31 +590,56 @@ class _FeaturedBanner extends ConsumerWidget {
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                                 style: theme.textTheme.labelLarge?.copyWith(
-                                  color: const Color(0xFFE4EEE9),
+                                  color: const Color(0xFFE4E8ED),
                                   fontWeight: FontWeight.w600,
                                   fontSize: originalSize,
                                   letterSpacing: originalSize * 0.34,
                                 ),
                               ),
                             SizedBox(height: (size.height * 0.016).clamp(8.0, 30.0)),
-                            Text(
-                              metadata,
-                              maxLines: 2,
-                              overflow: TextOverflow.ellipsis,
-                              style: theme.textTheme.bodyMedium?.copyWith(
-                                color: const Color(0xFFD9DFDC),
-                                fontSize: (size.width * 0.0121).clamp(16.0, 28.0),
-                                fontWeight: FontWeight.w500,
-                              ),
+                            Wrap(
+                              crossAxisAlignment: WrapCrossAlignment.center,
+                              spacing: 9,
+                              runSpacing: 4,
+                              children: [
+                                Text(
+                                  metadata,
+                                  maxLines: 2,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: theme.textTheme.bodyMedium?.copyWith(
+                                    color: const Color(0xFFD9DDE2),
+                                    fontSize: (size.width * 0.0121).clamp(16.0, 28.0),
+                                    fontWeight: FontWeight.w500,
+                                  ),
+                                ),
+                                for (final badge in badges)
+                                  DecoratedBox(
+                                    decoration: BoxDecoration(
+                                      border: Border.all(color: Colors.white54),
+                                      borderRadius: BorderRadius.circular(5),
+                                    ),
+                                    child: Padding(
+                                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
+                                      child: Text(
+                                        badge,
+                                        style: theme.textTheme.labelMedium?.copyWith(
+                                          color: Colors.white,
+                                          fontWeight: FontWeight.w700,
+                                          fontSize: originalSize,
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                              ],
                             ),
                             if (info.summary.isNotEmpty) ...[
                               const SizedBox(height: 4),
                               Text(
                                 info.summary,
-                                maxLines: 2,
+                                maxLines: narrow ? 2 : 1,
                                 overflow: TextOverflow.ellipsis,
                                 style: theme.textTheme.bodyLarge?.copyWith(
-                                  color: const Color(0xFFD3DAD7),
+                                  color: const Color(0xFFD3D7DC),
                                   fontSize: (size.width * 0.0127).clamp(16.0, 30.0),
                                   height: 1.55,
                                 ),
@@ -665,7 +700,8 @@ class _FeaturedButton extends StatelessWidget {
     final theme = Theme.of(context);
     final width = MediaQuery.sizeOf(context).width;
     final labelSize = (width * 0.0128).clamp(17.0, 30.0);
-    final diameter = (width * 0.0121).clamp(16.0, 27.0) * 2.35;
+    final isPager = icon == Icons.chevron_left_rounded || icon == Icons.chevron_right_rounded;
+    final diameter = isPager ? 38.0 : (width * 0.042).clamp(44.0, 80.0);
     final radius = BorderRadius.circular(100);
     final color = primary ? TVSliderBanner.canvasColor : Colors.white;
     final button = Theme(
@@ -683,23 +719,19 @@ class _FeaturedButton extends StatelessWidget {
             padding: const EdgeInsets.all(5),
             child: DecoratedBox(
               decoration: BoxDecoration(
-                color: primary
-                    ? const Color(0xFFF8FAF8)
-                    : iconOnly
-                        ? const Color(0xB5192122)
-                        : const Color(0xB8263132),
+                color: primary ? Colors.white : isPager ? Colors.transparent : TvPalette.glass,
                 borderRadius: radius,
-                border: Border.all(color: primary ? Colors.white : Colors.white30),
+                border: isPager ? null : Border.all(color: primary ? Colors.white : Colors.white30),
               ),
               child: ConstrainedBox(
-                constraints: BoxConstraints(minHeight: iconOnly ? diameter : labelSize * 2.55, minWidth: diameter),
+                constraints: BoxConstraints(minHeight: diameter, minWidth: diameter),
                 child: Padding(
                   padding: EdgeInsets.symmetric(horizontal: iconOnly ? 6 : labelSize * 1.25, vertical: 6),
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
-                      Icon(icon, color: color, size: labelSize * 1.1, semanticLabel: iconOnly ? label : null),
+                      Icon(icon, color: color, size: isPager ? 22 : labelSize * 1.42, semanticLabel: iconOnly ? label : null),
                       if (!iconOnly) ...[
                         SizedBox(width: labelSize * 0.5),
                         Flexible(

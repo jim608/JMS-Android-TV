@@ -7,8 +7,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:iconsax_plus/iconsax_plus.dart';
 
 import 'package:fladder/models/item_base_model.dart';
+import 'package:fladder/models/items/episode_model.dart';
 import 'package:fladder/models/items/item_shared_models.dart';
 import 'package:fladder/providers/pending_items_provider.dart';
+import 'package:fladder/providers/rewatch_provider.dart';
 import 'package:fladder/providers/settings/client_settings_provider.dart';
 import 'package:fladder/providers/sync/sync_provider_helpers.dart';
 import 'package:fladder/screens/shared/media/components/poster_overlays.dart';
@@ -25,6 +27,7 @@ import 'package:fladder/util/refresh_state.dart';
 import 'package:fladder/util/string_extensions.dart';
 import 'package:fladder/widgets/shared/item_actions.dart';
 import 'package:fladder/widgets/shared/modal_bottom_sheet.dart';
+import 'package:fladder/widgets/shared/rewatch_controls.dart';
 import 'package:fladder/widgets/shared/status_card.dart';
 
 class PosterImage extends ConsumerWidget {
@@ -98,6 +101,8 @@ class PosterImage extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final replay = tvLandscape && poster is EpisodeModel &&
+        ref.watch(rewatchProvider.select((entries) => entries[rewatchSeriesId(poster)]?.episodeId == poster.id));
     final radius = tvLandscape ? BorderRadius.circular(12) : FladderTheme.smallShape.borderRadius;
     final padding = const EdgeInsets.all(5);
     final myKey = key ?? UniqueKey();
@@ -152,6 +157,14 @@ class PosterImage extends ConsumerWidget {
           ),
         ),
         overlays: [
+          if (tvLandscape)
+            Align(
+              alignment: AlignmentDirectional.topStart,
+              child: Padding(
+                padding: const EdgeInsets.all(8),
+                child: IgnorePointer(child: RewatchBadge(item: poster)),
+              ),
+            ),
           if (showSyncStatus)
             Align(
               alignment: Alignment.topRight,
@@ -187,9 +200,7 @@ class PosterImage extends ConsumerWidget {
             InlineTitleOverlay(
               title: poster.title.maxLength(limitTo: 25),
             ),
-          UnplayedWatchedOverlay(
-            poster: poster,
-          ),
+          if (!replay) UnplayedWatchedOverlay(poster: poster),
           VideoDurationOverlay(
             poster: poster,
             padding: padding,

@@ -19,6 +19,7 @@ import 'package:fladder/screens/syncing/sync_button.dart';
 import 'package:fladder/screens/syncing/sync_item_details.dart';
 import 'package:fladder/shaders/fade_edges.dart';
 import 'package:fladder/theme.dart';
+import 'package:fladder/theme/tv_palette.dart';
 import 'package:fladder/util/adaptive_layout/adaptive_layout.dart';
 import 'package:fladder/util/fladder_image.dart';
 import 'package:fladder/util/jms_smooth_scroll.dart';
@@ -286,7 +287,7 @@ class _DetailScaffoldState extends ConsumerState<DetailScaffold> {
                               gradient: LinearGradient(
                                 begin: AlignmentDirectional.centerStart,
                                 end: AlignmentDirectional.centerEnd,
-                                colors: [Color(0xF2050B0D), Color(0x8C050B0D), Colors.transparent],
+                                colors: [Color(0xF2090B0F), Color(0x8C090B0F), Colors.transparent],
                                 stops: [0, .38, .78],
                               ),
                             ),
@@ -301,7 +302,7 @@ class _DetailScaffoldState extends ConsumerState<DetailScaffold> {
                             end: Alignment.bottomCenter,
                             stops: tvVideo ? const [0, .46, 1] : null,
                             colors: tvVideo
-                                ? const [Color(0x55070A0B), Color(0x61030808), TVSliderBanner.canvasColor]
+                                ? const [Color(0x55090B0F), Color(0x61090B0F), TVSliderBanner.canvasColor]
                                 : widget.posterFillsContent
                                 ? [
                                     Theme.of(context)
@@ -368,9 +369,9 @@ class _DetailScaffoldState extends ConsumerState<DetailScaffold> {
                   child: FilledButton.tonalIcon(
                     style: FilledButton.styleFrom(
                       foregroundColor: Colors.white,
-                      backgroundColor: const Color(0xB8263132),
+                      backgroundColor: TvPalette.glass,
                       shape: const StadiumBorder(),
-                      side: const BorderSide(color: Color(0x4DDAE8DF)),
+                      side: const BorderSide(color: Color(0x4DFFFFFF)),
                     ),
                     onPressed: () => context.router.popBack(),
                     icon: const BackButtonIcon(),

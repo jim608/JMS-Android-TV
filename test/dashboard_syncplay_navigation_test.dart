@@ -454,11 +454,11 @@ void main() {
         size: const Size(960, 540),
         favoriteCardFocus: favoriteCardFocus);
     final avatar = find.byKey(const ValueKey('tv-account-avatar'));
-    final clock = find.byKey(const ValueKey('tv-header-clock'));
+    final more = find.byIcon(Icons.more_horiz);
     final account = find.descendant(of: avatar, matching: find.byType(UserIcon));
     expect(account, findsOneWidget);
     expect(tester.widget<UserIcon>(account).user, _account);
-    expect(tester.getCenter(avatar).dx, greaterThan(tester.getCenter(clock).dx));
+    expect(tester.getCenter(avatar).dx, greaterThan(tester.getCenter(more).dx));
     final avatarFocus = topBarNode.traversalDescendants
         .singleWhere((node) => node.rect.contains(tester.getCenter(avatar)));
     await tester.tap(find.widgetWithText(TextButton, 'Home'));

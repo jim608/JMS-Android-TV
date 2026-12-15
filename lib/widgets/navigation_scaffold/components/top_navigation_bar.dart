@@ -1,3 +1,4 @@
+import 'package:fladder/widgets/shared/jms_guide.dart';
 import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
@@ -17,6 +18,7 @@ import 'package:fladder/routes/auto_router.dart';
 import 'package:fladder/routes/auto_router.gr.dart';
 import 'package:fladder/screens/shared/fladder_icon.dart';
 import 'package:fladder/screens/video_player/components/syncplay_dialog.dart';
+import 'package:fladder/theme/tv_palette.dart';
 import 'package:fladder/util/adaptive_layout/adaptive_layout.dart';
 import 'package:fladder/util/focus_provider.dart';
 import 'package:fladder/util/localization_helper.dart';
@@ -313,7 +315,7 @@ class _TopNavigationBarState extends ConsumerState<TopNavigationBar> {
     final selectedTab = args is LibrarySearchRouteArgs ? args.key : null;
     final width = MediaQuery.sizeOf(context).width;
     final horizontalPadding = (width * .051).clamp(18.0, 140.0);
-    final brandWidth = (width * .064).clamp(72.0, 140.0);
+    final brandWidth = (width * .05).clamp(72.0, 140.0);
     final logoSize = brandWidth * 1024 / 655;
     final theme = Theme.of(context);
     final darkColors = theme.brightness == Brightness.dark
@@ -364,7 +366,16 @@ class _TopNavigationBarState extends ConsumerState<TopNavigationBar> {
           child: Theme(
             data: theme.copyWith(
               colorScheme: darkColors,
-              iconTheme: theme.iconTheme.copyWith(color: darkColors.onSurface),
+              iconButtonTheme: IconButtonThemeData(
+                style: ButtonStyle(
+                  shape: const WidgetStatePropertyAll(CircleBorder(side: BorderSide(color: Colors.white24))),
+                  minimumSize: const WidgetStatePropertyAll(Size.square(48)),
+                  backgroundColor: WidgetStateProperty.resolveWith((states) =>
+                      states.contains(WidgetState.focused) ? Colors.white : TvPalette.glass),
+                  foregroundColor: WidgetStateProperty.resolveWith((states) =>
+                      states.contains(WidgetState.focused) ? TvPalette.canvas : Colors.white),
+                ),
+              ),
             ),
             child: Row(
               mainAxisSize: MainAxisSize.min,
@@ -377,9 +388,8 @@ class _TopNavigationBarState extends ConsumerState<TopNavigationBar> {
                     context.router.push(LibrarySearchRoute());
                   },
                 ),
+                const SizedBox(width: 12),
                 _moreMenu(context, onSelected: releaseContentFocus),
-                const SizedBox(width: 8),
-                const _TvHeaderClock(),
                 const SizedBox(width: 12),
                 SettingsUserIcon(television: true, onNavigate: releaseContentFocus),
               ],
@@ -397,17 +407,19 @@ class _TopNavigationBarState extends ConsumerState<TopNavigationBar> {
     return SyncPlayHomeEntry(
       builder: (menuContext, openRoom) => PopupMenuButton<VoidCallback>(
         tooltip: context.localized.moreOptions,
-        icon: Icon(Icons.more_horiz, color: Theme.of(menuContext).colorScheme.onSurface),
+        icon: const Icon(Icons.more_horiz),
         onSelected: (action) {
           onSelected();
           action();
         },
         itemBuilder: (_) => [
+          const PopupMenuItem(enabled: false, child: _TvHeaderClock()),
           for (final entry in widget.destinations)
             if (entry.route is! DashboardRoute && entry.route is! FavouritesRoute && entry.action != null)
               PopupMenuItem(value: () => entry.action!(), child: Text(entry.label)),
           if (contextualAction != null && (destination?.route is FavouritesRoute || destination?.route is SeerrRoute))
             PopupMenuItem(value: () => contextualAction.onPressed(), child: Text('${destination!.label} · ${contextualAction.title}')),
+          PopupMenuItem(value: () => showJmsGuide(context), child: Text(guideTitle(context))),
           PopupMenuItem(value: openRoom, child: Text(SyncPlayStrings.of(context).title)),
           if (signedIn)
             PopupMenuItem(value: () => showRemoteControlDialog(context), child: Text(RemoteControlStrings(context).title)),
@@ -462,7 +474,7 @@ class _TvHeaderClockState extends State<_TvHeaderClock> {
         MaterialLocalizations.of(context).formatTimeOfDay(_time, alwaysUse24HourFormat: true),
         key: const ValueKey('tv-header-clock'),
         style: Theme.of(context).textTheme.titleLarge?.copyWith(
-              color: const Color(0xFFF8FAF8),
+              color: Colors.white,
               fontWeight: FontWeight.w500,
               fontFeatures: const [FontFeature.tabularFigures()],
               shadows: const [Shadow(color: Colors.black87, blurRadius: 6)],

@@ -68,7 +68,7 @@ class PosterRow extends ConsumerWidget {
             1.0,
             available,
           );
-          final height = TVLandscapePoster.cardHeight(context, width);
+          final height = TVLandscapePoster.cardHeight(context, width, compact: true);
           return HorizontalList<ItemBaseModel>(
             autoFocus: autoFocus,
             label: label.isNotEmpty ? label : null,

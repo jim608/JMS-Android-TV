@@ -7,6 +7,7 @@ import 'package:fladder/models/item_base_model.dart';
 import 'package:fladder/models/items/movie_model.dart';
 import 'package:fladder/providers/settings/home_settings_provider.dart';
 import 'package:fladder/screens/shared/animated_fade_size.dart';
+import 'package:fladder/theme/tv_palette.dart';
 import 'package:fladder/util/adaptive_layout/adaptive_layout.dart';
 import 'package:fladder/util/focus_provider.dart';
 import 'package:fladder/util/position_provider.dart';
@@ -43,9 +44,9 @@ class MediaPlayButton extends ConsumerWidget {
     final tv = ref.watch(modernTvInterfaceProvider);
     final theme = tv
         ? ambient.copyWith(colorScheme: ambient.colorScheme.copyWith(
-            primary: const Color(0xFFF7FAF8),
-            onPrimary: const Color(0xFF101615),
-            primaryContainer: const Color(0xFF263132),
+            primary: Colors.white,
+            onPrimary: TvPalette.canvas,
+            primaryContainer: TvPalette.panel,
             onPrimaryContainer: Colors.white,
           ))
         : ambient;

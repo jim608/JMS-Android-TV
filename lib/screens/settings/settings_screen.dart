@@ -1,3 +1,4 @@
+import 'package:fladder/widgets/shared/jms_guide.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
@@ -18,6 +19,7 @@ import 'package:fladder/screens/settings/settings_scaffold.dart';
 import 'package:fladder/screens/shared/default_alert_dialog.dart';
 import 'package:fladder/screens/shared/fladder_icon.dart';
 import 'package:fladder/screens/shared/media/tv_slider_banner.dart';
+import 'package:fladder/theme/tv_palette.dart';
 import 'package:fladder/util/adaptive_layout/adaptive_layout.dart';
 import 'package:fladder/util/jms_smooth_scroll.dart';
 import 'package:fladder/util/localization_helper.dart';
@@ -92,20 +94,20 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       child: Theme(
         data: theme.copyWith(
           colorScheme: theme.colorScheme.copyWith(
-            primary: const Color(0xFF9EE8D3),
-            onPrimary: const Color(0xFF09201A),
-            primaryContainer: const Color(0xFF23423C),
-            onPrimaryContainer: const Color(0xFFCBF7E9),
-            secondaryContainer: const Color(0xFF253C36),
-            onSecondaryContainer: const Color(0xFFD7F4EA),
-            surface: const Color(0xFF111919),
-            surfaceContainer: const Color(0xFF192424),
-            surfaceContainerLow: const Color(0xFF213430),
-            surfaceContainerHighest: const Color(0xFF2A3838),
-            onSurface: const Color(0xFFF3F7F6),
-            onSurfaceVariant: const Color(0xFFB9C9C7),
-            outline: const Color(0xFF81918F),
-            outlineVariant: const Color(0xFF344240),
+            primary: TvPalette.accent,
+            onPrimary: TvPalette.canvas,
+            primaryContainer: const Color(0xFF263E45),
+            onPrimaryContainer: const Color(0xFFCAF4F8),
+            secondaryContainer: const Color(0xFF2B3944),
+            onSecondaryContainer: const Color(0xFFDCECF5),
+            surface: const Color(0xFF13171D),
+            surfaceContainer: TvPalette.panel,
+            surfaceContainerLow: const Color(0xFF1F262F),
+            surfaceContainerHighest: const Color(0xFF303942),
+            onSurface: Colors.white,
+            onSurfaceVariant: TvPalette.muted,
+            outline: const Color(0xFF88939D),
+            outlineVariant: const Color(0xFF343C46),
           ),
           focusColor: const Color(0x26FFFFFF),
         ),
@@ -114,7 +116,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             gradient: LinearGradient(
               begin: Alignment.topRight,
               end: Alignment.bottomLeft,
-              colors: [Color(0xFF142322), TVSliderBanner.canvasColor],
+              colors: [TvPalette.panel, TVSliderBanner.canvasColor],
             ),
           ),
           child: Padding(
@@ -303,6 +305,11 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                 clipBehavior: Clip.antiAlias,
                 child: Column(children: categories),
               ),
+            SettingsListTile(
+              label:Text(guideTitle(context)),
+              icon:Icons.help_outline_rounded,
+              onTap:()=>showJmsGuide(context),
+            ),
             if (quickConnectAvailable)
               SettingsListTile(
                 label: Text(context.localized.settingsQuickConnectTitle),

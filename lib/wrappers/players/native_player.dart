@@ -74,6 +74,7 @@ class NativePlayer extends BasePlayer implements VideoPlayerListenerCallback {
   @override
   Future<void> loadVideo(String url, bool play, {Duration startPosition = Duration.zero}) async {
     playWhenReady = play;
+    lastState.update(position: startPosition, duration: Duration.zero, completed: false);
     await player.open(url, play);
   }
 
@@ -153,6 +154,9 @@ class NativePlayer extends BasePlayer implements VideoPlayerListenerCallback {
     playWhenReady = state.playWhenReady;
     lastState = lastState.update(
       playing: state.playing,
+      completed: state.completed && !state.failed,
+      // Media3 reports TIME_UNSET while preparing or changing tracks.
+      duration: state.duration > 0 ? Duration(milliseconds: state.duration) : Duration.zero,
       position: Duration(milliseconds: state.position),
       buffer: Duration(milliseconds: state.buffered),
       buffering: state.buffering,

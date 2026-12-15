@@ -4,6 +4,7 @@ import 'package:auto_route/auto_route.dart';
 import 'package:fladder/models/item_base_model.dart';
 import 'package:fladder/models/library_search/tv_library_section.dart';
 import 'package:fladder/routes/auto_router.gr.dart';
+import 'package:fladder/theme/tv_palette.dart';
 import 'package:fladder/util/localization_helper.dart';
 import 'package:fladder/widgets/navigation_scaffold/components/destination_model.dart';
 
@@ -50,22 +51,22 @@ class TvNavigationTabs extends StatelessWidget {
           },
           onLongPress: onLongPress,
           style: ButtonStyle(
-            visualDensity: VisualDensity.compact,
+            visualDensity: VisualDensity.standard,
             minimumSize: const WidgetStatePropertyAll(Size(52, 42)),
             padding: const WidgetStatePropertyAll(
               EdgeInsets.symmetric(horizontal: 18),
             ),
             shape: const WidgetStatePropertyAll(StadiumBorder()),
             backgroundColor: WidgetStateProperty.resolveWith((states) {
-              if (states.contains(WidgetState.focused)) return const Color(0xFFF5F7F7);
-              return selected ? const Color(0x29E1EEEB) : Colors.transparent;
+              if (states.contains(WidgetState.focused)) return Colors.white;
+              return selected ? const Color(0x34FFFFFF) : Colors.transparent;
             }),
             foregroundColor: WidgetStateProperty.resolveWith(
               (states) => states.contains(WidgetState.focused)
-                  ? const Color(0xFF14201E)
+                  ? TvPalette.canvas
                   : selected
                       ? Colors.white
-                      : const Color(0xFFD5DCD9),
+                      : const Color(0xFFD5D9DE),
             ),
             overlayColor: const WidgetStatePropertyAll(Colors.white12),
             textStyle: WidgetStatePropertyAll(
@@ -81,8 +82,8 @@ class TvNavigationTabs extends StatelessWidget {
 
     return DecoratedBox(
       decoration: const ShapeDecoration(
-        color: Color(0xC910191A),
-        shape: StadiumBorder(side: BorderSide(color: Color(0x30E5FFF5))),
+        color: TvPalette.glass,
+        shape: StadiumBorder(side: BorderSide(color: Color(0x30FFFFFF))),
       ),
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),

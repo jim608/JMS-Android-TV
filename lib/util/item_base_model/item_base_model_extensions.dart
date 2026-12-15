@@ -135,6 +135,26 @@ enum ItemActions {
 }
 
 extension ItemBaseModelExtensions on ItemBaseModel {
+  Future<void> toggleFavorite(BuildContext context, WidgetRef ref, {Function(UserData?)? onUserDataChanged}) async {
+    if (ref.read(pendingItemsProvider).contains(id)) return;
+    try {
+      final updated = await _trackPending(
+        ref,
+        id,
+        () => ref.read(userProvider.notifier).setAsFavorite(!userData.isFavourite, id),
+      );
+      if (updated == null || !updated.isSuccessful) {
+        if (context.mounted) FladderSnack.show(context.localized.somethingWentWrong, context: context);
+        return;
+      }
+      onUserDataChanged?.call(updated.body);
+    } on Exception {
+      if (context.mounted) FladderSnack.show(context.localized.somethingWentWrong, context: context);
+    } finally {
+      if (context.mounted) context.refreshData();
+    }
+  }
+
   Future<void> showDetailsMenu(BuildContext context, WidgetRef ref, Offset globalPos) async {
     final position = RelativeRect.fromLTRB(globalPos.dx, globalPos.dy, globalPos.dx, globalPos.dy);
     await showMenu(
@@ -347,18 +367,7 @@ extension ItemBaseModelExtensions on ItemBaseModel {
       if (!exclude.contains(ItemActions.setFavorite))
         ItemActionButton(
           icon: Icon(userData.isFavourite ? IconsaxPlusLinear.heart_remove : IconsaxPlusLinear.heart_add),
-          action: () async {
-            try {
-              final newData = await _trackPending(
-                ref,
-                id,
-                () => ref.read(userProvider.notifier).setAsFavorite(!userData.isFavourite, id),
-              );
-              onUserDataChanged?.call(newData?.bodyOrThrow);
-            } finally {
-              context.refreshData();
-            }
-          },
+          action: () => toggleFavorite(context, ref, onUserDataChanged: onUserDataChanged),
           label: Text(userData.isFavourite ? context.localized.removeAsFavorite : context.localized.addAsFavorite),
         ),
       ...otherActions,

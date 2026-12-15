@@ -19,6 +19,7 @@ import 'package:fladder/screens/shared/media/components/media_header.dart';
 import 'package:fladder/screens/shared/media/components/poster_image.dart';
 import 'package:fladder/screens/shared/media/components/poster_overlays.dart';
 import 'package:fladder/theme.dart';
+import 'package:fladder/theme/tv_palette.dart';
 import 'package:fladder/util/adaptive_layout/adaptive_layout.dart';
 import 'package:fladder/util/fladder_image.dart';
 import 'package:fladder/util/focus_provider.dart';
@@ -42,9 +43,13 @@ class TVLandscapePoster extends ConsumerWidget {
           ? 3
           : 2;
 
-  static double cardHeight(BuildContext context, double width) {
+  static bool _compactCaption(BuildContext context, double width) =>
+      width >= MediaQuery.textScalerOf(context).scale(245);
+
+  static double cardHeight(BuildContext context, double width, {bool compact = false}) {
     final scaler = MediaQuery.textScalerOf(context);
-    return width / artworkRatio + scaler.scale(18) * 1.25 + scaler.scale(15) * 1.3 + 14;
+    final secondLine = compact && _compactCaption(context, width) ? 0.0 : scaler.scale(15) * 1.3;
+    return width / artworkRatio + scaler.scale(18) * 1.25 + secondLine + 14;
   }
 
   const TVLandscapePoster({
@@ -68,7 +73,7 @@ class TVLandscapePoster extends ConsumerWidget {
   final WidgetBuilder? artworkBuilder;
   final Widget? extraMetadata;
 
-  String _subtitle(AppLocalizations l10n) {
+  String _subtitle(AppLocalizations l10n, {bool compact = false}) {
     if (showRemainingTime) {
       final total = poster.overview.runTime;
       final position = poster.userData.playBackPosition;
@@ -76,10 +81,13 @@ class TVLandscapePoster extends ConsumerWidget {
         final minutes = ((total - position).inMicroseconds / Duration.microsecondsPerMinute).ceil();
         final remaining = l10n.jmsSleepRemaining(l10n.minutesShort(minutes));
         if (poster case final EpisodeModel episode when episode.episode > 0) {
-          return '${episode.seasonEpisodeLabel(l10n)} · $remaining';
+          return compact ? episode.seasonEpisodeLabel(l10n) : '${episode.seasonEpisodeLabel(l10n)} · $remaining';
         }
-        return '${poster.type.label(l10n)} · $remaining';
+        return compact ? remaining : '${poster.type.label(l10n)} · $remaining';
       }
+    }
+    if (poster case EpisodeModel episode when compact && episode.episode > 0) {
+      return episode.seasonEpisodeLabel(l10n);
     }
     return poster is EpisodeModel ? poster.label(l10n) ?? '' : poster.subText ?? poster.subTextShort(l10n) ?? poster.type.label(l10n);
   }
@@ -91,7 +99,26 @@ class TVLandscapePoster extends ConsumerWidget {
     final metadataStyle = text.bodyMedium?.copyWith(
       fontSize: 15,
       height: 1.3,
-      color: const Color(0xFFABB5B0),
+      color: TvPalette.muted,
+    );
+    final compact = extraMetadata == null && _compactCaption(context, width ?? 0);
+    final title = Text(
+      poster.title,
+      maxLines: 1,
+      overflow: TextOverflow.ellipsis,
+      style: text.titleMedium?.copyWith(
+        fontSize: 18,
+        height: 1.25,
+        fontWeight: FontWeight.w700,
+        color: Colors.white,
+      ),
+    );
+    final subtitle = Text(
+      _subtitle(context.localized, compact: compact),
+      semanticsLabel: compact ? _subtitle(context.localized) : null,
+      maxLines: 1,
+      overflow: TextOverflow.ellipsis,
+      style: metadataStyle,
     );
     final reduceMotion = MediaQuery.disableAnimationsOf(context) || ref.watch(lowResourceModeProvider);
     return SizedBox(
@@ -119,8 +146,9 @@ class TVLandscapePoster extends ConsumerWidget {
                       curve: Curves.easeOutCubic,
                       child: Theme(
                         data: theme.copyWith(
-                          colorScheme: theme.colorScheme.copyWith(
-                            primary: const Color(0xFFF8FAF8),
+                          colorScheme: theme.colorScheme.copyWith(primary: Colors.white),
+                          progressIndicatorTheme: theme.progressIndicatorTheme.copyWith(
+                            color: TvPalette.accent,
                           ),
                         ),
                         child: artworkBuilder?.call(context) ??
@@ -137,37 +165,30 @@ class TVLandscapePoster extends ConsumerWidget {
                     ),
                   ),
                   const SizedBox(height: 8),
-                  Text(
-                    poster.title,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: text.titleMedium?.copyWith(
-                      fontSize: 18,
-                      height: 1.25,
-                      fontWeight: FontWeight.w700,
-                      color: const Color(0xFFF8FAF8),
-                    ),
-                  ),
-                  Row(
-                    spacing: 8,
-                    children: [
-                      if (extraMetadata != null)
-                        Flexible(
-                          child: DefaultTextStyle.merge(
-                            style: metadataStyle,
-                            child: extraMetadata!,
+                  if (compact)
+                    Row(
+                      spacing: 8,
+                      children: [
+                        Expanded(flex: 3, child: title),
+                        Flexible(flex: 2, child: Align(alignment: AlignmentDirectional.centerEnd, child: subtitle)),
+                      ],
+                    )
+                  else ...[
+                    title,
+                    Row(
+                      spacing: 8,
+                      children: [
+                        if (extraMetadata != null)
+                          Flexible(
+                            child: DefaultTextStyle.merge(
+                              style: metadataStyle,
+                              child: extraMetadata!,
+                            ),
                           ),
-                        ),
-                      Expanded(
-                        child: Text(
-                          _subtitle(context.localized),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: metadataStyle,
-                        ),
-                      ),
-                    ],
-                  ),
+                        Expanded(child: subtitle),
+                      ],
+                    ),
+                  ],
                 ],
               ),
             );

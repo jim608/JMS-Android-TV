@@ -9,6 +9,7 @@ import 'package:fladder/providers/user_provider.dart';
 import 'package:fladder/routes/auto_router.gr.dart';
 import 'package:fladder/screens/shared/flat_button.dart';
 import 'package:fladder/screens/shared/user_icon.dart';
+import 'package:fladder/theme/tv_palette.dart';
 import 'package:fladder/util/adaptive_layout/adaptive_layout.dart';
 import 'package:fladder/util/localization_helper.dart';
 import 'package:fladder/util/theme_extensions.dart';
@@ -78,19 +79,19 @@ class SettingsUserIcon extends ConsumerWidget {
               onPressed: openSettings,
               onLongPress: lock,
               style: OutlinedButton.styleFrom(
-                fixedSize: const Size.square(44),
+                fixedSize: const Size.square(48),
                 minimumSize: const Size.square(44),
                 tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                 padding: const EdgeInsets.all(4),
                 shape: const CircleBorder(),
-                backgroundColor: const Color(0xB5192122),
+                backgroundColor: TvPalette.glass,
                 foregroundColor: Colors.white,
               ).copyWith(
                 side: WidgetStateProperty.resolveWith((states) => states.contains(WidgetState.focused)
                     ? const BorderSide(color: Colors.white, width: 2)
-                    : const BorderSide(color: Color(0x47FFFFFF))),
+                    : const BorderSide(color: Color(0x8CFFFFFF))),
               ),
-              child: SizedBox.square(dimension: 34, child: HeroMode(enabled: false, child: icon)),
+              child: SizedBox.square(dimension: 38, child: HeroMode(enabled: false, child: icon)),
             )
           : FlatButton(onLongPress: lock, onTap: openSettings, child: icon),
     );

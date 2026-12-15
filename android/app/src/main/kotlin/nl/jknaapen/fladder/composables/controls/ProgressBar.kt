@@ -43,6 +43,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.FocusState
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
@@ -78,7 +79,6 @@ import nl.jknaapen.fladder.utility.capitalize
 import nl.jknaapen.fladder.utility.formatTime
 import nl.jknaapen.fladder.utility.measureTextWidth
 import kotlin.math.max
-import kotlin.math.min
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
@@ -90,7 +90,8 @@ internal fun ProgressBar(
     modifier: Modifier = Modifier,
     player: ExoPlayer,
     bottomControlFocusRequester: FocusRequester,
-    onUserInteraction: () -> Unit = {}
+    onUserInteraction: () -> Unit = {},
+    tvTimeline: FocusRequester? = null,
 ) {
     val tvGuide by VideoPlayerObject.tvGuide.collectAsState(null)
 
@@ -107,7 +108,8 @@ internal fun ProgressBar(
             modifier = modifier,
             player = player,
             bottomControlFocusRequester = bottomControlFocusRequester,
-            onUserInteraction = onUserInteraction
+            onUserInteraction = onUserInteraction,
+            tvTimeline = tvTimeline,
         )
     }
 }
@@ -250,7 +252,8 @@ internal fun StandardProgressBar(
     modifier: Modifier = Modifier,
     player: ExoPlayer,
     bottomControlFocusRequester: FocusRequester,
-    onUserInteraction: () -> Unit = {}
+    onUserInteraction: () -> Unit = {},
+    tvTimeline: FocusRequester? = null,
 ) {
     val position by VideoPlayerObject.position.collectAsState(0L)
     val duration by VideoPlayerObject.duration.collectAsState(0L)
@@ -286,7 +289,7 @@ internal fun StandardProgressBar(
                 currentPosition = tempPosition.milliseconds,
                 trickPlayModel = playbackData?.trickPlayModel
             )
-        Row(
+        if (tvTimeline == null) Row(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -345,6 +348,7 @@ internal fun StandardProgressBar(
                 scrubbingTimeLine,
                 duration = duration,
                 position = position,
+                tvTimeline = tvTimeline,
                 onTempPosChanged = {
                     tempPosition = it
                 },
@@ -370,7 +374,7 @@ internal fun StandardProgressBar(
 }
 
 @Composable
-private fun PlaybackBadges(mediaInfo: MediaInfo?) {
+internal fun PlaybackBadges(mediaInfo: MediaInfo?) {
     VideoLabel(mediaInfo?.playbackType?.name?.capitalize)
     val tvOutput = LocalTvPlaybackOutput.current
     VideoLabel(
@@ -413,7 +417,8 @@ internal fun RowScope.SimpleProgressBar(
     duration: Long = 0L,
     position: Long = 0L,
     onTempPosChanged: (Long) -> Unit = {},
-    onScrubbingChanged: (Boolean) -> Unit = {}
+    onScrubbingChanged: (Boolean) -> Unit = {},
+    tvTimeline: FocusRequester? = null,
 ) {
     val playbackData by VideoPlayerObject.implementation.playbackData.collectAsState()
 
@@ -497,7 +502,7 @@ internal fun RowScope.SimpleProgressBar(
             modifier = Modifier
                 .focusable(enabled = false)
                 .fillMaxWidth()
-                .height(8.dp)
+                .height(if (tvTimeline != null) 4.dp else 8.dp)
                 .background(
                     color = Color.White.copy(
                         alpha = 0.15f
@@ -507,7 +512,11 @@ internal fun RowScope.SimpleProgressBar(
         ) {
 
             val animatedBarColor by animateColorAsState(
-                if (thumbFocused) MaterialTheme.colorScheme.primary else Color.White,
+                when {
+                    tvTimeline != null -> Color(0xFFA8EAF0)
+                    thumbFocused -> MaterialTheme.colorScheme.primary
+                    else -> Color.White
+                },
                 label = "progressBarColor"
             )
             Box(
@@ -515,7 +524,7 @@ internal fun RowScope.SimpleProgressBar(
                     .focusable(enabled = false)
                     .fillMaxHeight()
                     .fillMaxWidth(progress)
-                    .padding(end = 8.dp)
+                    .padding(end = if (tvTimeline != null) 0.dp else 8.dp)
                     .background(
                         color = animatedBarColor,
                         shape = slideBarShape
@@ -603,7 +612,7 @@ internal fun RowScope.SimpleProgressBar(
         }
 
         val animatedThumbHeight by animateDpAsState(
-            if (thumbFocused) 28.dp else 14.dp,
+            if (thumbFocused) 28.dp else if (tvTimeline != null) 10.dp else 14.dp,
             label = "Thumb height"
         )
 
@@ -632,66 +641,57 @@ internal fun RowScope.SimpleProgressBar(
             ))
         }
 
+        // A D-pad seek pauses the renderer for preview. Never start a previously paused video.
+        var resumeAfterScrub by remember(player) { mutableStateOf(false) }
+        fun endScrub() {
+            onScrubbingChanged(false)
+            if (resumeAfterScrub) player.play()
+            resumeAfterScrub = false
+        }
+
         //Thumb
         Box(
             modifier = Modifier
+                .then(if (tvTimeline != null) Modifier.focusRequester(tvTimeline) else Modifier)
                 .onFocusChanged { state: FocusState ->
                     thumbFocused = state.isFocused
                     if (!state.isFocused) {
-                        onScrubbingChanged(false)
+                        endScrub()
                     } else {
                         onTempPosChanged(effectivePosition)
                     }
                 }
-                .focusable(enabled = true)
                 .onKeyEvent { keyEvent ->
                     if (keyEvent.type != KeyEventType.KeyDown) return@onKeyEvent false
 
                     onUserInteraction()
 
                     when (keyEvent.key) {
-                        Key.DirectionDown -> {
+                        Key.DirectionDown, Key.DirectionUp -> {
+                            val towardsPlay = if (tvTimeline != null) Key.DirectionUp else Key.DirectionDown
+                            if (scrubbingTimeLine) endScrub()
+                            if (keyEvent.key != towardsPlay) return@onKeyEvent false
                             playFocusRequester.requestFocus()
-                            onScrubbingChanged(false)
                             true
                         }
 
-                        DirectionLeft -> {
-                            if (direction != -1) {
-                                direction = -1
+                        DirectionLeft, DirectionRight -> {
+                            val step = if (keyEvent.key == DirectionLeft) -1 else 1
+                            if (direction != step) {
+                                direction = step
                                 speed = 1L
                             } else {
                                 speed++
                             }
+                            val from = if (scrubbingTimeLine) tempPosition else effectivePosition
                             if (!scrubbingTimeLine) {
-                                onTempPosChanged(effectivePosition)
+                                resumeAfterScrub = player.playWhenReady
                                 onScrubbingChanged(true)
                                 player.pause()
                             }
-                            val newPos = max(
-                                0L,
-                                tempPosition - scrubSpeedResult()
-                            )
-                            onTempPosChanged(newPos)
-                            updateLastInteraction()
-                            true
-                        }
-
-                        DirectionRight -> {
-                            if (direction != 1) {
-                                direction = 1
-                                speed = 1L
-                            } else {
-                                speed++
-                            }
-                            if (!scrubbingTimeLine) {
-                                onTempPosChanged(effectivePosition)
-                                onScrubbingChanged(true)
-                                player.pause()
-                            }
-                            val newPos = min(player.duration.takeIf { it > 0 } ?: 1L,
-                                tempPosition + scrubSpeedResult())
-                            onTempPosChanged(newPos)
+                            val target = (from + step * scrubSpeedResult())
+                                .coerceIn(0L, effectiveDuration.coerceAtLeast(0L))
+                            onTempPosChanged(target)
                             updateLastInteraction()
                             true
                         }
@@ -699,32 +699,30 @@ internal fun RowScope.SimpleProgressBar(
                         Enter, Spacebar, ButtonSelect, DirectionCenter -> {
                             if (scrubbingTimeLine) {
                                 player.seekTo(tempPosition)
-                                player.play()
-                                onScrubbingChanged(false)
+                                endScrub()
                                 true
                             } else false
                         }
 
                         Escape, Back -> {
                             if (scrubbingTimeLine) {
-                                onScrubbingChanged(false)
-                                player.play()
+                                endScrub()
                                 true
-                            }
-                            false
+                            } else false
                         }
 
                         else -> false
                     }
                 }
+                .focusable(enabled = true)
                 .graphicsLayer {
-                    translationX = (width * progress) - 4.dp.toPx()
+                    translationX = (width * progress) - if (tvTimeline != null) 5.dp.toPx() else 4.dp.toPx()
                 }
                 .background(
                     color = Color.White,
                     shape = CircleShape,
                 )
-                .width(14.dp)
+                .width(if (tvTimeline != null) 10.dp else 14.dp)
                 .height(animatedThumbHeight)
         )
     }

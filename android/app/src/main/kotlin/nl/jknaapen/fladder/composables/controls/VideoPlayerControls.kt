@@ -44,12 +44,14 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEvent
 import androidx.compose.ui.input.key.key
@@ -74,7 +76,15 @@ import io.github.rabehx.iconsax.filled.Pause
 import io.github.rabehx.iconsax.filled.Play
 import io.github.rabehx.iconsax.filled.SliderVertical
 import io.github.rabehx.iconsax.filled.Subtitle
+import io.github.rabehx.iconsax.outline.ArrowDown1
 import io.github.rabehx.iconsax.outline.CloseSquare
+import io.github.rabehx.iconsax.outline.Menu
+import io.github.rabehx.iconsax.outline.More
+import io.github.rabehx.iconsax.outline.Next
+import io.github.rabehx.iconsax.outline.Previous
+import io.github.rabehx.iconsax.outline.Speedometer
+import io.github.rabehx.iconsax.outline.Subtitle
+import io.github.rabehx.iconsax.outline.VolumeHigh
 import io.github.rabehx.iconsax.outline.Refresh
 import kotlinx.coroutines.delay
 import nl.jknaapen.fladder.R
@@ -126,6 +136,7 @@ fun CustomVideoControls(
     ImmersiveSystemBars(isImmersive = !showControls)
 
     val bottomControlFocusRequester = remember { FocusRequester() }
+    val timeline = remember { FocusRequester() }
 
     fun hideControls() {
         showControls = false
@@ -143,8 +154,10 @@ fun CustomVideoControls(
     }
 
     // Restart the hide timer whenever `lastInteraction` changes.
-    LaunchedEffect(lastInteraction.longValue, skipPromptFocused, showPlaybackInformation) {
-        if (showPlaybackInformation) return@LaunchedEffect
+    val dialogOpen = showPlaybackInformation || showSubDialog.value || showAudioDialog.value ||
+        showChapterDialog || showSpeedDialog
+    LaunchedEffect(lastInteraction.longValue, skipPromptFocused, dialogOpen) {
+        if (dialogOpen) return@LaunchedEffect
         delay(5.seconds)
         if (!skipPromptFocused) hideControls()
     }
@@ -267,7 +280,12 @@ fun CustomVideoControls(
                 modifier = Modifier
                     .fillMaxWidth()
             ) {
-                if (!modernTvHud) Row(
+                if (modernTvHud) {
+                    TvNowPlaying(
+                        onClose = { activity?.finish() },
+                        openPlaybackInformation = { showPlaybackInformation = true },
+                    )
+                } else Row(
                     modifier = Modifier
                         .fillMaxWidth()
                         .wrapContentHeight()
@@ -340,15 +358,27 @@ fun CustomVideoControls(
                         )
                         .padding(horizontal = controlsPadding)
                         .displayCutoutPadding()
-                        .padding(top = 8.dp, bottom = controlsPadding)
+                        .padding(top = if (modernTvHud) 48.dp else 8.dp, bottom = if (modernTvHud) 20.dp else controlsPadding)
                 ) {
-                    if (modernTvHud) TvNowPlaying()
                     ProgressBar(
                         modifier = Modifier,
-                        exoPlayer, bottomControlFocusRequester, ::updateLastInteraction
+                        exoPlayer, bottomControlFocusRequester, ::updateLastInteraction,
+                        tvTimeline = timeline.takeIf { modernTvHud },
                     )
-                    ChapterNavigation(exoPlayer, ::updateLastInteraction)
-                    Row(
+                    if (modernTvHud) {
+                        TvPlayerActions(
+                            player = exoPlayer,
+                            speed = exoPlayer.playbackParameters.speed,
+                            onInteraction = ::updateLastInteraction,
+                            openChapters = { showChapterDialog = true },
+                            openSpeed = { showSpeedDialog = true },
+                            openAudio = { showAudioDialog.value = true },
+                            openSubtitles = { showSubDialog.value = true },
+                        )
+                    } else {
+                        ChapterNavigation(exoPlayer, ::updateLastInteraction)
+                    }
+                    if (!modernTvHud) Row(
                         horizontalArrangement = Arrangement.Center,
                         verticalAlignment = Alignment.CenterVertically,
                         modifier = Modifier
@@ -370,6 +400,11 @@ fun CustomVideoControls(
                         }
                         RightButtons(showAudioDialog, showSubDialog)
                     }
+                }
+            }
+            if (modernTvHud) {
+                Box(Modifier.align(Alignment.Center)) {
+                    PlaybackButtons(exoPlayer, bottomControlFocusRequester, true, timeline, ::updateLastInteraction)
                 }
             }
         }
@@ -437,29 +472,100 @@ fun CustomVideoControls(
 }
 
 @Composable
-private fun TvNowPlaying() {
+private fun TvNowPlaying(onClose: () -> Unit, openPlaybackInformation: () -> Unit) {
     val data by VideoPlayerObject.implementation.playbackData.collectAsState(null)
-    val item = data?.currentItem ?: return
+    val item = data?.currentItem
     Row(
-        modifier = Modifier.fillMaxWidth().padding(top = 24.dp, bottom = 8.dp),
-        verticalAlignment = Alignment.Bottom,
-        horizontalArrangement = Arrangement.spacedBy(16.dp),
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.64f), Color.Transparent)))
+            .displayCutoutPadding()
+            .padding(horizontal = 48.dp, vertical = 20.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
+        CustomButton(onClick = onClose, backgroundColor = TvSurface) {
+            Icon(Iconsax.Outline.ArrowDown1, stringResource(R.string.jms_tv_output_close), Modifier.size(20.dp))
+        }
         Column(Modifier.weight(1f)) {
             Text(
-                item.title,
-                style = MaterialTheme.typography.headlineLarge,
+                item?.title.orEmpty(),
+                style = MaterialTheme.typography.titleLarge,
                 fontWeight = FontWeight.Bold,
                 color = Color.White,
-                maxLines = 2,
+                maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
-            item.subTitle?.takeIf { it.isNotBlank() && it != item.title }?.let { subtitle ->
-                Text(subtitle, style = MaterialTheme.typography.titleMedium, color = Color.White.copy(alpha = 0.84f),
+            item?.subTitle?.takeIf { it.isNotBlank() && it != item.title }?.let { subtitle ->
+                Text(subtitle, style = MaterialTheme.typography.bodyMedium, color = Color.White.copy(alpha = 0.84f),
                     maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }
-        CurrentTime()
+        PlaybackBadges(data?.mediaInfo)
+        CustomButton(onClick = openPlaybackInformation, backgroundColor = TvSurface) {
+            Icon(Iconsax.Outline.More, stringResource(R.string.jms_tv_playback_information), Modifier.size(20.dp))
+        }
+    }
+}
+
+private val TvSurface = Color(0xC01B2026)
+
+@Composable
+private fun TvPlayerActions(
+    player: ExoPlayer,
+    speed: Float,
+    onInteraction: () -> Unit,
+    openChapters: () -> Unit,
+    openSpeed: () -> Unit,
+    openAudio: () -> Unit,
+    openSubtitles: () -> Unit,
+) {
+    val chapters by VideoPlayerObject.chapters.collectAsState(emptyList())
+    val audio by VideoPlayerObject.hasAudioTracks.collectAsState(false)
+    val subtitles by VideoPlayerObject.hasSubtracks.collectAsState(false)
+    val timestamps = remember(chapters) { chapters.orEmpty().map { it.time } }
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        if (timestamps.isNotEmpty()) {
+            val position by VideoPlayerObject.position.collectAsState(0L)
+            val duration by VideoPlayerObject.duration.collectAsState(0L)
+            @Composable
+            fun StepChapter(forward: Boolean) {
+                val target = chapterTarget(timestamps, position, duration, forward)
+                CustomButton(onClick = {
+                    chapterTarget(timestamps, player.currentPosition, player.duration, forward)?.let {
+                        player.seekTo(it)
+                        onInteraction()
+                    }
+                }, enabled = target != null, backgroundColor = Color.Transparent) {
+                    Icon(
+                        if (forward) Iconsax.Outline.Next else Iconsax.Outline.Previous,
+                        stringResource(if (forward) R.string.jms_next_chapter else R.string.jms_previous_chapter),
+                        Modifier.size(18.dp),
+                    )
+                }
+            }
+            StepChapter(false)
+            TvAction(Iconsax.Outline.Menu, stringResource(R.string.jms_tv_chapters), openChapters)
+            StepChapter(true)
+        }
+        Spacer(Modifier.weight(1f))
+        TvAction(Iconsax.Outline.Speedometer, "$speed×", openSpeed)
+        TvAction(Iconsax.Outline.VolumeHigh, stringResource(R.string.jms_tv_audio), openAudio, audio)
+        TvAction(Iconsax.Outline.Subtitle, stringResource(R.string.jms_tv_subtitles), openSubtitles, subtitles)
+    }
+}
+
+@Composable
+private fun TvAction(icon: ImageVector, label: String, action: () -> Unit, enabled: Boolean = true) {
+    CustomButton(onClick = action, enabled = enabled, backgroundColor = Color.Transparent) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            Icon(icon, null, Modifier.size(20.dp))
+            Text(label, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
     }
 }
 
@@ -513,6 +619,7 @@ fun PlaybackButtons(
     player: ExoPlayer,
     bottomControlFocusRequester: FocusRequester,
     modernTvHud: Boolean = false,
+    timeline: FocusRequester? = null,
     onPause: () -> Unit,
 ) {
     val state by VideoPlayerObject.videoPlayerState.collectAsState(null)
@@ -534,22 +641,24 @@ fun PlaybackButtons(
             .padding(horizontal = 4.dp, vertical = 6.dp)
             .wrapContentWidth(),
         horizontalArrangement = Arrangement.spacedBy(
-            12.dp,
+            if (modernTvHud) 20.dp else 12.dp,
             alignment = Alignment.CenterHorizontally
         ),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (!isTVMode) {
-            CustomButton(
+            if (!modernTvHud || previousVideo != null) CustomButton(
                 onClick = { VideoPlayerObject.videoPlayerControls?.loadPreviousVideo {} },
                 enabled = previousVideo != null,
             ) {
                 Icon(
                     Iconsax.Filled.Backward,
                     contentDescription = previousVideo?.title,
+                    modifier = Modifier.size(24.dp),
                 )
-            }
+            } else if (nextVideo != null) Spacer(Modifier.size(48.dp))
             CustomButton(
+                backgroundColor = if (modernTvHud) TvSurface else Color.White.copy(alpha = 0.1f),
                 onClick = {
                     player.seekTo(
                         player.currentPosition - backwardSpeed.inWholeMilliseconds
@@ -563,7 +672,7 @@ fun PlaybackButtons(
                 ) {
                     Icon(
                         Iconsax.Outline.Refresh,
-                        modifier = Modifier.size(42.dp),
+                        modifier = Modifier.size(if (modernTvHud) 28.dp else 42.dp),
                         contentDescription = if (modernTvHud) {
                             val seconds = backwardSpeed.inWholeSeconds.toInt()
                             pluralStringResource(androidx.media3.ui.R.plurals.exo_controls_rewind_by_amount_description,
@@ -580,12 +689,13 @@ fun PlaybackButtons(
         CustomButton(
             modifier = Modifier
                 .focusRequester(bottomControlFocusRequester)
+                .focusProperties { if (timeline != null) down = timeline }
                 .defaultSelected(true)
                 .then(if (modernTvHud && playFocused) Modifier.border(3.dp, Color.White, CircleShape)
                     .padding(6.dp) else if (modernTvHud) Modifier.padding(6.dp) else Modifier),
             onFocused = { playFocused = it },
             enableScaledFocus = true,
-            backgroundColor = if (modernTvHud) Color.White.copy(alpha = 0.9f) else Color.White.copy(alpha = 0.1f),
+            backgroundColor = if (modernTvHud) Color.White else Color.White.copy(alpha = 0.1f),
             foreGroundColor = if (modernTvHud) Color.Black else Color.White,
             onClick = {
                 if (player.playWhenReady) {
@@ -598,7 +708,7 @@ fun PlaybackButtons(
         ) {
             Icon(
                 if (isPlaying) Iconsax.Filled.Pause else Iconsax.Filled.Play,
-                modifier = Modifier.size(45.dp),
+                modifier = Modifier.size(if (modernTvHud) 36.dp else 45.dp),
                 contentDescription = if (modernTvHud) stringResource(if (isPlaying)
                     androidx.media3.ui.R.string.exo_controls_pause_description else androidx.media3.ui.R.string.exo_controls_play_description)
                     else if (isPlaying) "Pause" else "Play",
@@ -606,6 +716,7 @@ fun PlaybackButtons(
         }
         if (!isTVMode) {
             CustomButton(
+                backgroundColor = if (modernTvHud) TvSurface else Color.White.copy(alpha = 0.1f),
                 onClick = {
                     player.seekTo(
                         player.currentPosition + forwardSpeed.inWholeMilliseconds
@@ -625,7 +736,7 @@ fun PlaybackButtons(
                                 seconds, seconds)
                         } else "Forward",
                         modifier = Modifier
-                            .size(42.dp)
+                            .size(if (modernTvHud) 28.dp else 42.dp)
                             .scale(scaleX = -1f, scaleY = 1f),
                     )
                     Text(
@@ -635,15 +746,16 @@ fun PlaybackButtons(
                 }
             }
 
-            CustomButton(
+            if (!modernTvHud || nextVideo != null) CustomButton(
                 onClick = { VideoPlayerObject.videoPlayerControls?.loadNextVideo {} },
                 enabled = nextVideo != null,
             ) {
                 Icon(
                     Iconsax.Filled.Forward,
                     contentDescription = nextVideo?.title,
+                    modifier = Modifier.size(24.dp),
                 )
-            }
+            } else if (previousVideo != null) Spacer(Modifier.size(48.dp))
         }
     }
 }

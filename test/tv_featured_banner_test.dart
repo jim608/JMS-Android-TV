@@ -175,7 +175,7 @@ void main() {
     final title = find.text('電影 A');
     expect(art.height, closeTo(display.height * 0.618, 0.01));
     expect(tester.getTopLeft(title).dx, closeTo(display.width * 0.051, 0.01));
-    expect(tester.widget<Text>(title).style?.fontSize, closeTo(display.width * 0.0645, 0.01));
+    expect(tester.widget<Text>(title).style?.fontSize, closeTo(display.width * 0.052, 0.01));
     expect(tester.widget<Text>(title).style?.fontFamily, 'serif');
     expect(find.textContaining('2026  ·  電影'), findsOneWidget);
     expect(tester.takeException(), isNull);
@@ -311,6 +311,8 @@ void main() {
     expect(Focus.of(tester.element(find.text('下方片列'))).hasFocus, isTrue);
     await press(LogicalKeyboardKey.arrowUp);
     await press(LogicalKeyboardKey.arrowRight);
+    expect(focused('favorite'), isTrue);
+    await press(LogicalKeyboardKey.arrowRight);
     expect(focused('details'), isTrue);
     await press(LogicalKeyboardKey.arrowRight);
     expect(focused('previous'), isTrue);
@@ -331,7 +333,8 @@ void main() {
     await tester.pumpAndSettle();
     await mount(tester, [movie('B'), movie('C')], textScale: 2);
     expect(find.text('電影 B'), findsOneWidget);
-    expect(find.text('1 / 2'), findsOneWidget);
+    expect(tester.getSize(find.byKey(const ValueKey(('tv-feature-dot', 0)))).width, 24);
+    expect(tester.getSize(find.byKey(const ValueKey(('tv-feature-dot', 1)))).width, 7);
     await mount(tester, [movie('C')], textScale: 2);
     expect(find.text('電影 C'), findsOneWidget);
     expect(find.byKey(const ValueKey('tv-feature-next')), findsNothing);

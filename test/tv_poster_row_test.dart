@@ -98,14 +98,12 @@ void main() {
     );
     await tester.pumpAndSettle();
     final l10n = AppLocalizations.of(tester.element(find.byType(Scaffold)));
-    expect(
-      find.text('${movie.type.label(l10n)} · ${l10n.jmsSleepRemaining(l10n.minutesShort(40))}'),
-      findsOneWidget,
-    );
-    expect(
-      find.text('${episode.seasonEpisodeLabel(l10n)} · ${l10n.jmsSleepRemaining(l10n.minutesShort(3))}'),
-      findsOneWidget,
-    );
+    final movieRemaining = l10n.jmsSleepRemaining(l10n.minutesShort(40));
+    final episodeRemaining = l10n.jmsSleepRemaining(l10n.minutesShort(3));
+    expect(find.text(movieRemaining), findsOneWidget);
+    final episodeLabel = find.text(episode.seasonEpisodeLabel(l10n));
+    expect(episodeLabel, findsOneWidget);
+    expect(tester.widget<Text>(episodeLabel).semanticsLabel, contains(episodeRemaining));
     expect(find.text('2026'), findsNWidgets(3));
     expect(tester.takeException(), isNull);
   });

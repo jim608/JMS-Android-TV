@@ -32,6 +32,7 @@ import 'package:fladder/util/router_extension.dart';
 import 'package:fladder/widgets/shared/ensure_visible.dart';
 import 'package:fladder/widgets/shared/item_actions.dart';
 import 'package:fladder/widgets/shared/modal_bottom_sheet.dart';
+import 'package:fladder/widgets/shared/rewatch_controls.dart';
 import 'package:fladder/widgets/shared/selectable_icon_button.dart';
 
 class SeriesDetailScreen extends ConsumerStatefulWidget {
@@ -53,7 +54,7 @@ class _SeriesDetailScreenState extends ConsumerState<SeriesDetailScreen> {
     final wrapAlignment =
         AdaptiveLayout.viewSizeOf(context) != ViewSize.phone ? WrapAlignment.start : WrapAlignment.center;
 
-    final currentEpisode = details?.nextUp;
+    final currentEpisode = rewatchEpisode(ref, details) ?? details?.nextUp;
 
     return DetailScaffold(
       label: details?.name ?? "",
@@ -112,6 +113,7 @@ class _SeriesDetailScreenState extends ConsumerState<SeriesDetailScreen> {
                   alignment: wrapAlignment,
                   crossAxisAlignment: WrapCrossAlignment.center,
                   children: [
+                    RewatchButton(item: details),
                     SelectableIconButton(
                       onPressed: () async {
                         await ref.read(userProvider.notifier).setAsFavorite(!details.userData.isFavourite, details.id);

@@ -10,6 +10,7 @@ import 'package:fladder/providers/items/season_details_provider.dart';
 import 'package:fladder/providers/user_provider.dart';
 import 'package:fladder/screens/details_screens/components/overview_header.dart';
 import 'package:fladder/screens/shared/detail_scaffold.dart';
+import 'package:fladder/screens/shared/media/components/media_play_button.dart';
 import 'package:fladder/screens/shared/media/episode_details_list.dart';
 import 'package:fladder/screens/shared/media/expanding_text.dart';
 import 'package:fladder/screens/shared/media/external_urls.dart';
@@ -17,12 +18,14 @@ import 'package:fladder/screens/shared/media/people_row.dart';
 import 'package:fladder/screens/shared/media/person_list_.dart';
 import 'package:fladder/screens/shared/media/special_features_row.dart';
 import 'package:fladder/util/item_base_model/item_base_model_extensions.dart';
+import 'package:fladder/util/item_base_model/play_item_helpers.dart';
 import 'package:fladder/util/list_padding.dart';
 import 'package:fladder/util/localization_helper.dart';
 import 'package:fladder/util/people_extension.dart';
 import 'package:fladder/util/string_extensions.dart';
 import 'package:fladder/util/theme_extensions.dart';
 import 'package:fladder/util/widget_extensions.dart';
+import 'package:fladder/widgets/shared/rewatch_controls.dart';
 import 'package:fladder/widgets/shared/selectable_icon_button.dart';
 
 class SeasonDetailScreen extends ConsumerStatefulWidget {
@@ -41,6 +44,7 @@ class _SeasonDetailScreenState extends ConsumerState<SeasonDetailScreen> {
   @override
   Widget build(BuildContext context) {
     final details = ref.watch(providerId);
+    final replay = rewatchEpisode(ref, details);
 
     return DetailScaffold(
       label: details?.localizedName(context.localized) ?? "",
@@ -58,6 +62,17 @@ class _SeasonDetailScreenState extends ConsumerState<SeasonDetailScreen> {
               OverviewHeader(
                 hasBackdrop: details.parentImages?.hasBackdrop == true,
                 name: details.seriesName,
+                mainButton: replay == null
+                    ? null
+                    : MediaPlayButton(
+                        item: replay,
+                        wrapLabel: true,
+                        onPressed: (restart) async {
+                          await replay.play(context, ref, startPosition: restart ? Duration.zero : null);
+                          if (mounted) await ref.read(providerId.notifier).fetchDetails(widget.item.id);
+                        },
+                      ),
+                centerButtons: RewatchButton(item: details),
                 image: details.parentImages,
                 padding: padding,
                 subTitle: details.localizedName(context.localized),
