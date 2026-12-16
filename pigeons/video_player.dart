@@ -332,6 +332,8 @@ class GuideProgram {
 abstract class VideoPlayerListenerCallback {
   @asyncCallback
   void onPlaybackStateChanged(PlaybackState state);
+  @asyncCallback
+  void onActivityForegroundChanged(bool foreground);
 }
 
 @FlutterApi()

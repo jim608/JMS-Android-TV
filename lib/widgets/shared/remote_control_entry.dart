@@ -14,8 +14,8 @@ class RemoteControlStrings {
   String get title => text('遠端遙控', 'Remote control');
   String get receiving =>
       text('接受此帳號的遙控', 'Allow this account to control this device');
-  String get description => text('先在播放裝置開啟此選項，並讓 JMS 分頁或應用程式保持前景開啟。',
-      'Enable this on the playback device and keep its JMS tab or app in the foreground.');
+  String get description => text('開啟後讓 JMS 留在前景。在同帳號手機的電影或單集頁點「在其他裝置播放」，再選擇這台電視。',
+      'Keep JMS in the foreground. On your phone, sign in with the same account, open a movie or episode and select Play on another device, then choose this TV.');
   String get device => text('播放裝置', 'Playback device');
   String get choose => text('選擇播放裝置', 'Choose a playback device');
   String get empty =>
@@ -159,7 +159,7 @@ class _RemoteControlDialogState extends ConsumerState<RemoteControlDialog> {
     final targetValue = state.targets.any((device) => device.id == target?.id)
         ? target?.id
         : null;
-    final canControl = target?.canControl == true;
+    final canControl = state.canControl;
     final options = state.subtitles;
     final chosenSubtitle = _desiredSubtitle ?? target?.subtitleIndex;
     final subtitleValue =
@@ -218,7 +218,9 @@ class _RemoteControlDialogState extends ConsumerState<RemoteControlDialog> {
                 if (target != null && !canControl)
                   Padding(
                       padding: const EdgeInsets.symmetric(vertical: 12),
-                      child: Text(strings.idle)),
+                      child: Text(target.canOpenItem
+                          ? strings.text('裝置已就緒，可從手機選片。', 'Ready to play a title from your phone.')
+                          : strings.idle)),
                 const SizedBox(height: 16),
                 FilledButton.icon(
                     icon: Icon((_desiredPaused ?? target?.paused ?? true)
@@ -270,7 +272,7 @@ class _RemoteControlDialogState extends ConsumerState<RemoteControlDialog> {
                 Text('${_time(reported)} / ${_time(duration)}',
                     textAlign: TextAlign.center),
                 const SizedBox(height: 16),
-                DropdownButtonFormField<int>(
+                if (target?.supportsSubtitles != false) DropdownButtonFormField<int>(
                     key: ValueKey((
                       _deviceId,
                       _binding?.itemId,

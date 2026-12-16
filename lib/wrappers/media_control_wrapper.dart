@@ -123,6 +123,17 @@ class MediaControlsWrapper extends BaseAudioHandler
       .map((event) => event.state);
   PlayerState? get lastState => _player?.lastState;
   bool? get nativePlayWhenReady => _player is NativePlayer ? (_player as NativePlayer).playWhenReady : null;
+  bool get nativeForeground => _player is NativePlayer && (_player as NativePlayer).foreground;
+  String? _nativeRemoteOccurrence;
+  NativeRemoteState? get nativeRemoteState {
+    final player = _player;
+    if (player is! NativePlayer || _isStopped || _nativeRemoteOccurrence == null ||
+        _nativeRemoteOccurrence != ref.read(playBackModel)?.currentPlaylistItemId) {
+      return null;
+    }
+    return player.remoteState;
+  }
+
   SyncPlayPlayerCommands? _syncPlayCommands;
   int _syncPlayBindingEpoch = 0;
   SyncPlayPlayerCommands? get syncPlayCommands => _syncPlayCommands;
@@ -409,6 +420,7 @@ class MediaControlsWrapper extends BaseAudioHandler
     final reportingScope = model.reportingScope;
     if (reportingScope != null && !reportingScope.isOwned) return;
     final generation = ++_videoLoadGeneration;
+    _nativeRemoteOccurrence = null;
     bool current() =>
         generation == _videoLoadGeneration &&
         (isCurrent?.call() ?? true) &&
@@ -460,6 +472,7 @@ class MediaControlsWrapper extends BaseAudioHandler
         }
         return;
       }
+      if (player is NativePlayer) _nativeRemoteOccurrence = model.currentPlaylistItemId;
       if (!model.serverManagedQueue && model.reportingScope?.isCurrent == true && model.item is EpisodeModel) {
         unawaited(ref.read(rewatchProvider.notifier).onOpened(model.item as EpisodeModel, model.playbackQueue));
       }
@@ -754,7 +767,7 @@ class MediaControlsWrapper extends BaseAudioHandler
 
   Future<void> pauseRemotely({required bool Function() isCurrent}) async {
     final (player, current) = _remoteOperation(isCurrent);
-    if (!player.lastState.playing) return;
+    if (!(nativePlayWhenReady ?? player.lastState.playing)) return;
     await player.pause();
     _requireRemoteCurrent(current);
     final position = player.lastState.position;

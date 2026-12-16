@@ -1532,6 +1532,8 @@ abstract class VideoPlayerListenerCallback {
 
   Future<void> onPlaybackStateChanged(PlaybackState state);
 
+  Future<void> onActivityForegroundChanged(bool foreground);
+
   static void setUp(VideoPlayerListenerCallback? api, {
     BinaryMessenger? binaryMessenger,
     String messageChannelSuffix = '',
@@ -1550,6 +1552,27 @@ abstract class VideoPlayerListenerCallback {
           final PlaybackState arg_state = args[0]! as PlaybackState;
           try {
             await api.onPlaybackStateChanged(arg_state);
+            return wrapResponse(empty: true);
+          } on PlatformException catch (e) {
+            return wrapResponse(error: e);
+          }          catch (e) {
+            return wrapResponse(error: PlatformException(code: 'error', message: e.toString()));
+          }
+        });
+      }
+    }
+    {
+      final pigeonVar_channel = BasicMessageChannel<Object?>(
+          'dev.flutter.pigeon.nl_jknaapen_fladder.video.VideoPlayerListenerCallback.onActivityForegroundChanged$messageChannelSuffix', pigeonChannelCodec,
+          binaryMessenger: binaryMessenger);
+      if (api == null) {
+        pigeonVar_channel.setMessageHandler(null);
+      } else {
+        pigeonVar_channel.setMessageHandler((Object? message) async {
+          final List<Object?> args = message! as List<Object?>;
+          final bool arg_foreground = args[0]! as bool;
+          try {
+            await api.onActivityForegroundChanged(arg_foreground);
             return wrapResponse(empty: true);
           } on PlatformException catch (e) {
             return wrapResponse(error: e);

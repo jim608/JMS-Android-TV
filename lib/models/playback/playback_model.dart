@@ -28,6 +28,7 @@ import 'package:jms/models/playback/playback_queue_state.dart';
 import 'package:jms/models/playback/transcode_playback_model.dart';
 import 'package:jms/models/playback/tv_playback_model.dart';
 export 'playback_queue_source.dart';
+import 'package:jms/models/settings/arguments_model.dart' show leanBackMode;
 import 'package:jms/models/settings/video_player_settings.dart';
 import 'package:jms/models/syncing/sync_item.dart';
 import 'package:jms/models/video_stream_model.dart';
@@ -38,6 +39,7 @@ import 'package:jms/providers/connectivity_provider.dart';
 import 'package:jms/providers/captured_playback_reporting_provider.dart';
 import 'package:jms/providers/low_resource_provider.dart';
 import 'package:jms/providers/primary_subtitle_selection_provider.dart';
+import 'package:jms/providers/remote_control_provider.dart';
 import 'package:jms/providers/service_provider.dart';
 import 'package:jms/providers/settings/video_player_settings_provider.dart';
 import 'package:jms/providers/sync_provider.dart';
@@ -228,6 +230,22 @@ class PlaybackModel {
           mediaSourceId: mediaStreams?.currentVersionStream?.id,
           playSessionId: playbackInfo?.playSessionId,
           playlistItemId: _reportingPlaylistItemId(playbackInfo));
+
+  // Jellyfin also exposes ordinary Start and Progress events in /Sessions.
+  // A TV open is submitted before its video activity exists, so a successful
+  // command alone cannot confirm that this occurrence has started playing.
+  bool pausedForReport(Ref ref, {required bool playing}) {
+    if (leanBackMode &&
+        currentPlaylistItemId != null &&
+        ref.read(remoteControlProvider.exists) &&
+        ref.read(remoteControlProvider).receivingEnabled) {
+      final player = ref.read(videoPlayerProvider);
+      if (player.backend == PlayerOptions.nativePlayer) {
+        return player.nativeRemoteState?.paused ?? true;
+      }
+    }
+    return !playing;
+  }
 
   int? subtitleStreamIndexForReport(Ref ref) =>
       playbackSubtitleStreamIndexForReport(

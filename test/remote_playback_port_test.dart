@@ -14,6 +14,7 @@ import 'package:jms/models/items/movie_model.dart';
 import 'package:jms/models/media_playback_model.dart';
 import 'package:jms/models/playback/direct_playback_model.dart';
 import 'package:jms/models/playback/playback_model.dart';
+import 'package:jms/models/settings/arguments_model.dart';
 import 'package:jms/models/settings/video_player_settings.dart';
 import 'package:jms/providers/captured_playback_reporting_provider.dart';
 import 'package:jms/providers/incognito_mode_provider.dart';
@@ -130,6 +131,10 @@ class _Player extends Fake implements MediaControlsWrapper {
   bool get syncPlayActive => group;
   @override
   PlayerOptions backend = PlayerOptions.libMPV;
+  @override
+  bool nativeForeground = false;
+  @override
+  ({bool paused, Duration position, Duration duration})? nativeRemoteState;
   @override
   bool get supportsSecondarySubtitles => false;
   @override
@@ -470,6 +475,92 @@ void main() {
             ?.defaultSubStreamIndex,
         -1);
   });
+
+  test('idle TV uses native subtitle support and only accepts the player activity in foreground', () {
+    final previous = leanBackMode;
+    final platform = debugDefaultTargetPlatformOverride;
+    addTearDown(() {
+      leanBackMode = previous;
+      debugDefaultTargetPlatformOverride = platform;
+    });
+    debugDefaultTargetPlatformOverride = TargetPlatform.android;
+    leanBackMode = true;
+    final fixture = _Fixture();
+    addTearDown(fixture.dispose);
+    fixture.replaceModel(null);
+    expect(fixture.port.supportsSubtitles, isFalse);
+    expect(fixture.port.isNativeForeground, isFalse);
+    fixture.player.nativeForeground = true;
+    expect(fixture.port.isNativeForeground, isTrue);
+    fixture.port.invalidate();
+    expect(fixture.port.isNativeForeground, isFalse);
+    expect(fixture.port.supportsSubtitles, isFalse);
+  });
+
+  test(
+    'confirmed native TV playback routes transport commands and refuses unverified subtitles',
+    () async {
+      final fixture = _Fixture();
+      addTearDown(fixture.dispose);
+      fixture.player
+        ..backend = PlayerOptions.nativePlayer
+        ..nativeRemoteState = (
+          paused: false,
+          position: const Duration(seconds: 17),
+          duration: const Duration(seconds: 100),
+        );
+
+      final snapshot = fixture.port.snapshot!;
+      expect(snapshot.binding, fixture.binding);
+      expect(snapshot.paused, isFalse);
+      expect(snapshot.positionTicks, 170000000);
+      expect(snapshot.durationTicks, 1000000000);
+      expect(snapshot.canSeek, isTrue);
+      expect(snapshot.subtitleIndex, isNull);
+      expect(fixture.port.supportsSubtitles, isFalse);
+      await fixture.port.pause(fixture.binding);
+      await fixture.port.play(fixture.binding);
+      await fixture.port.seek(const Duration(seconds: 38), fixture.binding);
+      await expectLater(
+        fixture.port.seek(const Duration(seconds: 101), fixture.binding),
+        throwsA(_failure(RemoteFailureCode.invalidAction)),
+      );
+      for (final index in [-1, 8]) {
+        await expectLater(
+          fixture.port.setSubtitle(index, fixture.binding),
+          throwsA(_failure(RemoteFailureCode.unsupported)),
+        );
+      }
+      expect(fixture.player.subtitles, isEmpty);
+      expect(fixture.player.remoteRoutes, ['pause', 'play', 'seek:38000']);
+      expect(fixture.player.ordinaryRoutes, isEmpty);
+
+      fixture.player.nativeRemoteState = (
+        paused: true,
+        position: const Duration(seconds: 38),
+        duration: Duration.zero,
+      );
+      expect(fixture.port.snapshot?.paused, isTrue);
+      expect(fixture.port.snapshot?.canSeek, isFalse);
+      await expectLater(
+        fixture.port.seek(Duration.zero, fixture.binding),
+        throwsA(_failure(RemoteFailureCode.invalidAction)),
+      );
+      fixture.player.group = true;
+      await expectLater(
+        fixture.port.play(fixture.binding),
+        throwsA(_failure(RemoteFailureCode.denied)),
+      );
+      fixture.player.group = false;
+      fixture.player.nativeRemoteState = null;
+      await expectLater(
+        fixture.port.play(fixture.binding),
+        throwsA(_failure(RemoteFailureCode.stale)),
+      );
+      fixture.player.backend = PlayerOptions.libMPV;
+      expect(fixture.port.supportsSubtitles, isTrue);
+    },
+  );
 
   test(
     'legacy NativeActivity cannot advertise mutate or report; LibMPV remains available',

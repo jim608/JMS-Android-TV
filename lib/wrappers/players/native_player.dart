@@ -10,12 +10,15 @@ import 'package:jms/models/playback/offline_playback_model.dart';
 import 'package:jms/models/playback/playback_model.dart';
 import 'package:jms/models/playback/transcode_playback_model.dart';
 import 'package:jms/models/playback/tv_playback_model.dart';
+import 'package:jms/models/settings/arguments_model.dart';
 import 'package:jms/models/settings/video_player_settings.dart';
 import 'package:jms/src/video_player_helper.g.dart';
 import 'package:jms/wrappers/players/base_player.dart';
 import 'package:jms/wrappers/players/player_states.dart';
 
 bool nativeActivityStarted = false;
+
+typedef NativeRemoteState = ({bool paused, Duration position, Duration duration});
 
 List<SubtitleTrack> nativeSubtitleTracks(PlaybackModel model) {
   final transcoded = model.isServerTranscoded;
@@ -53,11 +56,34 @@ List<SubtitleTrack> nativeSubtitleTracks(PlaybackModel model) {
 
 class NativePlayer extends BasePlayer implements VideoPlayerListenerCallback {
   bool? playWhenReady;
+  bool _foreground = false;
+  int _streamEpoch = 0;
+  bool _acceptRemoteState = false;
+  NativeRemoteState? _confirmedState;
+
+  // Flutter's activity is paused even while the TV video is visible. Only the
+  // player activity can distinguish that from the TV returning to its launcher.
+  bool get foreground => leanBackMode && nativeActivityStarted && _foreground;
+  NativeRemoteState? get remoteState => foreground ? _confirmedState : null;
+
+  @override
+  Future<void> onActivityForegroundChanged(bool foreground) async {
+    _foreground = foreground;
+  }
+
   final player = VideoPlayerApi();
   final activity = NativeVideoActivity();
 
+  void _clearRemoteState() {
+    _streamEpoch++;
+    _acceptRemoteState = false;
+    _confirmedState = null;
+  }
+
   @override
   Future<void> dispose() async {
+    _clearRemoteState();
+    _foreground = false;
     nativeActivityStarted = false;
     return activity.disposeActivity();
   }
@@ -73,15 +99,25 @@ class NativePlayer extends BasePlayer implements VideoPlayerListenerCallback {
 
   @override
   Future<void> loadVideo(String url, bool play, {Duration startPosition = Duration.zero}) async {
+    // Media3 can still emit the previous item's position during a pending open.
+    _clearRemoteState();
+    final epoch = _streamEpoch;
     playWhenReady = play;
     lastState.update(position: startPosition, duration: Duration.zero, completed: false);
-    await player.open(url, play);
+    final accepted = await player.open(url, play);
+    if (epoch == _streamEpoch) _acceptRemoteState = accepted;
   }
 
   @override
   Future<StartResult> open(BuildContext newContext) async {
     nativeActivityStarted = true;
-    return activity.launchActivity();
+    try {
+      return await activity.launchActivity();
+    } finally {
+      _foreground = false;
+      _clearRemoteState();
+      nativeActivityStarted = false;
+    }
   }
 
   @override
@@ -134,7 +170,9 @@ class NativePlayer extends BasePlayer implements VideoPlayerListenerCallback {
 
   @override
   Future<void> stop() async {
-    nativeActivityStarted = false;
+    // stopBeforePlayback also stops the stream when reusing the same TV
+    // activity for the next title. Only an activity exit ends its foreground.
+    _clearRemoteState();
     return player.stop();
   }
 
@@ -161,6 +199,18 @@ class NativePlayer extends BasePlayer implements VideoPlayerListenerCallback {
       buffer: Duration(milliseconds: state.buffered),
       buffering: state.buffering,
     );
+    final ready = state.playWhenReady;
+    if (!_acceptRemoteState || state.failed || state.completed || state.position < 0 || ready == null) {
+      _confirmedState = null;
+    } else {
+      // A play request during initial buffering isn't playback confirmation.
+      // Preserve an existing transport state through rebuffering, but require
+      // Media3's isPlaying before reporting a new play or resume as successful.
+      final paused = !ready ? true : state.playing ? false : _confirmedState?.paused;
+      _confirmedState = paused == null
+          ? null
+          : (paused: paused, position: lastState.position, duration: lastState.duration);
+    }
     _stateController.add(lastState);
   }
 
