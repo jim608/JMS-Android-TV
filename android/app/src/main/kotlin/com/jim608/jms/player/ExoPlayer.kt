@@ -153,6 +153,8 @@ internal fun ExoPlayer(
         onDispose { tvSubtitleOffset?.detach() }
     }
 
+    val diagnostics = rememberPlaybackDiagnostics(exoPlayer)
+
     fun updatePlaybackState() {
         videoHost.setPlaybackState(
             PlaybackState(
@@ -166,6 +168,7 @@ internal fun ExoPlayer(
                 failed = exoPlayer.playbackState == Player.STATE_IDLE
             )
         )
+        diagnostics?.tick(exoPlayer)
     }
 
     LaunchedEffect(exoPlayer) {

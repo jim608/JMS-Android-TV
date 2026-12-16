@@ -34,6 +34,7 @@ import io.flutter.embedding.engine.FlutterEngine
 import com.jim608.jms.objects.PlayerSettingsObject
 import com.jim608.jms.objects.TranslationsMessenger
 import com.jim608.jms.objects.VideoPlayerObject
+import com.jim608.jms.player.AndroidDiagnosticsChannel
 import com.jim608.jms.utility.leanBackEnabled
 import com.jim608.jms.utility.JoystickDirection
 import com.jim608.jms.utility.JoystickDirectionSelector
@@ -134,6 +135,7 @@ class MainActivity : AudioServiceFragmentActivity(), NativeVideoActivity {
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+        AndroidDiagnosticsChannel.attach(flutterEngine)
         SeerrSessionBridge(this, flutterEngine.dartExecutor.binaryMessenger)
         com.jim608.jms.updates.AndroidUpdateBridge(this, flutterEngine.dartExecutor.binaryMessenger)
 
