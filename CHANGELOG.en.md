@@ -1,3 +1,18 @@
+# JMS 0.12.1-jms.77
+
+## Added
+
+- In Remote control, turn on “Allow this account to control this device” and keep JMS in the foreground. On a phone signed in to the same server and account, open a movie or episode, select “Play on another device” and choose your TV. The TV can start from the home screen. Your phone takes over as the remote once playback is confirmed.
+- Start a SyncPlay room from a title or join one from the room list or with a six-digit code. The host can change titles or play the next episode. Members can see the estimated playback offset. SyncPlay pauses regular remote commands and keeps your usual player preference.
+
+## Fixed
+
+- Fixed an issue that could prevent Android TV from creating a SyncPlay room.
+
+## Update notes
+
+- Android TV and Google TV share a universal ARM APK. Choose Update to retain accounts and settings, then open JMS once. To start playback from your phone, update it to a version that supports selecting a title for another device.
+
 # JMS 0.12.1-jms.76
 
 ## Changed
