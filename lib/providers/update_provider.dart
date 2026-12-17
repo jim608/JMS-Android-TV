@@ -4,6 +4,9 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/legacy.dart';
 
+import 'package:shared_preferences/shared_preferences.dart';
+
+import 'package:jms/providers/connectivity_provider.dart' as net;
 import 'package:jms/models/media_playback_model.dart';
 import 'package:jms/providers/settings/client_settings_provider.dart';
 import 'package:jms/providers/video_player_provider.dart';
@@ -24,10 +27,10 @@ final updateBridgeProvider = Provider<UpdateBridge>((ref) {
   return JmsTestProfilePolicy.enabled
       ? TestProfileUpdateBridge()
       : windows
-          ? createWindowsUpdateBridge()
-          : linux
-              ? createLinuxUpdateBridge()
-              : AndroidUpdateBridge();
+      ? createWindowsUpdateBridge()
+      : linux
+      ? createLinuxUpdateBridge()
+      : AndroidUpdateBridge();
 });
 
 final updateProvider = ChangeNotifierProvider<UpdateController>((ref) {
@@ -35,9 +38,11 @@ final updateProvider = ChangeNotifierProvider<UpdateController>((ref) {
   final linux = !kIsWeb && defaultTargetPlatform == TargetPlatform.linux;
   final controller = UpdateController(
     checker: UpdateChecker(
-        source: UpdateSource.forPlatform(defaultTargetPlatform.name)),
+      source: UpdateSource.forPlatform(defaultTargetPlatform.name),
+    ),
     bridge: ref.watch(updateBridgeProvider),
-    supported: !kIsWeb &&
+    supported:
+        !kIsWeb &&
         (windows || linux || defaultTargetPlatform == TargetPlatform.android),
   );
   if (JmsTestProfilePolicy.enabled) return controller;
@@ -49,25 +54,41 @@ final updateProvider = ChangeNotifierProvider<UpdateController>((ref) {
     // disabled, and the optional startup check never blocks the first frame.
     scheduleMicrotask(() {
       if (!disposed) {
-        unawaited(flatpak
-            .setAutomatic(ref.read(clientSettingsProvider).checkForUpdates));
+        unawaited(
+          flatpak.setAutomatic(
+            ref.read(clientSettingsProvider).checkForUpdates,
+          ),
+        );
       }
     });
-    ref.listen(clientSettingsProvider.select((value) => value.checkForUpdates),
-        (_, enabled) => unawaited(flatpak.setAutomatic(enabled)));
+    ref.listen(
+      clientSettingsProvider.select((value) => value.checkForUpdates),
+      (_, enabled) => unawaited(flatpak.setAutomatic(enabled)),
+    );
     return controller;
   }
   controller.automatic = ref.read(clientSettingsProvider).checkForUpdates;
   controller.playback =
       ref.read(mediaPlaybackProvider).state != VideoPlayerState.disposed;
-  ref.listen(mediaPlaybackProvider.select((value) => value.state),
-      (previous, next) {
+  ref.listen(mediaPlaybackProvider.select((value) => value.state), (
+    previous,
+    next,
+  ) {
     controller.setPlayback(next != VideoPlayerState.disposed);
   });
+  if (controller.supported) {
+    ref.listen(
+      autoDownloadAllowedProvider,
+      (_, allowed) => controller.setAutoDownloadAllowed(allowed),
+      fireImmediately: true,
+    );
+  }
   // Initialization and the optional startup query never block the first frame.
-  unawaited(controller.initialize().then((_) async {
-    if (controller.ready) await controller.check(manual: false);
-  }));
+  unawaited(
+    controller.initialize().then((_) async {
+      if (controller.ready) await controller.check(manual: false);
+    }),
+  );
   return controller;
 });
 
@@ -81,25 +102,93 @@ final hasNewUpdateProvider = Provider<bool>((ref) {
 
 /// Construction is passive. A saved automatic-check preference or an explicit
 /// user check opens only the app's standard portal monitor.
-final flatpakUpdateProvider =
-    ChangeNotifierProvider<FlatpakUpdateController>((ref) {
-  final controller =
-      FlatpakUpdateController(portalFactory: createFlatpakUpdatePortal);
+final flatpakUpdateProvider = ChangeNotifierProvider<FlatpakUpdateController>((
+  ref,
+) {
+  final controller = FlatpakUpdateController(
+    portalFactory: createFlatpakUpdatePortal,
+  );
   void refreshActivity() {
     final room = ref.read(syncPlayProvider);
     controller.setActivity(
       playback:
           ref.read(mediaPlaybackProvider).state != VideoPlayerState.disposed,
-      syncPlay: room.busy ||
-          room.preparingPlayback ||
-          !const {SyncPlayStatus.idle, SyncPlayStatus.disposed}
-              .contains(room.room.status),
+      syncPlay: _inRoom(room),
     );
   }
 
   refreshActivity();
-  ref.listen(mediaPlaybackProvider.select((value) => value.state),
-      (_, _) => refreshActivity());
+  ref.listen(
+    mediaPlaybackProvider.select((value) => value.state),
+    (_, _) => refreshActivity(),
+  );
   ref.listen(syncPlayProvider, (_, _) => refreshActivity());
   return controller;
+});
+
+/// Local opt-in. Never inferred from the existing "check for updates" switch.
+final autoDownloadUpdatesProvider = NotifierProvider<AutoDownloadUpdates, bool>(
+  AutoDownloadUpdates.new,
+);
+
+class AutoDownloadUpdates extends Notifier<bool> {
+  static const key = 'jms.update.autoDownload';
+  int _revision = 0;
+
+  @override
+  bool build() {
+    final revision = ++_revision;
+    if (!kIsWeb && !JmsTestProfilePolicy.enabled) {
+      unawaited(_restore(revision));
+    }
+    return false;
+  }
+
+  Future<void> _restore(int revision) async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      if (ref.mounted && revision == _revision) {
+        state = prefs.getBool(key) == true;
+      }
+    } catch (_) {
+      // Keep downloads opt-in on platforms where preferences are unavailable.
+    }
+  }
+
+  Future<void> setEnabled(bool enabled) async {
+    if (kIsWeb || JmsTestProfilePolicy.enabled) return;
+    final revision = ++_revision;
+    if (!enabled) state = false;
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      if (!ref.mounted || revision != _revision) return;
+      final saved = await prefs.setBool(key, enabled);
+      if (ref.mounted && revision == _revision) state = saved && enabled;
+    } catch (_) {
+      if (ref.mounted && revision == _revision) state = false;
+    }
+  }
+}
+
+bool _inRoom(SyncPlayViewState room) =>
+    room.busy ||
+    room.preparingPlayback ||
+    !const {
+      SyncPlayStatus.idle,
+      SyncPlayStatus.disposed,
+    }.contains(room.room.status);
+
+// Subscribe to existing connectivity and room monitors only after opt-in.
+final autoDownloadAllowedProvider = Provider<bool>((ref) {
+  if (kIsWeb ||
+      JmsTestProfilePolicy.enabled ||
+      !ref.watch(autoDownloadUpdatesProvider)) {
+    return false;
+  }
+  final network = ref.watch(net.connectivityStatusProvider);
+  if (network != net.ConnectionState.wifi &&
+      network != net.ConnectionState.ethernet) {
+    return false;
+  }
+  return !ref.watch(syncPlayProvider.select(_inRoom));
 });

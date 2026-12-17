@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import 'package:jms/providers/update_provider.dart';
+import 'package:jms/screens/settings/widgets/auto_download_updates_tile.dart';
 import 'package:jms/providers/settings/client_settings_provider.dart';
 import 'package:jms/util/localization_helper.dart';
 import 'package:jms/util/update_checker.dart';
@@ -275,6 +276,7 @@ class SettingsUpdateInformation extends ConsumerWidget {
           value: updates.automatic,
           onChanged: updates.settingsReady ? updates.setAutomatic : null,
         ),
+        if (updates.ready) AutoDownloadUpdatesTile(automatic: updates.automatic),
         SwitchListTile(
           title: Text(labels.jmsUpdatePrerelease),
           value: updates.prerelease,
