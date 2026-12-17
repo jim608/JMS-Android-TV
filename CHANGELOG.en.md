@@ -1,3 +1,24 @@
+# JMS 0.12.1-jms.81
+
+## Added
+
+- Playback diagnostics suggest possible causes of buffering or dropped frames. Sustained drops reduce ambient lighting in steps. Effects recover when playback stabilizes. A performance-first option is also available.
+- Remember audio, subtitles and timing by series. Choose a spoken line to adjust timing on supported text tracks.
+- Tap the bell on a series to follow its weekly schedule, new arrivals and possible gaps. View monthly watch time, yearly totals and top genres on this device.
+- Watch Together adds readiness, reactions and host-proposed controls. Restrictions apply only to JMS members who accept them.
+- Continue playback from another JMS device. Compatible remotes can adjust audio, subtitles, timing and quality.
+- On devices with offline downloads, optionally fetch the next episode after finishing one. Cleanup is off by default and limited to watched smart downloads.
+
+## Changed
+
+- Improved adjacent artwork preloading, seek previews, directional key repeats and controller hints.
+
+## Update notes
+
+- Cross-device controls and Watch Together depend on server permissions, connectivity and compatible clients. Check both devices if a transfer is unconfirmed.
+- New arrivals are checked on the home screen. Local viewing statistics start when enabled and can be turned off or cleared. Private sessions are excluded.
+- Line-based timing on the native TV player currently supports external SRT. Enable per-series track memory in Settings to use it for future selections.
+
 # JMS 0.12.1-jms.79
 
 ## Added
