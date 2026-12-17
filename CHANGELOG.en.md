@@ -1,3 +1,14 @@
+# JMS 0.12.1-jms.79
+
+## Added
+
+- In Settings → About, enable “Periodically check for updates” and choose “Automatically download updates”. JMS can download TV updates while the app is open and idle on unmetered Wi-Fi or Ethernet.
+- Automatic downloads stop when you start playback, join SyncPlay, leave JMS or switch to an ineligible network.
+
+## Update notes
+
+- Automatic downloads default to off. JMS verifies the downloaded file and you choose when to install it. Versions you skip or defer stay out of automatic downloads for the rest of the session.
+
 # JMS 0.12.1-jms.78
 
 ## Added
