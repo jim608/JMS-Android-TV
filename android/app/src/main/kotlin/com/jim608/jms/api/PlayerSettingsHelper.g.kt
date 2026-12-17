@@ -289,7 +289,8 @@ data class PlayerSettings (
   val lowResourceMode: Boolean,
   val modernTvInterface: Boolean,
   val ambientIntensity: Double? = null,
-  val ambientSpread: Double? = null
+  val ambientSpread: Double? = null,
+  val performancePriority: Boolean? = null
 )
  {
   companion object {
@@ -309,7 +310,8 @@ data class PlayerSettings (
       val modernTvInterface = pigeonVar_list[12] as Boolean
       val ambientIntensity = pigeonVar_list[13] as Double?
       val ambientSpread = pigeonVar_list[14] as Double?
-      return PlayerSettings(enableTunneling, skipTypes, themeColor, skipForward, skipBackward, autoNextType, acceptedOrientations, fillScreen, videoFit, screensaver, refreshRateSwitching, lowResourceMode, modernTvInterface, ambientIntensity, ambientSpread)
+      val performancePriority = pigeonVar_list[15] as Boolean?
+      return PlayerSettings(enableTunneling, skipTypes, themeColor, skipForward, skipBackward, autoNextType, acceptedOrientations, fillScreen, videoFit, screensaver, refreshRateSwitching, lowResourceMode, modernTvInterface, ambientIntensity, ambientSpread, performancePriority)
     }
   }
   fun toList(): List<Any?> {
@@ -329,6 +331,7 @@ data class PlayerSettings (
       modernTvInterface,
       ambientIntensity,
       ambientSpread,
+      performancePriority,
     )
   }
   override fun equals(other: Any?): Boolean {
@@ -339,7 +342,7 @@ data class PlayerSettings (
       return true
     }
     val other = other as PlayerSettings
-    return PlayerSettingsHelperPigeonUtils.deepEquals(this.enableTunneling, other.enableTunneling) && PlayerSettingsHelperPigeonUtils.deepEquals(this.skipTypes, other.skipTypes) && PlayerSettingsHelperPigeonUtils.deepEquals(this.themeColor, other.themeColor) && PlayerSettingsHelperPigeonUtils.deepEquals(this.skipForward, other.skipForward) && PlayerSettingsHelperPigeonUtils.deepEquals(this.skipBackward, other.skipBackward) && PlayerSettingsHelperPigeonUtils.deepEquals(this.autoNextType, other.autoNextType) && PlayerSettingsHelperPigeonUtils.deepEquals(this.acceptedOrientations, other.acceptedOrientations) && PlayerSettingsHelperPigeonUtils.deepEquals(this.fillScreen, other.fillScreen) && PlayerSettingsHelperPigeonUtils.deepEquals(this.videoFit, other.videoFit) && PlayerSettingsHelperPigeonUtils.deepEquals(this.screensaver, other.screensaver) && PlayerSettingsHelperPigeonUtils.deepEquals(this.refreshRateSwitching, other.refreshRateSwitching) && PlayerSettingsHelperPigeonUtils.deepEquals(this.lowResourceMode, other.lowResourceMode) && PlayerSettingsHelperPigeonUtils.deepEquals(this.modernTvInterface, other.modernTvInterface) && PlayerSettingsHelperPigeonUtils.deepEquals(this.ambientIntensity, other.ambientIntensity) && PlayerSettingsHelperPigeonUtils.deepEquals(this.ambientSpread, other.ambientSpread)
+    return PlayerSettingsHelperPigeonUtils.deepEquals(this.enableTunneling, other.enableTunneling) && PlayerSettingsHelperPigeonUtils.deepEquals(this.skipTypes, other.skipTypes) && PlayerSettingsHelperPigeonUtils.deepEquals(this.themeColor, other.themeColor) && PlayerSettingsHelperPigeonUtils.deepEquals(this.skipForward, other.skipForward) && PlayerSettingsHelperPigeonUtils.deepEquals(this.skipBackward, other.skipBackward) && PlayerSettingsHelperPigeonUtils.deepEquals(this.autoNextType, other.autoNextType) && PlayerSettingsHelperPigeonUtils.deepEquals(this.acceptedOrientations, other.acceptedOrientations) && PlayerSettingsHelperPigeonUtils.deepEquals(this.fillScreen, other.fillScreen) && PlayerSettingsHelperPigeonUtils.deepEquals(this.videoFit, other.videoFit) && PlayerSettingsHelperPigeonUtils.deepEquals(this.screensaver, other.screensaver) && PlayerSettingsHelperPigeonUtils.deepEquals(this.refreshRateSwitching, other.refreshRateSwitching) && PlayerSettingsHelperPigeonUtils.deepEquals(this.lowResourceMode, other.lowResourceMode) && PlayerSettingsHelperPigeonUtils.deepEquals(this.modernTvInterface, other.modernTvInterface) && PlayerSettingsHelperPigeonUtils.deepEquals(this.ambientIntensity, other.ambientIntensity) && PlayerSettingsHelperPigeonUtils.deepEquals(this.ambientSpread, other.ambientSpread) && PlayerSettingsHelperPigeonUtils.deepEquals(this.performancePriority, other.performancePriority)
   }
 
   override fun hashCode(): Int {
@@ -359,10 +362,11 @@ data class PlayerSettings (
     result = 31 * result + PlayerSettingsHelperPigeonUtils.deepHash(this.modernTvInterface)
     result = 31 * result + PlayerSettingsHelperPigeonUtils.deepHash(this.ambientIntensity)
     result = 31 * result + PlayerSettingsHelperPigeonUtils.deepHash(this.ambientSpread)
+    result = 31 * result + PlayerSettingsHelperPigeonUtils.deepHash(this.performancePriority)
     return result
   }
   override fun toString(): String {
-    return "PlayerSettings(enableTunneling=$enableTunneling, skipTypes=$skipTypes, themeColor=$themeColor, skipForward=$skipForward, skipBackward=$skipBackward, autoNextType=$autoNextType, acceptedOrientations=$acceptedOrientations, fillScreen=$fillScreen, videoFit=$videoFit, screensaver=$screensaver, refreshRateSwitching=$refreshRateSwitching, lowResourceMode=$lowResourceMode, modernTvInterface=$modernTvInterface, ambientIntensity=$ambientIntensity, ambientSpread=$ambientSpread)"
+    return "PlayerSettings(enableTunneling=$enableTunneling, skipTypes=$skipTypes, themeColor=$themeColor, skipForward=$skipForward, skipBackward=$skipBackward, autoNextType=$autoNextType, acceptedOrientations=$acceptedOrientations, fillScreen=$fillScreen, videoFit=$videoFit, screensaver=$screensaver, refreshRateSwitching=$refreshRateSwitching, lowResourceMode=$lowResourceMode, modernTvInterface=$modernTvInterface, ambientIntensity=$ambientIntensity, ambientSpread=$ambientSpread, performancePriority=$performancePriority)"
   }
 }
 private open class PlayerSettingsHelperPigeonCodec : StandardMessageCodec() {

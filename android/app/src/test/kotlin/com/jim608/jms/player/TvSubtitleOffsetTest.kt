@@ -10,6 +10,19 @@ import org.junit.Test
 
 class TvSubtitleOffsetTest {
     @Test
+    fun previousCurrentNextLinesRespectOffsetAndAbsoluteLimit() {
+        val timeline = TvSubtitleTimeline(
+            listOf(1L, 65L, 70L, 75L, 80L, 150L).map {
+                TvTimedCue(it * 1_000_000, (it + 1) * 1_000_000, listOf(it))
+            }
+        )
+        val choices = timeline.nearby(76_000, 5_000)
+        assertEquals(listOf(65L, 70L, 75L), choices.flatMap { it.value })
+        assertEquals(6_000L, 76_000 - choices[1].startUs / 1000)
+        assertEquals(emptyList<Long>(), timeline.nearby(250_000, 0).flatMap { it.value })
+    }
+
+    @Test
     fun positiveDelayAndNegativeAdvanceMoveBothBoundariesAndHandleBackwardSeek() {
         val timeline = TvSubtitleTimeline(
             listOf(

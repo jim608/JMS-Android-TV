@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/legacy.dart';
 import 'package:iconsax_plus/iconsax_plus.dart';
 
+import 'package:jms/widgets/shared/viewing_hub.dart';
 import 'package:jms/models/item_base_model.dart';
 import 'package:jms/models/items/series_model.dart';
 import 'package:jms/providers/items/series_details_provider.dart';
@@ -113,6 +114,7 @@ class _SeriesDetailScreenState extends ConsumerState<SeriesDetailScreen> {
                   alignment: wrapAlignment,
                   crossAxisAlignment: WrapCrossAlignment.center,
                   children: [
+                    FollowSeriesButton(id: details.id, name: details.name),
                     RewatchButton(item: details),
                     SelectableIconButton(
                       onPressed: () async {

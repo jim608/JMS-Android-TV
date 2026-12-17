@@ -25,4 +25,15 @@
     <string name="jms_tv_output_offline">離線檔案</string>
     <string name="jms_tv_output_live">直播電視</string>
     <string name="jms_tv_output_close">關閉</string>
+    <string name="jms_performance_waiting">尚無可比較的掉幀資料。</string>
+    <string name="jms_performance_stable">最近一次取樣未見明顯掉幀。</string>
+    <string name="jms_performance_buffering">曾等待緩衝，資料不足以判斷原因。</string>
+    <string name="jms_performance_network">卡頓時緩衝不足 1.5 秒，可能是網路或伺服器供應不及。請檢查連線。</string>
+    <string name="jms_performance_transcode">轉碼串流緩衝不足 1.5 秒。請檢查伺服器轉碼速度與網路。</string>
+    <string name="jms_performance_drops">近期一次取樣掉了 %1$d 幀，可能是解碼或畫面合成跟不上。請確認下方的解碼器。</string>
+    <string name="jms_performance_ass">當時使用 ASS 字幕，可切換字幕比較渲染負擔。</string>
+    <string name="jms_performance_priority">效能優先模式已暫停環境光。</string>
+    <string name="jms_performance_paused">持續掉幀，已暫停環境光。播放穩定後會逐步恢復。</string>
+    <string name="jms_performance_reduced">已降低環境光取樣頻率，減輕渲染負擔。</string>
+    <string name="jms_performance_compare">可在播放器設定開啟效能優先模式，檢查環境光的影響。</string>
 </resources>

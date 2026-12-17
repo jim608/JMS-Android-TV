@@ -30,6 +30,10 @@ import androidx.media3.exoplayer.ExoPlayer
 import kotlinx.coroutines.delay
 import com.jim608.jms.R
 import com.jim608.jms.objects.VideoPlayerObject
+import com.jim608.jms.objects.PlayerSettingsObject
+import com.jim608.jms.player.LocalTvPerformance
+import com.jim608.jms.player.TvAmbientWork
+import com.jim608.jms.player.TvPlaybackHint
 import com.jim608.jms.player.LocalTvPlaybackOutput
 import com.jim608.jms.player.tvVideoBitrateLabel
 import com.jim608.jms.player.tvVideoFormatLabel
@@ -39,6 +43,9 @@ import com.jim608.jms.player.tvVideoPeakBitrate
 @Composable
 internal fun TvPlaybackInformation(player: ExoPlayer, onDismiss: () -> Unit) {
     val output = LocalTvPlaybackOutput.current
+    val performance = LocalTvPerformance.current
+    val settings by PlayerSettingsObject.settings.collectAsState()
+    val ambient = settings?.ambientIntensity != null && settings?.ambientSpread != null
     val playback by VideoPlayerObject.implementation.playbackData.collectAsState()
     var bufferedMs by remember(player) { mutableLongStateOf(player.totalBufferedDuration) }
     var dropped by remember(player) { mutableStateOf<Int?>(null) }
@@ -86,6 +93,24 @@ internal fun TvPlaybackInformation(player: ExoPlayer, onDismiss: () -> Unit) {
                 modifier = Modifier.verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
+                val hint = when (performance.hint) {
+                    TvPlaybackHint.WAITING -> stringResource(R.string.jms_performance_waiting)
+                    TvPlaybackHint.STABLE -> stringResource(R.string.jms_performance_stable)
+                    TvPlaybackHint.BUFFERING -> stringResource(R.string.jms_performance_buffering)
+                    TvPlaybackHint.NETWORK -> stringResource(R.string.jms_performance_network)
+                    TvPlaybackHint.TRANSCODE -> stringResource(R.string.jms_performance_transcode)
+                    TvPlaybackHint.DROPS -> stringResource(R.string.jms_performance_drops, performance.dropped)
+                }
+                Text(hint, style = MaterialTheme.typography.bodyMedium)
+                if (performance.ass) Text(stringResource(R.string.jms_performance_ass))
+                if (ambient) {
+                    when {
+                        settings?.performancePriority == true -> Text(stringResource(R.string.jms_performance_priority))
+                        performance.work == TvAmbientWork.SUSPENDED -> Text(stringResource(R.string.jms_performance_paused))
+                        performance.work == TvAmbientWork.REDUCED -> Text(stringResource(R.string.jms_performance_reduced))
+                        performance.hint == TvPlaybackHint.DROPS -> Text(stringResource(R.string.jms_performance_compare))
+                    }
+                }
                 PlaybackValue(stringResource(R.string.jms_tv_output_method), method)
                 PlaybackValue(stringResource(R.string.jms_tv_output_source), source)
                 PlaybackValue(stringResource(R.string.jms_tv_output_source_bitrate), sourceBitrate)

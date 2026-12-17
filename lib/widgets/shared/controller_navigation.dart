@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
+import 'package:jms/widgets/shared/controller_guide.dart';
 
 /// Extends Flutter's existing focus/activation model to controller buttons.
 /// Child controls (including the player) can handle a key before this fallback.
@@ -24,12 +25,17 @@ class ControllerNavigation extends StatelessWidget {
     return Shortcuts(
       shortcuts: const <ShortcutActivator, Intent>{
         SingleActivator(LogicalKeyboardKey.gameButtonA, includeRepeats: false): ActivateIntent(),
+        SingleActivator(LogicalKeyboardKey.gameButtonSelect, includeRepeats: false): _ControllerGuideIntent(),
         SingleActivator(LogicalKeyboardKey.select, includeRepeats: false): ActivateIntent(),
         SingleActivator(LogicalKeyboardKey.gameButtonB, includeRepeats: false): _ControllerBackIntent(),
         SingleActivator(LogicalKeyboardKey.escape, includeRepeats: false): _ControllerBackIntent(),
       },
       child: Actions(
         actions: <Type, Action<Intent>>{
+          _ControllerGuideIntent: CallbackAction<_ControllerGuideIntent>(onInvoke: (_) {
+            showControllerGuide();
+            return null;
+          }),
           _ControllerBackIntent: CallbackAction<_ControllerBackIntent>(onInvoke: (_) {
             onBack();
             return null;
@@ -47,6 +53,10 @@ class ControllerNavigation extends StatelessWidget {
       ),
     );
   }
+}
+
+class _ControllerGuideIntent extends Intent {
+  const _ControllerGuideIntent();
 }
 
 class _ControllerBackIntent extends Intent {

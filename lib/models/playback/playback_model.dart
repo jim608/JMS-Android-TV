@@ -40,6 +40,7 @@ import 'package:jms/providers/captured_playback_reporting_provider.dart';
 import 'package:jms/providers/low_resource_provider.dart';
 import 'package:jms/providers/primary_subtitle_selection_provider.dart';
 import 'package:jms/providers/remote_control_provider.dart';
+import 'package:jms/providers/series_track_memory_provider.dart';
 import 'package:jms/providers/service_provider.dart';
 import 'package:jms/providers/settings/video_player_settings_provider.dart';
 import 'package:jms/providers/sync_provider.dart';
@@ -544,6 +545,10 @@ class PlaybackModelHelper {
         .where((entry) => !entry.markedForDelete && entry.videoFile.existsSync())
         .toList();
 
+    final streams = syncedItemModel.streamModel ?? streamModel ?? item.streamModel;
+    final memory = syncedItemModel is EpisodeModel && ownsOfflineEpisode(ref, syncedItem)
+        ? episodeTracks(ref, syncedItemModel)
+        : null;
     return OfflinePlaybackModel(
       item: syncedItemModel,
       syncedItem: syncedItem,
@@ -554,7 +559,7 @@ class PlaybackModelHelper {
       playbackQueue: oldModel?.playbackQueue,
       queueSource: queueSource ?? oldModel?.queueSource,
       syncedQueue: children,
-      mediaStreams: syncedItemModel.streamModel ?? streamModel ?? item.streamModel,
+      mediaStreams: streams == null ? null : memory?.apply(streams) ?? streams,
     );
   }
 
@@ -762,7 +767,9 @@ class PlaybackModelHelper {
         return null;
       }
 
-      final newStreamModel = streamModel ?? item.streamModel;
+      final memory = episodeTracks(ref, item);
+      final original = streamModel ?? item.streamModel;
+      final newStreamModel = memory == null ? original : memory.resolveSource(original, item.streamModel);
       final videoPlayerSettings = ref.read(videoPlayerSettingsProvider);
       final maxBitRate = selectPlaybackBitrate(
         homeInternet: ref.read(connectivityStatusProvider).homeInternet,
@@ -781,14 +788,14 @@ class PlaybackModelHelper {
       final audioStreamIndex = selectAudioStream(
           ref.read(userProvider.select((value) =>
               value?.userConfiguration?.rememberAudioSelections ?? true)),
-          oldModel?.mediaStreams?.currentAudioStream,
+          memory?.has(SeriesTrack.audio) == true ? null : oldModel?.mediaStreams?.currentAudioStream,
           newStreamModel?.audioStreams,
           newStreamModel?.defaultAudioStreamIndex);
 
       final subStreamIndex = selectSubStream(
           ref.read(userProvider.select((value) =>
               value?.userConfiguration?.rememberSubtitleSelections ?? true)),
-          oldModel?.mediaStreams?.currentSubStream,
+          memory?.has(SeriesTrack.primary) == true ? null : oldModel?.mediaStreams?.currentSubStream,
           newStreamModel?.subStreams,
           newStreamModel?.defaultSubStreamIndex);
 
@@ -1088,7 +1095,15 @@ class PlaybackModelHelper {
             []));
   }
 
-  Future<void> shouldReload(PlaybackModel playbackModel) async {
+  Future<void> shouldReload(PlaybackModel playbackModel) => _reload(playbackModel);
+
+  /// Negotiate before publishing a remote choice, so a rejected request
+  /// cannot be reported as the player's current setting.
+  Future<void> reloadRemote(PlaybackModel owner, PlaybackModel choice, bool Function() current) =>
+      _reload(choice, remoteOwner: owner, remoteCurrent: current);
+
+  Future<void> _reload(PlaybackModel playbackModel, {PlaybackModel? remoteOwner,
+      bool Function()? remoteCurrent}) async {
     if (playbackModel is OfflinePlaybackModel) {
       return;
     }
@@ -1113,7 +1128,7 @@ class PlaybackModelHelper {
     final userId = ownerAccount.id;
     final ownerModel = ref.read(playBackModel);
     final ownerPlayer = ref.read(videoPlayerProvider);
-    if (!identical(ownerModel, playbackModel) || ownerPlayer.syncPlayActive) {
+    if (!identical(ownerModel, remoteOwner ?? playbackModel) || ownerPlayer.syncPlayActive) {
       return;
     }
     final ownerStopEpoch = ownerPlayer.playbackStopEpoch;
@@ -1122,6 +1137,7 @@ class PlaybackModelHelper {
     final ownerRoom = ownerPlayer.syncPlayCommands;
     PlaybackModel? authorizedReplacement;
     bool stillOwnsPlayback({bool allowReplacement = false}) {
+      if (remoteCurrent?.call() == false) return false;
       final currentModel = ref.read(playBackModel);
       final account = ref.read(userProvider);
       return account != null &&
@@ -1138,19 +1154,19 @@ class PlaybackModelHelper {
               (allowReplacement &&
                   authorizedReplacement != null &&
                   (identical(currentModel, authorizedReplacement) ||
-                      (currentModel == null && ownerPlayer.clearedForNextOpen(playbackModel)))));
+                      (currentModel == null && ownerPlayer.clearedForNextOpen(remoteOwner ?? playbackModel)))));
     }
 
     final currentPosition =
         ref.read(mediaPlaybackProvider.select((value) => value.position));
 
-    final audioIndex = selectAudioStream(
+    final audioIndex = remoteOwner != null ? playbackModel.mediaStreams?.defaultAudioStreamIndex : selectAudioStream(
         ref.read(userProvider.select((value) =>
             value?.userConfiguration?.rememberAudioSelections ?? true)),
         playbackModel.mediaStreams?.currentAudioStream,
         playbackModel.audioStreams,
         playbackModel.mediaStreams?.defaultAudioStreamIndex);
-    final subIndex = selectSubStream(
+    final subIndex = remoteOwner != null ? playbackModel.mediaStreams?.defaultSubStreamIndex : selectSubStream(
         ref.read(userProvider.select((value) =>
             value?.userConfiguration?.rememberSubtitleSelections ?? true)),
         playbackModel.mediaStreams?.currentSubStream,
@@ -1290,6 +1306,8 @@ class PlaybackModelHelper {
           newModel, reloadPosition,
           playWhenReady: reloadPlaying,
           isCurrent: () => stillOwnsPlayback(allowReplacement: true));
+    } else if (remoteOwner != null && stillOwnsPlayback()) {
+      ref.read(playBackModel.notifier).state = playbackModel;
     }
   }
 }

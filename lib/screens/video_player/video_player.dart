@@ -15,9 +15,12 @@ import 'package:jms/screens/video_player/components/video_player_guide_wrapper.d
 import 'package:jms/screens/video_player/components/playback_diagnostics.dart';
 import 'package:jms/screens/video_player/components/centered_video_viewport.dart';
 import 'package:jms/screens/video_player/components/video_player_next_wrapper.dart';
+import 'package:jms/screens/video_player/components/syncplay_room_panel.dart';
 import 'package:jms/screens/video_player/video_player_controls.dart';
 import 'package:jms/util/adaptive_layout/adaptive_layout.dart';
 import 'package:jms/util/ambient_interval.dart';
+import 'package:jms/providers/playback_performance_provider.dart';
+import 'package:jms/services/playback_performance.dart';
 import 'package:jms/util/themes_data.dart';
 import 'package:jms/widgets/shared/ambient_blur.dart';
 import 'package:jms/widgets/shared/back_intent_dpad.dart';
@@ -119,15 +122,17 @@ class _VideoPlayerState extends ConsumerState<VideoPlayer> with WidgetsBindingOb
         builder: (context, ref, child) {
           final appearance = ref.watch(ambientAppearanceProvider);
           final interval = ref.watch(ambientIntervalProvider);
+          final work = ref.watch(ambientWorkProvider);
           final sync = ref.watch(videoPlayerSettingsProvider.select((settings) => settings.ambientSyncToPlayback));
           return AmbientBlur(
-            enabled: ambientEnabled,
+            enabled: ambientEnabled && work != AmbientWork.suspended,
+            maxCaptureDimension: work.captureDimension,
             playing: ambientPlaying,
             composition: composition,
             diagnostics: _ambientDiagnostics,
             opacity: appearance.intensity,
             spread: appearance.spread,
-            duration: ambientIntervalDuration(interval),
+            duration: work.interval(ambientIntervalDuration(interval)),
             synchronizeToPlayback: sync,
             frameSource: playerController.ambientFrameSource,
             captureFrame: kIsWeb ? playerController.captureAmbientFrame : null,
@@ -171,6 +176,7 @@ class _VideoPlayerState extends ConsumerState<VideoPlayer> with WidgetsBindingOb
                       ],
                     ),
                 },
+                const SyncPlayReactionOverlay(),
                 PlaybackDiagnostics(ambient: _ambientDiagnostics, composition: _ambientComposition),
               ]),
             ),

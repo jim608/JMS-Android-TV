@@ -37,6 +37,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import io.flutter.plugin.common.MethodChannel
 import com.jim608.jms.objects.VideoPlayerObject
 import com.jim608.jms.utility.externalFormatId
 
@@ -58,10 +59,14 @@ internal data class TvSubtitleSelection(
 
 internal enum class TvSubtitleOffsetStatus { IDLE, LOADING, FAILED }
 
+internal data class TvCueChoice(val startMs: Long, val text: String)
+
 internal data class TvSubtitleOffsetState(
     val selection: TvSubtitleSelection? = null,
     val offsetMs: Long = 0,
     val status: TvSubtitleOffsetStatus = TvSubtitleOffsetStatus.IDLE,
+    val anchorMs: Long? = null,
+    val choices: List<TvCueChoice>? = null,
 ) {
     fun select(track: TvSubtitleSelection?): TvSubtitleOffsetState =
         if (track == selection) this else TvSubtitleOffsetState(selection = track)
@@ -83,26 +88,117 @@ internal class TvSubtitleOffset(private val player: Player) : Player.Listener {
         refresh()
     }
 
-    fun detach() = player.removeListener(this)
+    private var revision = 0L
+    private var loadedSrt: TvSubtitleSelection? = null
+    private var pendingEdit: Long? = null
+
+    fun detach() {
+        revision++
+        player.removeListener(this)
+    }
 
     override fun onEvents(player: Player, events: Player.Events) {
         if (events.containsAny(Player.EVENT_MEDIA_ITEM_TRANSITION, Player.EVENT_TRACKS_CHANGED)) refresh()
     }
 
     fun refresh() {
-        changes.value = changes.value.select(selectedSubtitle())
+        val track = selectedSubtitle()
+        if (changes.value.selection == track) return
+        val request = ++revision
+        loadedSrt = null
+        pendingEdit = null
+        changes.value = changes.value.select(track)
+        val id = RemoteTrackChannel.playbackId ?: return
+        if (track == null || RemoteTrackChannel.timing !== this) return
+        RemoteTrackChannel.channel?.invokeMethod(
+            "timingSelected",
+            mapOf("itemId" to track.mediaId, "index" to track.index, "playbackId" to id),
+            object : MethodChannel.Result {
+                override fun success(result: Any?) {
+                    val value = (result as? Number)?.toLong() ?: return
+                    if (request == revision && id == RemoteTrackChannel.playbackId &&
+                        RemoteTrackChannel.timing === this@TvSubtitleOffset && selectedSubtitle() == track
+                    ) setOffset(value)
+                }
+                override fun error(code: String, message: String?, details: Any?) = Unit
+                override fun notImplemented() = Unit
+            },
+        )
     }
 
     fun setOffset(millis: Long) {
         refresh()
-        changes.value = changes.value.adjust(millis)
+        revision++
+        pendingEdit = null
+        changes.value = changes.value.adjust(millis).copy(anchorMs = null, choices = null)
     }
 
-    fun shiftOffset(delta: Long) = setOffset(changes.value.offsetMs + delta)
+    fun shiftOffset(delta: Long) = setUserOffset(changes.value.offsetMs + delta)
+
+    fun setUserOffset(millis: Long) {
+        setOffset(millis)
+        val track = changes.value.selection ?: return
+        // A non-zero external SRT offset is not applied until parsing succeeds.
+        if (track.srtUri != null && millis != 0L && loadedSrt != track) {
+            pendingEdit = revision
+            return
+        }
+        reportEdit(track)
+    }
+
+    private fun reportEdit(track: TvSubtitleSelection) {
+        val id = RemoteTrackChannel.playbackId ?: return
+        if (RemoteTrackChannel.timing !== this) return
+        RemoteTrackChannel.channel?.invokeMethod(
+            "timingChanged",
+            mapOf("itemId" to track.mediaId, "index" to track.index, "playbackId" to id,
+                "offset" to changes.value.offsetMs),
+        )
+    }
+
+    fun showChoices() {
+        refresh()
+        if (changes.value.selection?.srtUri == null) return
+        changes.value = changes.value.copy(anchorMs = player.currentPosition, choices = null,
+            status = TvSubtitleOffsetStatus.LOADING)
+    }
+
+    fun dismissChoices() {
+        val current = changes.value
+        changes.value = current.copy(anchorMs = null, choices = null,
+            status = if (current.offsetMs == 0L) TvSubtitleOffsetStatus.IDLE else current.status)
+    }
+
+    fun publishChoices(selection: TvSubtitleSelection, timeline: TvSubtitleTimeline<Cue>) {
+        val current = changes.value
+        val anchor = current.anchorMs ?: return
+        if (current.selection != selection || current.choices != null) return
+        val choices = timeline.nearby(anchor, current.offsetMs).mapNotNull { cue ->
+            val text = cue.value.mapNotNull { it.text }.joinToString(" ").trim().take(180)
+            if (text.isEmpty()) null else TvCueChoice(cue.startUs / 1000, text)
+        }
+        changes.value = current.copy(choices = choices, status = TvSubtitleOffsetStatus.IDLE)
+    }
+
+    fun align(snapshot: TvSubtitleOffsetState, cue: TvCueChoice) {
+        val anchor = snapshot.anchorMs ?: return
+        refresh()
+        if (snapshot !== changes.value || snapshot.choices?.contains(cue) != true) return
+        setUserOffset(anchor - cue.startMs)
+    }
 
     fun loadStatus(selection: TvSubtitleSelection, status: TvSubtitleOffsetStatus) {
         val current = changes.value
-        if (current.selection != selection || current.offsetMs == 0L) return
+        if (current.selection != selection) return
+        if (status == TvSubtitleOffsetStatus.IDLE) {
+            loadedSrt = selection
+            if (pendingEdit == revision) reportEdit(selection)
+            pendingEdit = null
+        } else if (status == TvSubtitleOffsetStatus.FAILED) {
+            pendingEdit = null
+            loadedSrt = null
+        }
+        if (current.offsetMs == 0L && current.anchorMs == null) return
         changes.value = if (status == TvSubtitleOffsetStatus.FAILED) current.copy(offsetMs = 0, status = status)
         else current.copy(status = status)
     }
@@ -147,6 +243,14 @@ internal class TvSubtitleTimeline<T>(input: List<TvTimedCue<T>>) {
             latest = maxOf(latest, cues[index].endUs)
             this[index] = latest
         }
+    }
+
+    fun nearby(anchorMs: Long, offsetMs: Long): List<TvTimedCue<T>> {
+        val sourceTime = adjustedSubtitleTime(anchorMs, offsetMs)
+        val eligible = cues.filter { it.startUs / 1000 - anchorMs in -TV_SUBTITLE_MAX_OFFSET_MS..TV_SUBTITLE_MAX_OFFSET_MS }
+        val center = eligible.indexOfLast { it.startUs / 1000 <= sourceTime }.coerceAtLeast(0)
+        val first = (center - 1).coerceIn(0, (eligible.size - 3).coerceAtLeast(0))
+        return eligible.drop(first).take(3)
     }
 
     fun at(positionUs: Long): List<T> {
@@ -213,7 +317,8 @@ internal class TvSrtSubtitleOverlay(
         player.addListener(this)
         val scope = CoroutineScope(Dispatchers.Main.immediate)
         watcher = scope.launch {
-            timing.state.map { it.selection to it.offsetMs }.distinctUntilChanged().collect { (track, offset) ->
+            timing.state.map { Triple(it.selection, it.offsetMs, it.anchorMs) }
+                .distinctUntilChanged().collect { (track, offset, anchor) ->
                 if (loadedTrack != track) {
                     request?.cancel()
                     request = null
@@ -221,7 +326,8 @@ internal class TvSrtSubtitleOverlay(
                     timeline = null
                 }
                 val uri = track?.srtUri
-                if (uri != null && offset != 0L && timeline == null && request?.isActive != true) {
+                if (track != null && anchor != null) timeline?.let { timing.publishChoices(track, it) }
+                if (uri != null && (offset != 0L || anchor != null) && timeline == null && request?.isActive != true) {
                     request = scope.launch {
                         timing.loadStatus(track, TvSubtitleOffsetStatus.LOADING)
                         try {
@@ -246,6 +352,7 @@ internal class TvSrtSubtitleOverlay(
                                 TvSubtitleTimeline(cues)
                             }
                             timing.loadStatus(track, TvSubtitleOffsetStatus.IDLE)
+                            timeline?.let { timing.publishChoices(track, it) }
                             showCues()
                         } catch (cancelled: CancellationException) {
                             throw cancelled

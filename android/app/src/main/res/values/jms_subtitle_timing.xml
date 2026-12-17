@@ -6,4 +6,8 @@
     <string name="jms_subtitle_timing_later">Later 0.1 s</string>
     <string name="jms_subtitle_timing_loading">Loading timing data…</string>
     <string name="jms_subtitle_timing_unavailable">Timing unavailable for this subtitle</string>
+    <string name="jms_subtitle_align">Sync to a line</string>
+    <string name="jms_subtitle_choose">Which line starts at %1$.2f s?</string>
+    <string name="jms_subtitle_line">%1$+.2f s  %2$s</string>
+    <string name="jms_subtitle_no_cues">No lines within 60 seconds.</string>
 </resources>

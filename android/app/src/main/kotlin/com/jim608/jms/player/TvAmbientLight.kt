@@ -37,10 +37,14 @@ private const val TV_AMBIENT_MIN_INTERVAL_MS = 300L
 private const val TV_AMBIENT_FADE_MS = TV_AMBIENT_MIN_INTERVAL_MS
 
 internal class TvAmbientCaptureClock {
+    var reduced = false
     private var lastCheckAt = -TV_AMBIENT_MIN_INTERVAL_MS
     private var lastPosition: Long? = null
 
-    fun delayMs(now: Long): Long = (lastCheckAt + TV_AMBIENT_MIN_INTERVAL_MS - now).coerceAtLeast(0)
+    fun delayMs(now: Long): Long {
+        val interval = if (reduced) TV_AMBIENT_MIN_INTERVAL_MS * 3 else TV_AMBIENT_MIN_INTERVAL_MS
+        return (lastCheckAt + interval - now).coerceAtLeast(0)
+    }
 
     fun beginSample(now: Long, position: Long): Boolean {
         if (delayMs(now) > 0) return false
@@ -203,8 +207,8 @@ internal class TvAmbientPlayerView(context: Context) : PlayerView(context) {
         shiftedSubtitles?.applyStyle(settings)
     }
 
-    fun setAmbient(intensity: Double?, spread: Double?) {
-        if (intensity == null || spread == null || intensity <= 0 || spread <= 0) {
+    fun setAmbient(intensity: Double?, spread: Double?, work: TvAmbientWork = TvAmbientWork.NORMAL) {
+        if (work == TvAmbientWork.SUSPENDED || intensity == null || spread == null || intensity <= 0 || spread <= 0) {
             ambient?.let(::removeView)
             ambient = null
             return
@@ -215,7 +219,8 @@ internal class TvAmbientPlayerView(context: Context) : PlayerView(context) {
             addView(it, 0, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
             ambient = it
         }
-        effect.setAppearance(intensity.toFloat().coerceIn(0f, 1f), spread.toFloat().coerceIn(0f, 1f))
+        effect.setAppearance(intensity.toFloat().coerceIn(0f, 1f), spread.toFloat().coerceIn(0f, 1f),
+            work == TvAmbientWork.REDUCED)
     }
 }
 
@@ -250,8 +255,9 @@ private class TvAmbientLight(
         importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
     }
 
-    fun setAppearance(intensity: Float, reach: Float) {
-        if (brightness == intensity && spread == reach) return
+    fun setAppearance(intensity: Float, reach: Float, reduced: Boolean) {
+        if (brightness == intensity && spread == reach && captureClock.reduced == reduced) return
+        captureClock.reduced = reduced
         brightness = intensity
         spread = reach
         scheduleCapture()

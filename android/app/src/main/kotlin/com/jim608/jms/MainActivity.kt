@@ -135,6 +135,7 @@ class MainActivity : AudioServiceFragmentActivity(), NativeVideoActivity {
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+        com.jim608.jms.player.RemoteTrackChannel.attach(flutterEngine.dartExecutor.binaryMessenger)
         AndroidDiagnosticsChannel.attach(flutterEngine)
         SeerrSessionBridge(this, flutterEngine.dartExecutor.binaryMessenger)
         com.jim608.jms.updates.AndroidUpdateBridge(this, flutterEngine.dartExecutor.binaryMessenger)
@@ -203,6 +204,11 @@ class MainActivity : AudioServiceFragmentActivity(), NativeVideoActivity {
             VideoPlayerObject.implementation.player?.release()
             callback?.invoke(Result.success(startResult))
         }
+    }
+
+    override fun cleanUpFlutterEngine(flutterEngine: FlutterEngine) {
+        com.jim608.jms.player.RemoteTrackChannel.detach(flutterEngine.dartExecutor.binaryMessenger)
+        super.cleanUpFlutterEngine(flutterEngine)
     }
 
     override fun onNewIntent(intent: Intent) {

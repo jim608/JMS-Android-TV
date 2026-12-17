@@ -188,7 +188,7 @@ class RemoteControlNotifier extends StateNotifier<RemoteControlViewState> {
 
   RemoteControlTransport _transport(
           JellyfinOpenApi api, AccountModel account, int generation,
-          {bool canOpenItems = false, bool supportsSubtitles = true}) =>
+          {bool canOpenItems = false, bool supportsSubtitles = true, bool supportsSettings=false}) =>
       RemoteControlTransport(
           api: api,
           userId: account.id,
@@ -196,6 +196,10 @@ class RemoteControlNotifier extends StateNotifier<RemoteControlViewState> {
           serverId: account.credentials.serverId,
           client: Brand.name,
           canOpenItems: canOpenItems,
+          supportsSettings:supportsSettings,
+          openStatusSocket:()=>jellyfinSessionSocketFactoryForAccount(ref,account,
+            isCurrent:()=>_current(account,generation),
+            headers:Map<String,String>.unmodifiable(account.credentials.header(ref)))(_socketUri(account)),
           supportsSubtitles: supportsSubtitles,
           isCurrent: () => _current(account, generation));
 
@@ -372,6 +376,7 @@ class RemoteControlNotifier extends StateNotifier<RemoteControlViewState> {
           (player is RemotePlaybackForeground ||
               ref.read(videoPlayerProvider).backend != PlayerOptions.nativePlayer);
       final transport = _transport(api, account, generation,
+          supportsSettings:player is RemotePlaybackSettings,
           canOpenItems: supportsLaunch,
           supportsSubtitles: switch (player) {
             RemoteSubtitleSupport support => support.supportsSubtitles,
@@ -386,6 +391,7 @@ class RemoteControlNotifier extends StateNotifier<RemoteControlViewState> {
                 state.receivingEnabled &&
                 _current(account, generation);
           }),
+          replySettings:transport.replySettings,
           socketFactory: jellyfinSessionSocketFactoryForAccount(ref, account,
               isCurrent: () => _current(account, generation),
               headers: Map<String, String>.unmodifiable(

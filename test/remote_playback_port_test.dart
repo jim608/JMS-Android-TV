@@ -140,7 +140,9 @@ class _Player extends Fake implements MediaControlsWrapper {
   @override
   ValueNotifier<SecondarySubtitleState> get secondarySubtitleState => secondary;
   @override
-  SubtitleOffsetController? get subtitleOffsets => null;
+  SubtitleOffsetController? subtitleOffsets;
+  @override
+  int? remoteAudioIndex(PlaybackModel model) => null;
   @override
   Future<void> dispose() async {}
   @override
@@ -329,6 +331,63 @@ class _ReceiverSocket implements JellyfinSessionSocket {
 }
 
 void main() {
+  test('initial MPV track permits timing edits only until another subtitle is bound', () async {
+    final fx = _Fixture();
+    addTearDown(fx.dispose);
+    final writes = <String>[];
+    final offsets = SubtitleOffsetController(write: (property, value) async => writes.add(value));
+    addTearDown(offsets.dispose);
+    fx.player.subtitleOffsets = offsets;
+    offsets.setAvailable(primary: true, secondary: false);
+    expect(await offsets.bindTrack(2), isTrue);
+    final initial = await fx.port.readSettings(fx.binding);
+    expect(initial?.subtitleIndex, 2);
+    expect(initial?.offset, Duration.zero);
+    const command = RemoteAction.subtitleOffset(Duration(milliseconds: -100), subtitleIndex: 2);
+    await fx.port.applySetting(command, fx.binding);
+    expect((await fx.port.readSettings(fx.binding))?.offset, command.offset);
+    expect(writes, ['-0.100']);
+    expect(await offsets.bindTrack(8), isTrue);
+    await expectLater(fx.port.applySetting(command, fx.binding), throwsA(_failure(RemoteFailureCode.unsupported)));
+    expect(writes, ['-0.100', '0.000']);
+    fx.player.group = true;
+    await expectLater(fx.port.readSettings(fx.binding), throwsA(_failure(RemoteFailureCode.denied)));
+  });
+
+  test('a reopened panel can request settings with a fresh nonce on the same session', () async {
+    final fx = _Fixture();
+    addTearDown(fx.dispose);
+    final socket = _ReceiverSocket();
+    final replies = <String>[];
+    final receiver = RemoteReceiverController(
+      api: _ReceiverApi(),
+      socketFactory: (_) => socket,
+      socketUri: Uri.parse('wss://fixture.invalid/jellyfin/socket'),
+      currentUserId: fx.account.id,
+      player: fx.port,
+      isCurrent: () => true,
+      replySettings: (request, binding, read, current) async {
+        if (current() && await read() != null) replies.add(request.requestId);
+      },
+    );
+    addTearDown(receiver.close);
+    await receiver.enable();
+    for (final id in ['first', 'first', 'reopened']) {
+      socket.input.add(RemoteControlProtocol.settingsMessage(
+        userId: fx.account.id,
+        sessionId: 'fixture-receiver',
+        binding: fx.binding,
+        originSessionId: 'fixture-phone',
+        requestId: id,
+        sequence: id == 'first' ? 11 : 1,
+        now: DateTime.now(),
+      ).toJson());
+      await Future<void>.delayed(Duration.zero);
+    }
+    expect(replies, ['first', 'reopened']);
+    expect(fx.player.actions, isEmpty);
+  });
+
   for (final disconnect in ['error', 'done', 'disable', 'close']) {
     test('socket $disconnect revokes a pending remote subtitle selection',
         () async {
@@ -488,7 +547,7 @@ void main() {
     final fixture = _Fixture();
     addTearDown(fixture.dispose);
     fixture.replaceModel(null);
-    expect(fixture.port.supportsSubtitles, isFalse);
+    expect(fixture.port.supportsSubtitles, isTrue);
     expect(fixture.port.isNativeForeground, isFalse);
     fixture.player.nativeForeground = true;
     expect(fixture.port.isNativeForeground, isTrue);
@@ -517,7 +576,7 @@ void main() {
       expect(snapshot.durationTicks, 1000000000);
       expect(snapshot.canSeek, isTrue);
       expect(snapshot.subtitleIndex, isNull);
-      expect(fixture.port.supportsSubtitles, isFalse);
+      expect(fixture.port.supportsSubtitles, isTrue);
       await fixture.port.pause(fixture.binding);
       await fixture.port.play(fixture.binding);
       await fixture.port.seek(const Duration(seconds: 38), fixture.binding);
@@ -877,7 +936,7 @@ void main() {
         RemoteActionType.pause => fixture.port.pause(fixture.binding),
         RemoteActionType.seek =>
           fixture.port.seek(const Duration(seconds: 45), fixture.binding),
-        RemoteActionType.subtitle => throw StateError('Not a transport action'),
+        _ => throw StateError('Not a transport action'),
       };
       final assertion =
           expectLater(pending, throwsA(_failure(RemoteFailureCode.stale)));
@@ -897,7 +956,7 @@ void main() {
           await fixture.player.pause();
         case RemoteActionType.seek:
           await fixture.player.seek(const Duration(seconds: 45));
-        case RemoteActionType.subtitle:
+        default:
           throw StateError('Not a transport action');
       }
       expect(fixture.player.ordinaryRoutes, [action.name]);

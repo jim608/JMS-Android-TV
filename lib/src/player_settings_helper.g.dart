@@ -160,6 +160,7 @@ class PlayerSettings {
     required this.modernTvInterface,
     this.ambientIntensity,
     this.ambientSpread,
+    this.performancePriority,
   });
 
   bool enableTunneling;
@@ -192,6 +193,8 @@ class PlayerSettings {
 
   double? ambientSpread;
 
+  bool? performancePriority;
+
   List<Object?> _toList() {
     return <Object?>[
       enableTunneling,
@@ -209,6 +212,7 @@ class PlayerSettings {
       modernTvInterface,
       ambientIntensity,
       ambientSpread,
+      performancePriority,
     ];
   }
 
@@ -233,6 +237,7 @@ class PlayerSettings {
       modernTvInterface: result[12]! as bool,
       ambientIntensity: result[13] as double?,
       ambientSpread: result[14] as double?,
+      performancePriority: result[15] as bool?,
     );
   }
 
@@ -245,7 +250,7 @@ class PlayerSettings {
     if (identical(this, other)) {
       return true;
     }
-    return _deepEquals(enableTunneling, other.enableTunneling) && _deepEquals(skipTypes, other.skipTypes) && _deepEquals(themeColor, other.themeColor) && _deepEquals(skipForward, other.skipForward) && _deepEquals(skipBackward, other.skipBackward) && _deepEquals(autoNextType, other.autoNextType) && _deepEquals(acceptedOrientations, other.acceptedOrientations) && _deepEquals(fillScreen, other.fillScreen) && _deepEquals(videoFit, other.videoFit) && _deepEquals(screensaver, other.screensaver) && _deepEquals(refreshRateSwitching, other.refreshRateSwitching) && _deepEquals(lowResourceMode, other.lowResourceMode) && _deepEquals(modernTvInterface, other.modernTvInterface) && _deepEquals(ambientIntensity, other.ambientIntensity) && _deepEquals(ambientSpread, other.ambientSpread);
+    return _deepEquals(enableTunneling, other.enableTunneling) && _deepEquals(skipTypes, other.skipTypes) && _deepEquals(themeColor, other.themeColor) && _deepEquals(skipForward, other.skipForward) && _deepEquals(skipBackward, other.skipBackward) && _deepEquals(autoNextType, other.autoNextType) && _deepEquals(acceptedOrientations, other.acceptedOrientations) && _deepEquals(fillScreen, other.fillScreen) && _deepEquals(videoFit, other.videoFit) && _deepEquals(screensaver, other.screensaver) && _deepEquals(refreshRateSwitching, other.refreshRateSwitching) && _deepEquals(lowResourceMode, other.lowResourceMode) && _deepEquals(modernTvInterface, other.modernTvInterface) && _deepEquals(ambientIntensity, other.ambientIntensity) && _deepEquals(ambientSpread, other.ambientSpread) && _deepEquals(performancePriority, other.performancePriority);
   }
 
   @override
@@ -254,7 +259,7 @@ class PlayerSettings {
 
   @override
   String toString() {
-    return 'PlayerSettings(enableTunneling: $enableTunneling, skipTypes: $skipTypes, themeColor: $themeColor, skipForward: $skipForward, skipBackward: $skipBackward, autoNextType: $autoNextType, acceptedOrientations: $acceptedOrientations, fillScreen: $fillScreen, videoFit: $videoFit, screensaver: $screensaver, refreshRateSwitching: $refreshRateSwitching, lowResourceMode: $lowResourceMode, modernTvInterface: $modernTvInterface, ambientIntensity: $ambientIntensity, ambientSpread: $ambientSpread)';
+    return 'PlayerSettings(enableTunneling: $enableTunneling, skipTypes: $skipTypes, themeColor: $themeColor, skipForward: $skipForward, skipBackward: $skipBackward, autoNextType: $autoNextType, acceptedOrientations: $acceptedOrientations, fillScreen: $fillScreen, videoFit: $videoFit, screensaver: $screensaver, refreshRateSwitching: $refreshRateSwitching, lowResourceMode: $lowResourceMode, modernTvInterface: $modernTvInterface, ambientIntensity: $ambientIntensity, ambientSpread: $ambientSpread, performancePriority: $performancePriority)';
   }
 }
 

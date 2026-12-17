@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -133,11 +134,44 @@ private fun SubtitleTimingControls(timing: TvSubtitleOffset) {
             TrackButton(onClick = { timing.shiftOffset(-TV_SUBTITLE_OFFSET_STEP_MS) }) {
                 Text(stringResource(R.string.jms_subtitle_timing_earlier))
             }
-            TrackButton(onClick = { timing.setOffset(0) }) {
+            TrackButton(onClick = { timing.setUserOffset(0) }) {
                 Text(stringResource(R.string.jms_subtitle_timing_reset))
             }
             TrackButton(onClick = { timing.shiftOffset(TV_SUBTITLE_OFFSET_STEP_MS) }) {
                 Text(stringResource(R.string.jms_subtitle_timing_later))
+            }
+        }
+        if (state.selection?.srtUri != null) {
+            TrackButton(onClick = timing::showChoices) {
+                Text(stringResource(R.string.jms_subtitle_align))
+            }
+            val anchor = state.anchorMs
+            if (anchor != null) {
+                AlertDialog(
+                    onDismissRequest = timing::dismissChoices,
+                    title = { Text(stringResource(R.string.jms_subtitle_choose, anchor / 1000.0)) },
+                    text = {
+                        Column {
+                            when {
+                                state.status == TvSubtitleOffsetStatus.FAILED ->
+                                    Text(stringResource(R.string.jms_subtitle_timing_unavailable))
+                                state.choices == null -> Text(stringResource(R.string.jms_subtitle_timing_loading))
+                                state.choices.isNullOrEmpty() -> Text(stringResource(R.string.jms_subtitle_no_cues))
+                                else -> state.choices.orEmpty().forEach { cue ->
+                                    TrackButton(onClick = { timing.align(state, cue) }) {
+                                        Text(stringResource(R.string.jms_subtitle_line, (anchor - cue.startMs) / 1000.0,
+                                            cue.text), maxLines = 2)
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    confirmButton = {
+                        TrackButton(onClick = timing::dismissChoices) {
+                            Text(stringResource(android.R.string.cancel))
+                        }
+                    },
+                )
             }
         }
         when (state.status) {

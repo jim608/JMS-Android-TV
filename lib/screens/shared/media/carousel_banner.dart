@@ -1,6 +1,8 @@
 import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
+import 'package:jms/util/interface_motion.dart';
+import 'package:flutter/services.dart';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -65,14 +67,24 @@ class _CarouselBannerState extends ConsumerState<CarouselBanner> {
     if (MediaQuery.disableAnimationsOf(context)) {
       position.jumpTo(target);
     } else {
-      position.animateTo(target, duration: const Duration(milliseconds: 250), curve: Curves.easeOutCubic);
+      position.animateTo(target, duration: InterfaceMotion.transition, curve: Curves.easeOutCubic);
     }
   }
 
   @override
   Widget build(BuildContext context) {
     if (widget.items.isEmpty) return const SizedBox.shrink();
-    if (!widget.useClassicStyle) return _buildSpotlight(context);
+    if (!widget.useClassicStyle) {
+      return CallbackShortcuts(
+        bindings: {
+          const SingleActivator(LogicalKeyboardKey.gameButtonLeft1, includeRepeats: false):
+              () { if (_page > 0) _goToPage(_page - 1); },
+          const SingleActivator(LogicalKeyboardKey.gameButtonRight1, includeRepeats: false):
+              () { if (_page + 1 < widget.items.length) _goToPage(_page + 1); },
+        },
+        child: _buildSpotlight(context),
+      );
+    }
     final pointer = AdaptiveLayout.inputDeviceOf(context) == InputDevice.pointer;
     return ConstrainedBox(
       constraints: BoxConstraints(maxHeight: widget.maxHeight),
@@ -138,7 +150,7 @@ class _CarouselBannerState extends ConsumerState<CarouselBanner> {
     if (MediaQuery.disableAnimationsOf(context)) {
       _pageController.jumpToPage(index);
     } else {
-      _pageController.animateToPage(index, duration: const Duration(milliseconds: 250), curve: Curves.easeOutCubic);
+      _pageController.animateToPage(index, duration: InterfaceMotion.transition, curve: Curves.easeOutCubic);
     }
   }
 
@@ -206,6 +218,9 @@ class _CarouselBannerState extends ConsumerState<CarouselBanner> {
   }
 
   Widget _buildCard(ItemBaseModel item, [double? classicWidth]) {
+    final preload = classicWidth == null && widget.items.elementAtOrNull(_page)?.id == item.id
+        ? widget.items.elementAtOrNull(_page + 1)?.bannerImage
+        : null;
     final classic = classicWidth != null;
     final border = BorderRadius.circular(classic ? 18 : 20);
     return Padding(
@@ -257,14 +272,14 @@ class _CarouselBannerState extends ConsumerState<CarouselBanner> {
                 fit: StackFit.expand,
                 children: [
                   if (classic || !wide)
-                    JmsImage(image: item.bannerImage)
+                    JmsImage(image: item.bannerImage, preload: preload)
                   else
                     PositionedDirectional(
                       start: constraints.maxWidth * 0.32,
                       end: 0,
                       top: 0,
                       bottom: 0,
-                      child: JmsImage(image: item.bannerImage),
+                      child: JmsImage(image: item.bannerImage, preload: preload),
                     ),
                   DecoratedBox(
                     decoration: BoxDecoration(

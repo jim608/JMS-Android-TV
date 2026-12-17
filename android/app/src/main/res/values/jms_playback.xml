@@ -25,4 +25,15 @@
     <string name="jms_tv_output_offline">Offline file</string>
     <string name="jms_tv_output_live">Live TV</string>
     <string name="jms_tv_output_close">Close</string>
+    <string name="jms_performance_waiting">No comparable frame counts yet.</string>
+    <string name="jms_performance_stable">No substantial drops in the latest sample.</string>
+    <string name="jms_performance_buffering">Buffering detected. Its cause is unclear.</string>
+    <string name="jms_performance_network">Playback stalled with less than 1.5 s buffered. Check your network and server connection.</string>
+    <string name="jms_performance_transcode">Less than 1.5 s buffered while transcoding. Check server transcode speed and the network.</string>
+    <string name="jms_performance_drops">A recent sample lost %1$d frames. Decoding or rendering may be falling behind. Check the decoder below.</string>
+    <string name="jms_performance_ass">ASS was active. Try another subtitle track to compare rendering load.</string>
+    <string name="jms_performance_priority">Performance priority has suspended ambient light.</string>
+    <string name="jms_performance_paused">Ambient light paused after repeated drops. It will recover gradually.</string>
+    <string name="jms_performance_reduced">Ambient light is sampling less often to reduce rendering load.</string>
+    <string name="jms_performance_compare">Try performance priority in player settings to isolate ambient load.</string>
 </resources>

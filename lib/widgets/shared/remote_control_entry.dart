@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:jms/widgets/shared/remote_playback_tools.dart';
 import 'package:jms/providers/remote_control_provider.dart';
 import 'package:jms/providers/user_provider.dart';
 import 'package:jms/services/remote_control/remote_control_models.dart';
@@ -272,6 +273,9 @@ class _RemoteControlDialogState extends ConsumerState<RemoteControlDialog> {
                 Text('${_time(reported)} / ${_time(duration)}',
                     textAlign: TextAlign.center),
                 const SizedBox(height: 16),
+                if (target != null && canControl) ...[
+                  RemotePlaybackTools(key: ValueKey(target.binding), state: state),
+                ],
                 if (target?.supportsSubtitles != false) DropdownButtonFormField<int>(
                     key: ValueKey((
                       _deviceId,

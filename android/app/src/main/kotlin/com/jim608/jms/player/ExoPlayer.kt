@@ -149,11 +149,17 @@ internal fun ExoPlayer(
         if (isTvDevice) TvSubtitleOffset(exoPlayer) else null
     }
     DisposableEffect(tvSubtitleOffset) {
+        RemoteTrackChannel.timing = tvSubtitleOffset
         tvSubtitleOffset?.attach()
-        onDispose { tvSubtitleOffset?.detach() }
+        onDispose {
+            if (RemoteTrackChannel.timing === tvSubtitleOffset) RemoteTrackChannel.timing = null
+            tvSubtitleOffset?.detach()
+        }
     }
 
     val diagnostics = rememberPlaybackDiagnostics(exoPlayer)
+    val pressure = remember(exoPlayer, isTvDevice) { if (isTvDevice) TvPlaybackPerformance() else null }
+    var performance by remember(exoPlayer) { mutableStateOf(TvPerformanceSample()) }
 
     fun updatePlaybackState() {
         videoHost.setPlaybackState(
@@ -169,6 +175,7 @@ internal fun ExoPlayer(
             )
         )
         diagnostics?.tick(exoPlayer)
+        if (pressure != null) performance = pressure.tick(exoPlayer)
     }
 
     LaunchedEffect(exoPlayer) {
@@ -197,6 +204,7 @@ internal fun ExoPlayer(
                 initializationDurationMs: Long,
             ) {
                 tvPlaybackOutput = tvPlaybackOutput?.copy(decoderName = decoderName)
+                pressure?.interrupt()
             }
 
             override fun onVideoDecoderReleased(eventTime: AnalyticsListener.EventTime, decoderName: String) {
@@ -207,6 +215,7 @@ internal fun ExoPlayer(
 
             override fun onVideoDisabled(eventTime: AnalyticsListener.EventTime, decoderCounters: DecoderCounters) {
                 tvPlaybackOutput = TvPlaybackOutput()
+                pressure?.interrupt()
             }
         } else null
         listener?.let(exoPlayer::addAnalyticsListener)
@@ -228,6 +237,8 @@ internal fun ExoPlayer(
 
             override fun onEvents(player: Player, events: Player.Events) {
                 super.onEvents(player, events)
+                if (events.contains(Player.EVENT_MEDIA_ITEM_TRANSITION)) pressure?.reset()
+                if (events.contains(Player.EVENT_POSITION_DISCONTINUITY)) pressure?.interrupt()
                 if (events.containsAny(
                         Player.EVENT_PLAYBACK_STATE_CHANGED,
                         Player.EVENT_POSITION_DISCONTINUITY,
@@ -291,6 +302,7 @@ internal fun ExoPlayer(
     val isTVPlayback by VideoPlayerObject.implementation.isTVMode.collectAsState(false)
     val nativeSubtitleSettings by PlayerSettingsObject.subtitleSettings.collectAsState(null)
     val ambientAppearance = PlayerSettingsObject.ambientAppearance.collectAsState(null)
+    val playerSettings by PlayerSettingsObject.settings.collectAsState()
 
     @Composable
     fun createPlayer(showControls: Boolean) {
@@ -321,7 +333,8 @@ internal fun ExoPlayer(
             update = { view ->
                 if (view.resizeMode != videoFit) view.resizeMode = videoFit
                 val ambient = ambientAppearance.value
-                (view as? TvAmbientPlayerView)?.setAmbient(ambient?.first, ambient?.second)
+                val work = if (playerSettings?.performancePriority == true) TvAmbientWork.SUSPENDED else performance.work
+                (view as? TvAmbientPlayerView)?.setAmbient(ambient?.first, ambient?.second, work)
                 nativeSubtitleSettings?.let { subtitleSettings ->
                     view.subtitleView?.applyJmsSubtitleStyle(subtitleSettings)
                     (view as? TvAmbientPlayerView)?.applyShiftedSubtitleStyle(subtitleSettings)
@@ -332,6 +345,7 @@ internal fun ExoPlayer(
             CompositionLocalProvider(
                 LocalPlayer provides exoPlayer,
                 LocalTvPlaybackOutput provides tvPlaybackOutput,
+                LocalTvPerformance provides performance,
                 LocalTvSubtitleOffset provides tvSubtitleOffset,
             ) {
                 controls(exoPlayer)

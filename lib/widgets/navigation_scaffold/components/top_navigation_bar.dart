@@ -1,3 +1,4 @@
+import 'package:jms/widgets/shared/viewing_hub.dart';
 import 'package:jms/widgets/shared/jms_guide.dart';
 import 'dart:async';
 
@@ -419,6 +420,8 @@ class _TopNavigationBarState extends ConsumerState<TopNavigationBar> {
               PopupMenuItem(value: () => entry.action!(), child: Text(entry.label)),
           if (contextualAction != null && (destination?.route is FavouritesRoute || destination?.route is SeerrRoute))
             PopupMenuItem(value: () => contextualAction.onPressed(), child: Text('${destination!.label} · ${contextualAction.title}')),
+          if (signedIn)
+            PopupMenuItem(value: () => showViewingHub(context), child: Text(hubTitle(context))),
           PopupMenuItem(value: () => showJmsGuide(context), child: Text(guideTitle(context))),
           PopupMenuItem(value: openRoom, child: Text(SyncPlayStrings.of(context).title)),
           if (signedIn)

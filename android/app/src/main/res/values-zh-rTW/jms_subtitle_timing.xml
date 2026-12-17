@@ -6,4 +6,8 @@
     <string name="jms_subtitle_timing_later">延後 0.1 秒</string>
     <string name="jms_subtitle_timing_loading">正在讀取字幕時間…</string>
     <string name="jms_subtitle_timing_unavailable">此字幕無法調整時間</string>
+    <string name="jms_subtitle_align">依台詞校正</string>
+    <string name="jms_subtitle_choose">哪句台詞從 %1$.2f 秒開始？</string>
+    <string name="jms_subtitle_line">%1$+.2f 秒  %2$s</string>
+    <string name="jms_subtitle_no_cues">前後 60 秒內沒有台詞。</string>
 </resources>

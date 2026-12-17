@@ -28,6 +28,7 @@ class PlayerSettings {
   final bool modernTvInterface;
   final double? ambientIntensity;
   final double? ambientSpread;
+  final bool? performancePriority;
 
   const PlayerSettings({
     required this.enableTunneling,
@@ -45,6 +46,7 @@ class PlayerSettings {
     required this.modernTvInterface,
     this.ambientIntensity,
     this.ambientSpread,
+    this.performancePriority,
   });
 }
 

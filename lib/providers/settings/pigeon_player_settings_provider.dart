@@ -9,6 +9,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:jms/models/items/media_segments_model.dart';
 import 'package:jms/models/settings/video_player_settings.dart';
 import 'package:jms/providers/low_resource_provider.dart';
+import 'package:jms/providers/settings/performance_priority_provider.dart';
 import 'package:jms/providers/settings/client_settings_provider.dart';
 import 'package:jms/providers/settings/home_settings_provider.dart';
 import 'package:jms/providers/settings/video_player_settings_provider.dart';
@@ -34,6 +35,7 @@ final pigeonPlayerSettingsSyncProvider = Provider<void>((ref) {
           modernTvInterface: ref.read(modernTvInterfaceProvider),
           ambientIntensity: value.ambientBlur ? value.effectiveAmbientIntensity : null,
           ambientSpread: value.ambientBlur ? value.effectiveAmbientSpread : null,
+          performancePriority: ref.read(performancePriorityProvider),
           screensaver: switch (value.screensaver) {
             Screensaver.disabled => pigeon.Screensaver.disabled,
             Screensaver.dvd => pigeon.Screensaver.dvd,
@@ -97,6 +99,7 @@ final pigeonPlayerSettingsSyncProvider = Provider<void>((ref) {
   ref.listen(clientSettingsProvider, (_, _) => sendSettings());
   ref.listen(videoPlayerSettingsProvider, (_, _) => sendSettings());
   ref.listen(lowResourceModeProvider, (_, _) => sendSettings());
+  ref.listen(performancePriorityProvider, (_, _) => sendSettings());
   ref.listen(modernTvInterfaceProvider, (_, _) => sendSettings());
 
   sendSettings();

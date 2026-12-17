@@ -12,6 +12,7 @@ import 'package:jms/models/playback/transcode_playback_model.dart';
 import 'package:jms/models/playback/tv_playback_model.dart';
 import 'package:jms/models/settings/arguments_model.dart';
 import 'package:jms/models/settings/video_player_settings.dart';
+import 'package:jms/services/remote_control/native_remote_tracks.dart';
 import 'package:jms/src/video_player_helper.g.dart';
 import 'package:jms/wrappers/players/base_player.dart';
 import 'package:jms/wrappers/players/player_states.dart';
@@ -307,5 +308,6 @@ class NativePlayer extends BasePlayer implements VideoPlayerListenerCallback {
       videoFrameRate: model.mediaStreams?.videoStreams.firstOrNull?.frameRate,
     );
     await player.sendPlayableModel(playableData);
+    await NativeRemoteTracks.bind(model);
   }
 }

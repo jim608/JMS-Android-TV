@@ -592,7 +592,22 @@ Future<void> showSecondarySubSelection(BuildContext context) => showDialog(
                   leading: Icon(selected ? Icons.radio_button_checked : Icons.radio_button_unchecked),
                   title: Text(candidate.label(context)),
                   subtitle: Text(issue == null ? candidate.language : secondarySubtitleIssueText(context, issue)),
-                  onTap: issue != null ? null : () => player.setSecondarySubtitleTrack(candidate, model),
+                  onTap: issue != null ? null : () async {
+                    final container = ProviderScope.containerOf(context, listen: false);
+                    final current = container.read(playBackModel.notifier);
+                    final renderer = player.rendererGeneration;
+                    final stopEpoch = player.playbackStopEpoch;
+                    await player.setSecondarySubtitleTrack(candidate, model);
+                    if (!current.mounted || !identical(current.state, model) ||
+                        !identical(container.read(videoPlayerProvider), player) ||
+                        renderer != player.rendererGeneration || stopEpoch != player.playbackStopEpoch) {
+                      return;
+                    }
+                    final actual = player.secondarySubtitleState.value;
+                    if ((actual.selected?.index ?? -1) == candidate.index && actual.issue == null) {
+                      player.rememberSecondary(model, candidate);
+                    }
+                  },
                 );
               }),
             ],
