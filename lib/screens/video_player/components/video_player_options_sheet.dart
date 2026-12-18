@@ -6,6 +6,8 @@ import 'package:collection/collection.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:iconsax_plus/iconsax_plus.dart';
 
+import 'package:jms/widgets/shared/ambient_controls.dart';
+import 'package:jms/screens/video_player/components/scene_bookmarks.dart';
 import 'package:jms/models/item_base_model.dart';
 import 'package:jms/models/items/episode_model.dart';
 import 'package:jms/models/playback/direct_playback_model.dart';
@@ -109,6 +111,11 @@ class _VideoOptionsMobileState extends ConsumerState<VideoOptions> {
           const SizedBox(height: 12),
           const Divider(height: 1),
           const SizedBox(height: 12),
+          const SceneBookmarks(),
+          if (videoSettings.ambientBlur) const Padding(
+            padding: EdgeInsets.symmetric(horizontal: 16),
+            child: AmbientEdgesToggle(),
+          ),
           ListTile(
             leading: const Icon(Icons.monitor_heart_outlined),
             title: Text(context.localized.jmsPlaybackDiagnostics),

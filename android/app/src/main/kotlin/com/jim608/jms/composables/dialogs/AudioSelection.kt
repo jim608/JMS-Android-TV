@@ -43,23 +43,14 @@ fun AudioPicker(
     val listState = rememberLazyListState()
 
     LaunchedEffect(selectedIndex, audioTracks, internalAudioTracks) {
-        if (selectedIndex == -1) {
-            focusOffTrack.requestFocus()
-            return@LaunchedEffect
-        }
-
         val serverTrackIndex = audioTracks.indexOfFirst { it.index == selectedIndex.toLong() }
-
-        if (serverTrackIndex <= 0) {
-            focusOffTrack.requestFocus()
-            return@LaunchedEffect
+        val track = internalAudioTracks.getOrNull(serverTrackIndex - 1)
+        val position = if (track == null) 0 else serverTrackIndex
+        listState.scrollToItem(position)
+        androidx.compose.runtime.withFrameNanos { }
+        if (listState.layoutInfo.visibleItemsInfo.any { it.index == position }) {
+            (track?.let { focusRequesters[it] } ?: focusOffTrack).requestFocus()
         }
-
-        val internalIndex = serverTrackIndex - 1
-        val lazyColumnIndex = internalIndex + 1
-
-        listState.scrollToItem(lazyColumnIndex)
-        focusRequesters[internalAudioTracks[internalIndex]]?.requestFocus()
     }
 
     CustomModalBottomSheet(

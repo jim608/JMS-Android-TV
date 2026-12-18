@@ -39,6 +39,8 @@ import 'package:jms/providers/connectivity_provider.dart';
 import 'package:jms/providers/captured_playback_reporting_provider.dart';
 import 'package:jms/providers/low_resource_provider.dart';
 import 'package:jms/providers/primary_subtitle_selection_provider.dart';
+import 'package:jms/providers/playback_tuning_provider.dart';
+import 'package:jms/services/playback_tuning.dart';
 import 'package:jms/providers/remote_control_provider.dart';
 import 'package:jms/providers/series_track_memory_provider.dart';
 import 'package:jms/providers/service_provider.dart';
@@ -771,10 +773,18 @@ class PlaybackModelHelper {
       final original = streamModel ?? item.streamModel;
       final newStreamModel = memory == null ? original : memory.resolveSource(original, item.streamModel);
       final videoPlayerSettings = ref.read(videoPlayerSettingsProvider);
-      final maxBitRate = selectPlaybackBitrate(
-        homeInternet: ref.read(connectivityStatusProvider).homeInternet,
-        maxHomeBitrate: videoPlayerSettings.maxHomeBitrate,
-        maxInternetBitrate: videoPlayerSettings.maxInternetBitrate,
+      final network = ref.read(connectivityStatusProvider);
+      final tuning = ref.read(playbackTuningProvider);
+      final video = newStreamModel?.videoStreams.firstOrNull;
+      final maxBitRate = mobilePlaybackLimit(
+        configured: selectPlaybackBitrate(
+          homeInternet: network.homeInternet,
+          maxHomeBitrate: videoPlayerSettings.maxHomeBitrate,
+          maxInternetBitrate: videoPlayerSettings.maxInternetBitrate,
+        ),
+        cellular: network == ConnectionState.mobile,
+        enabled: tuning.mobileSaver && type != PlaybackType.tv && oldModel == null,
+        sourceBitrate: video?.bitRate,
       );
 
       Map<Bitrate, bool> qualityOptions = getVideoQualityOptions(
@@ -792,12 +802,27 @@ class PlaybackModelHelper {
           newStreamModel?.audioStreams,
           newStreamModel?.defaultAudioStreamIndex);
 
-      final subStreamIndex = selectSubStream(
+      final defaultSubtitle = selectSubStream(
           ref.read(userProvider.select((value) =>
               value?.userConfiguration?.rememberSubtitleSelections ?? true)),
           memory?.has(SeriesTrack.primary) == true ? null : oldModel?.mediaStreams?.currentSubStream,
           newStreamModel?.subStreams,
           newStreamModel?.defaultSubStreamIndex);
+
+      final learned = tuning.learning && ref.read(userProvider)?.incognitoMode != true
+          ? ref.read(playbackTuningProvider.notifier).lookup(video)
+          : null;
+      final subStreamIndex = preferredTextTrack(
+        selected: defaultSubtitle,
+        tracks: newStreamModel?.subStreams ?? const [],
+        learned: learned?.subtitle,
+        explicit: oldModel != null ||
+            memory?.has(SeriesTrack.primary) == true ||
+            type != PlaybackType.directStream ||
+            videoPlayerSettings.wantedPlayer != PlayerOptions.libMPV ||
+            kIsWeb ||
+            (streamModel != null && streamModel.defaultSubStreamIndex != item.streamModel?.defaultSubStreamIndex),
+      );
 
       final isNativePlayer =
           videoPlayerSettings.wantedPlayer == PlayerOptions.nativePlayer;

@@ -61,12 +61,12 @@ class TvPlaybackPerformanceTest {
     }
 
     @Test
-    fun reducedClockSamplesAtOneThirdOfNormalFrequency() {
+    fun reducedClockKeepsBlendCadenceWhileSamplingFewerPixels() {
         val clock = TvAmbientCaptureClock()
         assertTrue(clock.beginSample(0, 0))
         assertEquals(300L, clock.delayMs(0))
         clock.reduced = true
-        assertEquals(900L, clock.delayMs(0))
+        assertEquals(420L, clock.delayMs(0))
         assertTrue(clock.beginSample(900, 900))
         clock.reduced = false
         assertEquals(300L, clock.delayMs(900))

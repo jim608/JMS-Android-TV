@@ -2,6 +2,9 @@ import 'dart:async';
 
 import 'package:auto_route/auto_route.dart';
 import 'package:chopper/chopper.dart' show Response;
+import 'package:http/http.dart' as http;
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:jms/providers/shared_provider.dart';
 import 'package:jms/jellyfin/jellyfin_open_api.swagger.dart' as jellyfin;
 import 'package:jms/l10n/generated/app_localizations.dart';
 import 'package:jms/localization_delegates.dart';
@@ -82,6 +85,17 @@ class _User extends User {
   AccountModel? build() => signedIn ? _account : null;
   @override
   Future<Response<AccountModel>?> updateInformation() async => null;
+}
+
+class _HomeEditorUser extends _User {
+  _HomeEditorUser() : super(true);
+
+  @override
+  AccountModel build() => _account.copyWith(userSettings: UserSettings());
+
+  @override
+  Future<Response<dynamic>> updateCustomConfig(UserSettings settings) async =>
+      Response(http.Response('', 200), null);
 }
 
 class _Views extends ViewsNotifier {
@@ -195,6 +209,8 @@ void main() {
     FocusNode? contentFocus,
     FocusNode? favoriteCardFocus,
     bool signedIn = true,
+    bool editing = false,
+    double textScale = 1,
     bool? classic,
     bool modernTv = false,
     bool realTvDashboard = false,
@@ -209,10 +225,12 @@ void main() {
         (call) async => call.method.startsWith('is') ? false : null);
     addTearDown(() => messenger.setMockMethodCallHandler(
         const MethodChannel('window_manager'), null));
+    SharedPreferences.setMockInitialValues({});
     final container = ProviderContainer(overrides: [
+      sharedPreferencesProvider.overrideWithValue(await SharedPreferences.getInstance()),
       if (modernTv || realTvDashboard) modernTvInterfaceProvider.overrideWithValue(true),
       if (classic != null) classicInterfaceProvider.overrideWithValue(classic),
-      userProvider.overrideWith(() => _User(signedIn)),
+      userProvider.overrideWith(() => editing ? _HomeEditorUser() : _User(signedIn)),
       jellyfinWebSocketProvider.overrideWith((_) => const Stream.empty()),
       viewsProvider.overrideWith((ref) => _Views(ref)),
       dashboardProvider.overrideWith((ref) => _Dashboard(ref)),
@@ -327,6 +345,7 @@ void main() {
         supportedLocales: AppLocalizations.supportedLocales,
         builder: (context, child) => MediaQuery(
           data: MediaQuery.of(context).copyWith(
+            textScaler: TextScaler.linear(textScale),
             padding: EdgeInsets.only(top: phone ? 24 : 35),
             viewPadding: EdgeInsets.only(top: phone ? 24 : 35),
           ),
@@ -427,6 +446,28 @@ void main() {
       });
     }
   }
+  testWidgets('a narrow touch screen can reorder and hide home rows without losing the editor', (tester) async {
+    final container = await dashboard(tester,
+        phone: true, size: const Size(320, 640), classic: false, editing: true, textScale: 1.3);
+    await tester.tap(find.text('Customize Home').hitTestable());
+    await tester.pumpAndSettle();
+    final live = find.byKey(const ValueKey(DashboardSorting.liveTV));
+    final down = find.descendant(of: live, matching: find.byTooltip('Move down'));
+    await tester.tap(down.hitTestable());
+    await tester.pumpAndSettle();
+    Map<DashboardSorting, bool> rows() => container.read(userProvider)!.userSettings!.dashboardSorting;
+    expect(rows().keys.toList()[1], DashboardSorting.liveTV);
+    final check = find.descendant(of: live, matching: find.byType(Checkbox));
+    await tester.tap(check.hitTestable());
+    await tester.pumpAndSettle();
+    expect(rows()[DashboardSorting.liveTV], isFalse);
+    expect(rows().keys.toList()[1], DashboardSorting.liveTV);
+    await tester.tap(find.text('Done').hitTestable());
+    await tester.pumpAndSettle();
+    expect(find.text('Customize Home'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
   Finder entryInk() =>
       find.descendant(of: entry(), matching: find.byType(InkWell)).first;
 

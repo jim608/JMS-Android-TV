@@ -55,7 +55,10 @@ internal data class TvSubtitleSelection(
     val mediaId: String,
     val index: Long,
     val srtUri: Uri? = null,
-)
+    val assUri: Uri? = null,
+) {
+    val timingUri get() = srtUri ?: assUri
+}
 
 internal enum class TvSubtitleOffsetStatus { IDLE, LOADING, FAILED }
 
@@ -67,13 +70,19 @@ internal data class TvSubtitleOffsetState(
     val status: TvSubtitleOffsetStatus = TvSubtitleOffsetStatus.IDLE,
     val anchorMs: Long? = null,
     val choices: List<TvCueChoice>? = null,
+    val firstPoint: TvTimingPoint? = null,
+    val curve: TvTimingCurve? = null,
+    val selectSecond: Boolean = false,
+    val invalidPair: Boolean = false,
 ) {
+    fun delayAt(ms: Long) = curve?.offsetAt(ms) ?: offsetMs
+    val shifted get() = offsetMs != 0L || curve != null
     fun select(track: TvSubtitleSelection?): TvSubtitleOffsetState =
         if (track == selection) this else TvSubtitleOffsetState(selection = track)
 
     fun adjust(offset: Long): TvSubtitleOffsetState = if (selection == null) this
     else copy(offsetMs = offset.coerceIn(-TV_SUBTITLE_MAX_OFFSET_MS, TV_SUBTITLE_MAX_OFFSET_MS),
-        status = TvSubtitleOffsetStatus.IDLE)
+        status = TvSubtitleOffsetStatus.IDLE, firstPoint = null, curve = null, selectSecond = false, invalidPair = false)
 
     val assOffsetMs: Long get() = if (selection != null && selection.srtUri == null) offsetMs else 0L
 }
@@ -156,24 +165,24 @@ internal class TvSubtitleOffset(private val player: Player) : Player.Listener {
         )
     }
 
-    fun showChoices() {
+    fun showChoices(second: Boolean = false) {
         refresh()
-        if (changes.value.selection?.srtUri == null) return
+        if (changes.value.selection?.timingUri == null || (second && changes.value.firstPoint == null)) return
         changes.value = changes.value.copy(anchorMs = player.currentPosition, choices = null,
-            status = TvSubtitleOffsetStatus.LOADING)
+            selectSecond = second, invalidPair = false, status = TvSubtitleOffsetStatus.LOADING)
     }
 
     fun dismissChoices() {
         val current = changes.value
         changes.value = current.copy(anchorMs = null, choices = null,
-            status = if (current.offsetMs == 0L) TvSubtitleOffsetStatus.IDLE else current.status)
+            status = if (current.selection?.srtUri == null || !current.shifted) TvSubtitleOffsetStatus.IDLE else current.status)
     }
 
     fun publishChoices(selection: TvSubtitleSelection, timeline: TvSubtitleTimeline<Cue>) {
         val current = changes.value
         val anchor = current.anchorMs ?: return
         if (current.selection != selection || current.choices != null) return
-        val choices = timeline.nearby(anchor, current.offsetMs).mapNotNull { cue ->
+        val choices = timeline.nearby(anchor, current.delayAt(anchor)).mapNotNull { cue ->
             val text = cue.value.mapNotNull { it.text }.joinToString(" ").trim().take(180)
             if (text.isEmpty()) null else TvCueChoice(cue.startUs / 1000, text)
         }
@@ -184,12 +193,31 @@ internal class TvSubtitleOffset(private val player: Player) : Player.Listener {
         val anchor = snapshot.anchorMs ?: return
         refresh()
         if (snapshot !== changes.value || snapshot.choices?.contains(cue) != true) return
-        setUserOffset(anchor - cue.startMs)
+        val point = TvTimingPoint(anchor, cue.startMs)
+        val first = snapshot.firstPoint
+        if (snapshot.selectSecond && first != null) {
+            val curve = TvTimingCurve.between(first, point)
+            if (curve == null) {
+                changes.value = snapshot.copy(anchorMs = null, choices = null, invalidPair = true)
+                return
+            }
+            revision++
+            pendingEdit = null
+            changes.value = snapshot.copy(anchorMs = null, choices = null, curve = curve,
+                selectSecond = false, invalidPair = false)
+        } else {
+            setUserOffset(point.offset)
+            changes.value = changes.value.copy(firstPoint = point)
+        }
     }
 
     fun loadStatus(selection: TvSubtitleSelection, status: TvSubtitleOffsetStatus) {
         val current = changes.value
         if (current.selection != selection) return
+        if (selection.assUri != null) {
+            if (current.anchorMs != null) changes.value = current.copy(status = status)
+            return
+        }
         if (status == TvSubtitleOffsetStatus.IDLE) {
             loadedSrt = selection
             if (pendingEdit == revision) reportEdit(selection)
@@ -198,8 +226,8 @@ internal class TvSubtitleOffset(private val player: Player) : Player.Listener {
             pendingEdit = null
             loadedSrt = null
         }
-        if (current.offsetMs == 0L && current.anchorMs == null) return
-        changes.value = if (status == TvSubtitleOffsetStatus.FAILED) current.copy(offsetMs = 0, status = status)
+        if (!current.shifted && current.anchorMs == null) return
+        changes.value = if (status == TvSubtitleOffsetStatus.FAILED) current.adjust(0).copy(status = status)
         else current.copy(status = status)
     }
 
@@ -212,7 +240,12 @@ internal class TvSubtitleOffset(private val player: Player) : Player.Listener {
         if (track.serverRendered == true) return null
         val format = selectedTextFormat() ?: return null
         if (track.external && format.id?.substringAfterLast(':') != track.externalFormatId) return null
-        if (format.isSelectedAssTrack(true)) return TvSubtitleSelection(media.mediaId, index)
+        if (format.isSelectedAssTrack(true)) {
+            val uri = if (track.external) media.localConfiguration?.subtitleConfigurations?.firstOrNull {
+                it.id == track.externalFormatId
+            }?.uri else null
+            return TvSubtitleSelection(media.mediaId, index, assUri = uri)
+        }
         if (!track.external || (format.sampleMimeType != MimeTypes.APPLICATION_SUBRIP &&
             format.codecs != MimeTypes.APPLICATION_SUBRIP)
         ) return null
@@ -317,17 +350,18 @@ internal class TvSrtSubtitleOverlay(
         player.addListener(this)
         val scope = CoroutineScope(Dispatchers.Main.immediate)
         watcher = scope.launch {
-            timing.state.map { Triple(it.selection, it.offsetMs, it.anchorMs) }
-                .distinctUntilChanged().collect { (track, offset, anchor) ->
+            timing.state.map { Triple(it.selection, it.offsetMs to it.curve, it.anchorMs) }
+                .distinctUntilChanged().collect { (track, shift, anchor) ->
+                val shifted = shift.first != 0L || shift.second != null
                 if (loadedTrack != track) {
                     request?.cancel()
                     request = null
                     loadedTrack = track
                     timeline = null
                 }
-                val uri = track?.srtUri
+                val uri = track?.timingUri
                 if (track != null && anchor != null) timeline?.let { timing.publishChoices(track, it) }
-                if (uri != null && (offset != 0L || anchor != null) && timeline == null && request?.isActive != true) {
+                if (track != null && uri != null && ((shifted && track.srtUri != null) || anchor != null) && timeline == null && request?.isActive != true) {
                     request = scope.launch {
                         timing.loadStatus(track, TvSubtitleOffsetStatus.LOADING)
                         try {
@@ -343,12 +377,21 @@ internal class TvSrtSubtitleOverlay(
                                     }
                                 }
                                 val cues = mutableListOf<TvTimedCue<Cue>>()
-                                SubripParser().parse(bytes, SubtitleParser.OutputOptions.allCues()) {
+                                if (track.assUri != null) {
+                                    val lines = assDialogues(bytes) {
+                                        ensureActive()
+                                        if (SystemClock.elapsedRealtime() >= deadline) throw IOException("Timing deadline")
+                                    }
+                                    for (line in lines) {
+                                        val cue = Cue.Builder().setText(line.value.first()).build()
+                                        cues.add(TvTimedCue(line.startUs, line.endUs, listOf(cue)))
+                                    }
+                                } else SubripParser().parse(bytes, SubtitleParser.OutputOptions.allCues()) {
                                     ensureActive()
                                     if (cues.size >= MAX_SRT_CUES) throw IOException("Subtitle timing cue limit exceeded")
                                     cues.add(TvTimedCue(it.startTimeUs, it.endTimeUs, it.cues))
                                 }
-                                if (cues.isEmpty()) throw IOException("No timed SubRip cues")
+                                if (cues.isEmpty()) throw IOException("No timed text cues")
                                 TvSubtitleTimeline(cues)
                             }
                             timing.loadStatus(track, TvSubtitleOffsetStatus.IDLE)
@@ -382,11 +425,18 @@ internal class TvSrtSubtitleOverlay(
         }
     }
 
+    var suppressed = false
+        set(value) {
+            if (field == value) return
+            field = value
+            showCues()
+        }
+
     private fun showCues() {
         main.removeCallbacks(tick)
         val state = timing.state.value
         val model = timeline
-        if (model == null || state.selection != loadedTrack || state.offsetMs == 0L ||
+        if (suppressed || model == null || state.selection != loadedTrack || state.selection?.srtUri == null || !state.shifted ||
             player.playbackState == Player.STATE_IDLE || player.playbackState == Player.STATE_ENDED
         ) {
             visibility = GONE
@@ -396,7 +446,8 @@ internal class TvSrtSubtitleOverlay(
         original.alpha = 0f
         visibility = VISIBLE
         val cues = if (player.playbackState == Player.STATE_READY) {
-            model.at(adjustedSubtitleTime(player.currentPosition, state.offsetMs) * 1000)
+            val position = player.currentPosition
+            model.at(adjustedSubtitleTime(position, state.delayAt(position)) * 1000)
         } else emptyList()
         if (cues != shownCues) {
             shownCues = cues

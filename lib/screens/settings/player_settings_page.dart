@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:jms/screens/settings/widgets/continuity_controls.dart';
 import 'package:jms/widgets/shared/ambient_controls.dart';
 import 'package:jms/providers/settings/performance_priority_provider.dart';
 
@@ -448,6 +449,7 @@ class _PlayerSettingsPageState extends ConsumerState<PlayerSettingsPage> {
                   )
                 ],
               ),
+            const ContinuityControls(),
             if (!nativePlayer || television)
               Column(children: [
                 SettingsListTileCheckbox(

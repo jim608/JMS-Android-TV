@@ -142,6 +142,7 @@ class AmbientBlur extends StatefulWidget {
   final bool enabled;
   final bool playing;
   final bool synchronizeToPlayback;
+  final bool topBottom;
   final Object? frameSource;
   final Future<ui.Image?> Function(double maxDimension)? captureFrame;
   final AmbientComposition composition;
@@ -168,6 +169,7 @@ class AmbientBlur extends StatefulWidget {
     this.enabled = true,
     this.playing = true,
     this.synchronizeToPlayback = false,
+    this.topBottom = true,
     this.frameSource,
     this.captureFrame,
     this.composition = AmbientComposition.direct,
@@ -531,6 +533,7 @@ class _AmbientBlurState extends State<AmbientBlur>
                       ? 0.5
                       : widget.opacity,
                   spread: widget.spread,
+                  topBottom: widget.topBottom,
                   videoRect: widget.composition == AmbientComposition.direct
                       ? _videoRect
                       : null,
@@ -604,6 +607,7 @@ class AmbientFramePainter extends CustomPainter {
   final double spread;
   final Rect? videoRect;
   final Size? viewport;
+  final bool topBottom;
   final (Rect, Size)? Function()? currentGeometry;
 
   AmbientFramePainter({
@@ -615,6 +619,7 @@ class AmbientFramePainter extends CustomPainter {
     this.spread = 0.9,
     this.videoRect,
     this.viewport,
+    this.topBottom = true,
     this.currentGeometry,
   }) : super(repaint: blend);
 
@@ -641,6 +646,10 @@ class AmbientFramePainter extends CustomPainter {
         video == null ? fullBounds : ambientExtent(video, size, spread);
     canvas.save();
     if (video != null) {
+      if (!topBottom) {
+        canvas.clipRect(Rect.fromLTRB(video.left, 0, video.right, size.height),
+            clipOp: ui.ClipOp.difference, doAntiAlias: false);
+      }
       canvas.clipRect(video, clipOp: ui.ClipOp.difference, doAntiAlias: false);
     }
     final progress = oldImage == null ? 1.0 : blend.value;
@@ -715,6 +724,7 @@ class AmbientFramePainter extends CustomPainter {
 
   @override
   bool shouldRepaint(covariant AmbientFramePainter oldDelegate) =>
+      oldDelegate.topBottom != topBottom ||
       oldDelegate.currentGeometry != currentGeometry ||
       oldDelegate.oldImage != oldImage ||
       oldDelegate.image != image ||

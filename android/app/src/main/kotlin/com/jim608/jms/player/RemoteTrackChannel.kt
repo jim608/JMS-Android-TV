@@ -19,10 +19,15 @@ import com.jim608.jms.utility.setInternalSubtitleTrack
 import io.flutter.plugin.common.BinaryMessenger
 import io.flutter.plugin.common.MethodCall
 import io.flutter.plugin.common.MethodChannel
+import kotlin.coroutines.resume
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.withTimeoutOrNull
 
 /** In-process only. Never expose playback URLs, credentials or media paths. */
 @OptIn(UnstableApi::class)
 internal object RemoteTrackChannel {
+    val topBottom = MutableStateFlow(true)
     private var owner: BinaryMessenger? = null
     var playbackId: String? = null
         private set
@@ -41,6 +46,7 @@ internal object RemoteTrackChannel {
                         val data = VideoPlayerObject.implementation.playbackData.value
                         bound = data?.takeIf { item -> item.currentItem.id == call.argument<String>("itemId") }
                         playbackId = call.argument("playbackId")
+                        topBottom.value = call.argument<Boolean>("ambientTopBottom") ?: true
                         result.success(null)
                     }
                     "tracks" -> result.success(runCatching { tracks(call) }.getOrNull())
@@ -57,6 +63,35 @@ internal object RemoteTrackChannel {
         bound = null
         channel?.setMethodCallHandler(null)
         channel = null
+    }
+
+    /** The channel and Flutter handler are also shared with the next video. Ignore late replies. */
+    suspend fun request(method: String, args: Map<String, Any> = emptyMap()): Any? {
+        val bridge = channel ?: return null
+        val data = bound ?: return null
+        val session = playbackId ?: return null
+        val host = VideoPlayerObject.implementation
+        val itemId = data.currentItem.id
+        fun valid() = session == playbackId && data === bound && bridge === channel &&
+            host.playbackData.value === data && host.player?.currentMediaItem?.mediaId == itemId
+        if (!valid()) return null
+        val request = args + mapOf("itemId" to itemId, "playbackId" to session)
+        return withTimeoutOrNull(4_000L) {
+            suspendCancellableCoroutine { reply ->
+                val callback = object : MethodChannel.Result {
+                    override fun success(result: Any?) {
+                        if (reply.isActive) reply.resume(if (valid()) result else null)
+                    }
+                    override fun error(code: String, message: String?, details: Any?) = success(null)
+                    override fun notImplemented() = success(null)
+                }
+                try {
+                    bridge.invokeMethod(method, request, callback)
+                } catch (_: RuntimeException) {
+                    callback.success(null)
+                }
+            }
+        }
     }
 
     private fun ExoPlayer.selected(track: InternalTrack): Boolean {
@@ -128,7 +163,7 @@ internal object RemoteTrackChannel {
         }
         val applied = timing?.state?.value?.takeIf {
             it.selection != null && it.selection.index == selectedSubtitle && it.status == TvSubtitleOffsetStatus.IDLE
-        }?.offsetMs
+        }?.delayAt(player.currentPosition)
         return mapOf("audio" to selectedAudio, "subtitle" to selectedSubtitle, "offset" to applied)
     }
 }

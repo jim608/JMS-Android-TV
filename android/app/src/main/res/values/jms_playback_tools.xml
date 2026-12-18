@@ -1,0 +1,32 @@
+<resources>
+    <string name="jms_sync_pair_invalid">Choose two matching lines at least 30 seconds apart.</string>
+    <string name="jms_sync_pair_done">Drift correction is active for this video.</string>
+    <string name="jms_sync_second">Set second point</string>
+    <string name="jms_tv_bars">Top and bottom glow</string>
+    <string name="jms_tv_profile">Learn on this device</string>
+    <string name="jms_tv_profile_hint">After repeated drops, similar videos start with lighter ambient effects for 15 seconds. Turning this off clears learned settings.</string>
+    <string name="jms_tv_warm">Using lighter ambient effects for this start.</string>
+    <string name="jms_tv_state_on">On</string>
+    <string name="jms_tv_state_off">Off</string>
+    <string name="jms_tv_compare">Compare last 8 seconds</string>
+    <string name="jms_tv_compare_hint">Compares dropped frames and buffering in the same segment. Starts after 8 seconds of direct playback at normal speed. Close to cancel.</string>
+    <string name="jms_tv_failed">Unavailable now. Try again during direct playback.</string>
+    <string name="jms_tv_baseline">Current settings</string>
+    <string name="jms_tv_dark">Ambient off</string>
+    <string name="jms_tv_no_text">Subtitle drawing off</string>
+    <string name="jms_tv_measuring">Measuring %1$s…</string>
+    <string name="jms_tv_result">%1$s · %2$d drops · %3$d ms buffering</string>
+    <string name="jms_tv_compare_suggest">Fewer drops with %1$s. Original settings restored.</string>
+    <string name="jms_tv_inconclusive">No clear improvement. Original settings restored.</string>
+    <string name="jms_tv_scenes">Bookmarks</string>
+    <string name="jms_tv_note">Optional note</string>
+    <string name="jms_tv_save_scene">Save %1$s</string>
+    <string name="jms_tv_delete_scene">Delete</string>
+    <string name="jms_tv_scene_failed">Unable to update bookmarks. Please try again.</string>
+    <string name="jms_tv_empty_scenes">No bookmarks for this video yet.</string>
+    <string name="jms_tv_loading_scenes">Loading bookmarks…</string>
+    <string name="jms_tv_scene_remove">Delete bookmark at %1$s?</string>
+    <string name="jms_tv_tools_cancel">Cancel</string>
+    <string name="jms_tv_sw_hint">Software decoding may be struggling. Try a lower-resolution stream or a hardware-supported codec.</string>
+    <string name="jms_tv_glow_failed">Could not save ambient light settings.</string>
+</resources>

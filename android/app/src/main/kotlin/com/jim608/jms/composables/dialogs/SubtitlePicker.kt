@@ -62,7 +62,10 @@ fun SubtitlePicker(
 
         if (selectedSubIndex in subTitles.indices) {
             listState.scrollToItem(selectedSubIndex)
-            focusRequesters[subTitles[selectedSubIndex]]?.requestFocus()
+            androidx.compose.runtime.withFrameNanos { }
+            if (listState.layoutInfo.visibleItemsInfo.any { it.index == selectedSubIndex }) {
+                focusRequesters[subTitles[selectedSubIndex]]?.requestFocus()
+            }
         }
     }
 
@@ -129,7 +132,8 @@ private fun SubtitleTimingControls(timing: TvSubtitleOffset) {
         modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Text(stringResource(R.string.jms_subtitle_timing_value, state.offsetMs / 1000.0))
+        if (state.curve != null) Text(stringResource(R.string.jms_sync_pair_done))
+        else Text(stringResource(R.string.jms_subtitle_timing_value, state.offsetMs / 1000.0))
         Row(horizontalArrangement = Arrangement.Center) {
             TrackButton(onClick = { timing.shiftOffset(-TV_SUBTITLE_OFFSET_STEP_MS) }) {
                 Text(stringResource(R.string.jms_subtitle_timing_earlier))
@@ -141,9 +145,17 @@ private fun SubtitleTimingControls(timing: TvSubtitleOffset) {
                 Text(stringResource(R.string.jms_subtitle_timing_later))
             }
         }
-        if (state.selection?.srtUri != null) {
-            TrackButton(onClick = timing::showChoices) {
-                Text(stringResource(R.string.jms_subtitle_align))
+        if (state.selection?.timingUri != null) {
+            if (state.invalidPair) Text(stringResource(R.string.jms_sync_pair_invalid))
+            Row(horizontalArrangement = Arrangement.Center) {
+                TrackButton(onClick = { timing.showChoices() }) {
+                    Text(stringResource(R.string.jms_subtitle_align))
+                }
+                if (state.firstPoint != null) {
+                    TrackButton(onClick = { timing.showChoices(second = true) }) {
+                        Text(stringResource(R.string.jms_sync_second))
+                    }
+                }
             }
             val anchor = state.anchorMs
             if (anchor != null) {

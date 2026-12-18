@@ -12,6 +12,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:smtc_windows/smtc_windows.dart' if (dart.library.js_interop) 'package:jms/stubs/web/smtc_web.dart';
 import 'package:wakelock_plus/wakelock_plus.dart';
 
+import 'package:jms/providers/remote_playback_port_provider.dart';
+import 'package:jms/providers/scene_provider.dart';
+import 'package:jms/providers/settings/ambient_edges_provider.dart';
 import 'package:jms/models/item_base_model.dart';
 import 'package:jms/models/items/audio_model.dart';
 import 'package:jms/models/items/channel_model.dart';
@@ -210,6 +213,11 @@ class MediaControlsWrapper extends BaseAudioHandler
       _player?.subtitles(showOverlay, controlsKey: controlsKey);
   Widget? videoWidget(Key key, BoxFit fit) => _player?.videoWidget(key, fit);
   Object get ambientFrameSource => _player?.ambientFrameSource ?? this;
+  LibMPV? get comparisonPlayer {
+    final player = _player;
+    return player is LibMPV ? player : null;
+  }
+
   Future<FrameCounters?> readLocalFrameCounters() async {
     final player = _player;
     return player is LibMPV ? player.readFrameCounters() : null;
@@ -274,6 +282,23 @@ class MediaControlsWrapper extends BaseAudioHandler
             if (model == null || args is! Map || model.currentPlaylistItemId == null ||
                 args['playbackId'] != model.currentPlaylistItemId || args['itemId'] != model.item.id) {
               return null;
+            }
+            if (call.method == 'setAmbientTopBottom') {
+              final enabled = args['enabled'];
+              if (enabled is! bool) return false;
+              return ref.read(ambientTopBottomProvider.notifier).setEnabled(enabled);
+            }
+            if (call.method == 'allowCompare') {
+              return !model.serverManagedQueue && model.reportingScope?.isOwned != false &&
+                  !ref.read(remotePlaybackPortProvider).blockedBySyncPlay;
+            }
+            if (const {'sceneList', 'sceneAdd', 'sceneDelete'}.contains(call.method)) {
+              final store = ref.read(sceneProvider);
+              if (call.method == 'sceneList') return store?.list() ?? [];
+              final position = args['ms'];
+              final note = args['note'] ?? '';
+              if (store == null || position is! int || note is! String) return false;
+              return store.save(position, call.method == 'sceneDelete' ? null : note);
             }
             final memory = playbackTracks(ref, model);
             final tracks = model.mediaStreams?.subStreams;
@@ -690,6 +715,10 @@ class MediaControlsWrapper extends BaseAudioHandler
       return;
     }
     if (!ref.read(smartDownloadProvider).enabled) return;
+    // The rewatch cursor is removed at its final episode. Do not interpret
+    // that as a regular completion and queue the following season.
+    final rewatch = model.playbackQueue.rewatchSeriesId;
+    if (rewatch != null && !ref.read(rewatchProvider).containsKey(rewatch)) return;
     _smartEpisode = model.item.id;
     unawaited(ref.read(syncProvider.notifier).episodeWatched(model.item as EpisodeModel));
   }

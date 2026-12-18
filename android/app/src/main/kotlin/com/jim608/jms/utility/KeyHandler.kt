@@ -39,6 +39,11 @@ fun Modifier.keyEvent(
             if (ignoreKeys) {
                 return@onKeyEvent false
             }
+            if (keyEvent.nativeKeyEvent.repeatCount > 0 && keyEvent.key in HANDLED_KEYS &&
+                keyEvent.key != Key.DirectionLeft && keyEvent.key != Key.DirectionRight &&
+                keyEvent.key != Key.DirectionUp && keyEvent.key != Key.DirectionDown) {
+                return@onKeyEvent true
+            }
             return@onKeyEvent onKeyEvent(keyEvent)
         }
 }

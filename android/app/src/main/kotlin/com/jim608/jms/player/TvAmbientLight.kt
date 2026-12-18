@@ -7,6 +7,8 @@ import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.Rect
 import android.graphics.RectF
+import android.graphics.Region
+import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
@@ -29,8 +31,10 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-private const val SAMPLE_WIDTH = 24
-private const val SAMPLE_HEIGHT = 14
+private const val SAMPLE_WIDTH = 32
+private const val SAMPLE_HEIGHT = 40
+private const val REDUCED_WIDTH = 16
+private const val REDUCED_HEIGHT = 24
 internal const val AMBIENT_EDGE_SEGMENTS = 8
 internal const val AMBIENT_FADE_STEPS = 16
 private const val TV_AMBIENT_MIN_INTERVAL_MS = 300L
@@ -41,8 +45,9 @@ internal class TvAmbientCaptureClock {
     private var lastCheckAt = -TV_AMBIENT_MIN_INTERVAL_MS
     private var lastPosition: Long? = null
 
+    val interval: Long get() = if (reduced) 420L else TV_AMBIENT_MIN_INTERVAL_MS
+
     fun delayMs(now: Long): Long {
-        val interval = if (reduced) TV_AMBIENT_MIN_INTERVAL_MS * 3 else TV_AMBIENT_MIN_INTERVAL_MS
         return (lastCheckAt + interval - now).coerceAtLeast(0)
     }
 
@@ -74,7 +79,10 @@ internal class TvAmbientPalette {
 
     val isFading: Boolean get() = fadeStartedAt != null
 
-    fun setTarget(colors: IntArray, now: Long): Boolean {
+    private var durationMs = TV_AMBIENT_FADE_MS
+
+    fun setTarget(colors: IntArray, now: Long, interval: Long = TV_AMBIENT_FADE_MS): Boolean {
+        durationMs = interval.coerceAtLeast(1L)
         if (target.contentEquals(colors)) return false
         if (target == null) colors.copyInto(displayed)
         displayed.copyInto(from)
@@ -87,11 +95,11 @@ internal class TvAmbientPalette {
         val colors = target ?: return null
         val start = fadeStartedAt ?: return displayed
         val elapsed = (now - start).coerceAtLeast(0)
-        if (elapsed >= TV_AMBIENT_FADE_MS) {
+        if (elapsed >= durationMs) {
             colors.copyInto(displayed)
             fadeStartedAt = null
         } else {
-            val progress = elapsed.toFloat() / TV_AMBIENT_FADE_MS
+            val progress = elapsed.toFloat() / durationMs
             val blend = progress * progress * (3f - 2f * progress)
             for (index in displayed.indices) {
                 val first = from[index]
@@ -152,10 +160,80 @@ private class AmbientColorStrip(private val edge: AmbientEdge) {
 
 internal data class AmbientBounds(val left: Int, val top: Int, val right: Int, val bottom: Int)
 
+internal data class AmbientGeometry(
+    val picture: AmbientBounds,
+    val paintHorizontal: Boolean,
+    val paintEncoded: Boolean,
+)
+
+/** The physical picture and side sampling stay identical when only the horizontal glow is toggled. */
+internal fun ambientGeometry(raw: AmbientBounds, fraction: Float, topBottom: Boolean): AmbientGeometry {
+    val inset = ((raw.bottom - raw.top) * fraction).toInt()
+    return AmbientGeometry(
+        raw.copy(top = raw.top + inset, bottom = raw.bottom - inset),
+        paintHorizontal = topBottom,
+        paintEncoded = topBottom && inset > 0,
+    )
+}
+
+/** In Media3 the surface, shutter and subtitles belong to the inner content frame. */
+internal fun encodedLayerIndex(surface: Int, subtitles: Int): Int? =
+    (surface + 1).takeIf { surface >= 0 && (subtitles == -1 || it <= subtitles) }
+
 internal fun hasAmbientGutter(width: Int, height: Int, video: AmbientBounds): Boolean =
     width > 0 && height > 0 && video.right > video.left && video.bottom > video.top &&
         video.left < width && video.top < height && video.right > 0 && video.bottom > 0 &&
         (video.left > 1 || video.top > 1 || width - video.right > 1 || height - video.bottom > 1)
+
+internal fun ambientCaptureNeeded(width: Int, height: Int, video: AmbientBounds, topBottom: Boolean): Boolean =
+    width > 0 && height > 0 && video.left < width && video.top < height && video.right > 0 &&
+        video.bottom > 0 && video.right > video.left && video.bottom > video.top &&
+        (video.left > 1 || width - video.right > 1 || topBottom)
+
+/** Only a symmetric, solid black border next to visible content qualifies. */
+internal fun encodedBarRows(pixels: IntArray, width: Int, height: Int): Int {
+    fun row(y: Int, limit: Int): Int = (0 until width).count { x ->
+        val color = pixels[y * width + x]
+        (color shr 16 and 255) > limit || (color shr 8 and 255) > limit || (color and 255) > limit
+    }
+    if (width < 8 || height < 12 || pixels.size != width * height) return 0
+    var bar = 0
+    while (bar < height / 4 && row(bar, 12) == 0 && row(height - 1 - bar, 12) == 0) bar++
+    if (bar == 0 || bar >= height / 4 || row(bar, 28) < width / 4 ||
+        row(height - 1 - bar, 28) < width / 4) return 0
+    return bar
+}
+
+internal class EncodedBarTracker {
+    private var candidate = 0
+    private var fullFrames = 0
+    var fraction = 0f
+        private set
+
+    fun observe(rows: Int, height: Int) {
+        // Wait for the next frame to confirm, but drop immediately on a full-frame scene.
+        fraction = if (rows > 0 && rows == candidate) rows.toFloat() / height else 0f
+        candidate = rows
+        fullFrames = if (rows == 0) minOf(fullFrames + 1, 2) else 0
+    }
+
+    // Full-screen video needs occasional matte checks, not continuous PixelCopy.
+    fun probeDelay(hasLayoutBars: Boolean): Long = if (!hasLayoutBars && fullFrames >= 2) 1_800L else 0L
+
+    fun reset() {
+        candidate = 0
+        fraction = 0f
+        fullFrames = 0
+    }
+}
+
+/** Extract only actual picture colors, even if the user only wants left/right light. */
+internal fun sampleAmbientPicture(pixels: IntArray, width: Int, height: Int): Pair<IntArray, Int> {
+    val inset = encodedBarRows(pixels, width, height)
+    // PixelCopy fills this reusable array on every sample, with a single outstanding request.
+    if (inset > 0) pixels.copyInto(pixels, 0, inset * width, (height - inset) * width)
+    return ambientEdgeColors(pixels, width, height - inset * 2) to inset
+}
 
 internal fun ambientEdgeColors(pixels: IntArray, width: Int, height: Int): IntArray {
     val colors = IntArray(AmbientEdge.entries.size * AMBIENT_EDGE_SEGMENTS)
@@ -191,11 +269,12 @@ internal fun ambientEdgeColors(pixels: IntArray, width: Int, height: Int): IntAr
 @OptIn(UnstableApi::class)
 internal class TvAmbientPlayerView(context: Context) : PlayerView(context) {
     private var ambient: TvAmbientLight? = null
+    private var assSubtitles: TvAssSubtitleOverlay? = null
     private var shiftedSubtitles: TvSrtSubtitleOverlay? = null
 
     fun installSubtitleTiming(playback: Player, ass: AssHandler, timing: TvSubtitleOffset) {
         val subtitles = subtitleView ?: return
-        subtitles.addView(TvAssSubtitleOverlay(context, playback, ass, timing))
+        assSubtitles = TvAssSubtitleOverlay(context, playback, ass, timing).also { subtitles.addView(it) }
         val host = subtitles.parent as? FrameLayout ?: return
         shiftedSubtitles = TvSrtSubtitleOverlay(subtitles, playback, timing).also {
             host.addView(it, host.indexOfChild(subtitles) + 1,
@@ -203,24 +282,45 @@ internal class TvAmbientPlayerView(context: Context) : PlayerView(context) {
         }
     }
 
+    /** Leave ExoPlayer selection, server stream and subtitle preferences untouched during comparison. */
+    fun suppressSubtitleRendering(suppress: Boolean) {
+        assSubtitles?.suppressed = suppress
+        shiftedSubtitles?.suppressed = suppress
+        subtitleView?.visibility = if (suppress) INVISIBLE else VISIBLE
+    }
+
     fun applyShiftedSubtitleStyle(settings: SubtitleSettings?) {
         shiftedSubtitles?.applyStyle(settings)
     }
 
-    fun setAmbient(intensity: Double?, spread: Double?, work: TvAmbientWork = TvAmbientWork.NORMAL) {
+    fun setAmbient(intensity: Double?, spread: Double?, work: TvAmbientWork = TvAmbientWork.NORMAL,
+        topBottom: Boolean = true) {
         if (work == TvAmbientWork.SUSPENDED || intensity == null || spread == null || intensity <= 0 || spread <= 0) {
-            ambient?.let(::removeView)
+            ambient?.let {
+                (it.encodedLayer.parent as? FrameLayout)?.removeView(it.encodedLayer)
+                removeView(it)
+            }
             ambient = null
             return
         }
         val source = videoSurfaceView as? SurfaceView ?: return
         val playback = player ?: return
         val effect = ambient ?: TvAmbientLight(this, source, playback).also {
+            // Layout gutters are outside the content frame. Encoded bars are inside the surface,
+            // so their sibling must be above SurfaceView and below the shutter, captions and controls.
             addView(it, 0, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
+            val frame = source.parent as? FrameLayout
+            if (frame != null) {
+                val subtitleIndex = listOfNotNull(subtitleView, shiftedSubtitles).map(frame::indexOfChild)
+                    .filter { index -> index >= 0 }.minOrNull() ?: -1
+                encodedLayerIndex(frame.indexOfChild(source), subtitleIndex)?.let { index ->
+                    frame.addView(it.encodedLayer, index, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
+                }
+            }
             ambient = it
         }
         effect.setAppearance(intensity.toFloat().coerceIn(0f, 1f), spread.toFloat().coerceIn(0f, 1f),
-            work == TvAmbientWork.REDUCED)
+            work == TvAmbientWork.REDUCED, topBottom)
     }
 }
 
@@ -236,7 +336,11 @@ private class TvAmbientLight(
     private val barBounds = RectF()
     private val sourceBounds = Rect()
     private val sample = Bitmap.createBitmap(SAMPLE_WIDTH, SAMPLE_HEIGHT, Bitmap.Config.ARGB_8888)
+    private val smallSample = Bitmap.createBitmap(REDUCED_WIDTH, REDUCED_HEIGHT, Bitmap.Config.ARGB_8888)
     private val pixels = IntArray(SAMPLE_WIDTH * SAMPLE_HEIGHT)
+    private val smallPixels = IntArray(REDUCED_WIDTH * REDUCED_HEIGHT)
+    private val bars = EncodedBarTracker()
+    private var topBottom = true
     private val palette = TvAmbientPalette()
     private var brightness = 0f
     private var spread = 0f
@@ -248,20 +352,41 @@ private class TvAmbientLight(
     private val scheduledCopy = Runnable(::capture)
     private val layoutChange = OnLayoutChangeListener { _, _, _, _, _, _, _, _, _ ->
         scheduleCapture()
+        refreshLayers()
+    }
+
+    val encodedLayer: View = object : View(host.context) {
+        init {
+            importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
+            isFocusable = false
+            isClickable = false
+        }
+
+        override fun onDraw(canvas: Canvas) = drawLight(canvas, encoded = true)
+    }
+
+    private fun refreshLayers() {
         invalidate()
+        encodedLayer.invalidate()
     }
 
     init {
         importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
     }
 
-    fun setAppearance(intensity: Float, reach: Float, reduced: Boolean) {
-        if (brightness == intensity && spread == reach && captureClock.reduced == reduced) return
+    fun setAppearance(intensity: Float, reach: Float, reduced: Boolean, horizontal: Boolean) {
+        if (brightness == intensity && spread == reach && captureClock.reduced == reduced && topBottom == horizontal) return
+        if (captureClock.reduced != reduced || topBottom != horizontal) {
+            scene++
+            if (captureClock.reduced != reduced) bars.reset()
+            captureClock.invalidatePosition()
+        }
+        topBottom = horizontal
         captureClock.reduced = reduced
         brightness = intensity
         spread = reach
         scheduleCapture()
-        invalidate()
+        refreshLayers()
     }
 
     override fun onAttachedToWindow() {
@@ -301,6 +426,8 @@ private class TvAmbientLight(
         scene++
         captureClock.invalidatePosition()
         palette.freeze()
+        bars.reset()
+        refreshLayers()
         scheduleCapture()
     }
 
@@ -308,9 +435,10 @@ private class TvAmbientLight(
         scene++
         captureClock.invalidatePosition()
         palette.clear()
+        bars.reset()
         unavailable = false
         waitingForFrame = true
-        invalidate()
+        refreshLayers()
         scheduleCapture()
     }
 
@@ -331,12 +459,13 @@ private class TvAmbientLight(
     private fun shouldCapture(): Boolean =
         isAttachedToWindow && isShown && windowVisibility == VISIBLE && !copying && !unavailable &&
             !waitingForFrame && brightness > 0 && spread > 0 && player.isPlaying && source.holder.surface.isValid &&
-            hasAmbientGutter(width, height, videoBounds())
+            ambientCaptureNeeded(width, height, videoBounds(), topBottom)
 
     private fun scheduleCapture() {
         removeCallbacks(scheduledCopy)
         if (shouldCapture()) {
-            postDelayed(scheduledCopy, captureClock.delayMs(SystemClock.uptimeMillis()))
+            val probeDelay = bars.probeDelay(hasAmbientGutter(width, height, videoBounds()))
+            postDelayed(scheduledCopy, maxOf(probeDelay, captureClock.delayMs(SystemClock.uptimeMillis())))
         }
     }
 
@@ -349,42 +478,72 @@ private class TvAmbientLight(
         copying = true
         val capturedScene = scene
         val surface = source.holder.surface
+        val bitmap = if (captureClock.reduced) smallSample else sample
+        val buffer = if (captureClock.reduced) smallPixels else pixels
         CoroutineScope(Dispatchers.Main.immediate).launch {
             // Android 11 may block inside PixelCopy before its callback is queued.
-            val (status, colors) = withContext(Dispatchers.IO) {
-                val status = copyFrame(surface)
-                val colors = if (status == PixelCopy.SUCCESS) {
-                    sample.getPixels(pixels, 0, SAMPLE_WIDTH, 0, 0, SAMPLE_WIDTH, SAMPLE_HEIGHT)
-                    ambientEdgeColors(pixels, SAMPLE_WIDTH, SAMPLE_HEIGHT)
-                } else null
-                status to colors
+            val (status, colors, rows) = withContext(Dispatchers.IO) {
+                val status = copyFrame(surface, bitmap)
+                val w = bitmap.width
+                val h = bitmap.height
+                if (status == PixelCopy.SUCCESS) {
+                    bitmap.getPixels(buffer, 0, w, 0, 0, w, h)
+                    val (colors, inset) = sampleAmbientPicture(buffer, w, h)
+                    Triple(status, colors, inset)
+                } else Triple(status, null, 0)
             }
             copying = false
             if (capturedScene == scene && shouldCapture()) {
                 if (status == PixelCopy.ERROR_SOURCE_INVALID || status == PixelCopy.ERROR_DESTINATION_INVALID) {
                     unavailable = true
                     palette.clear()
-                    invalidate()
-                } else if (colors != null && palette.setTarget(colors, SystemClock.uptimeMillis())) {
-                    invalidate()
+                    refreshLayers()
+                } else if (colors != null) {
+                    val previous = bars.fraction
+                    bars.observe(rows, bitmap.height)
+                    if (bars.fraction > 0f || hasAmbientGutter(width, height, videoBounds())) {
+                        if (palette.setTarget(colors, SystemClock.uptimeMillis(), captureClock.interval) ||
+                            previous != bars.fraction) refreshLayers()
+                    } else {
+                        palette.clear()
+                        if (previous > 0f) refreshLayers()
+                    }
                 }
             }
             scheduleCapture()
         }
     }
 
-    private suspend fun copyFrame(surface: Surface): Int = suspendCoroutine { result ->
+    private suspend fun copyFrame(surface: Surface, target: Bitmap): Int = suspendCoroutine { result ->
         try {
-            PixelCopy.request(surface, sample, result::resume, main)
+            PixelCopy.request(surface, target, result::resume, main)
         } catch (_: RuntimeException) {
             result.resume(PixelCopy.ERROR_SOURCE_INVALID)
         }
     }
 
-    override fun onDraw(canvas: Canvas) {
-        val video = videoBounds()
-        if (!hasAmbientGutter(width, height, video)) return
-        val colors = palette.frame(SystemClock.uptimeMillis()) ?: return
+    override fun onDraw(canvas: Canvas) = drawLight(canvas, encoded = false)
+
+    private fun drawLight(canvas: Canvas, encoded: Boolean) {
+        if (encoded && (!topBottom || bars.fraction <= 0f)) return
+        val raw = videoBounds()
+        val geometry = ambientGeometry(raw, bars.fraction, topBottom)
+        val video = geometry.picture
+        if (!hasAmbientGutter(width, height, video) || (encoded && !geometry.paintEncoded)) return
+        val colors = palette.frame(drawingTime) ?: return
+
+        // Both layers use the same player coordinates, but their clips are disjoint.
+        val saved = canvas.save()
+        if (encoded) {
+            canvas.translate(-raw.left.toFloat(), -raw.top.toFloat())
+            canvas.clipRect(raw.left, raw.top, raw.right, raw.bottom)
+        } else if (geometry.paintEncoded) {
+            if (Build.VERSION.SDK_INT >= 26) canvas.clipOutRect(raw.left, raw.top, raw.right, raw.bottom)
+            else {
+                @Suppress("DEPRECATION")
+                canvas.clipRect(sourceBounds, Region.Op.DIFFERENCE)
+            }
+        }
 
         val left = video.left.coerceIn(0, width).toFloat()
         val right = video.right.coerceIn(0, width).toFloat()
@@ -400,10 +559,17 @@ private class TvAmbientLight(
             }
             canvas.drawBitmap(strips[edge.ordinal].bitmapFor(colors), null, barBounds, paint)
         }
-        bar(AmbientEdge.TOP, 0f, top, 0f, top * (1f - spread))
-        bar(AmbientEdge.BOTTOM, 0f, bottom, 0f, bottom + (height - bottom) * spread)
-        bar(AmbientEdge.LEFT, left, 0f, left * (1f - spread), 0f)
-        bar(AmbientEdge.RIGHT, right, 0f, right + (width - right) * spread, 0f)
-        if (palette.isFading) postInvalidateOnAnimation()
+        if (geometry.paintHorizontal) {
+            bar(AmbientEdge.TOP, 0f, top, 0f, top * (1f - spread))
+            bar(AmbientEdge.BOTTOM, 0f, bottom, 0f, bottom + (height - bottom) * spread)
+        }
+        if (!encoded) {
+            bar(AmbientEdge.LEFT, left, 0f, left * (1f - spread), 0f)
+            bar(AmbientEdge.RIGHT, right, 0f, right + (width - right) * spread, 0f)
+        }
+        canvas.restoreToCount(saved)
+        if (palette.isFading) {
+            if (encoded) encodedLayer.postInvalidateOnAnimation() else postInvalidateOnAnimation()
+        }
     }
 }

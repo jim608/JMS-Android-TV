@@ -1,0 +1,32 @@
+<resources>
+    <string name="jms_sync_pair_invalid">請選擇兩句相隔至少 30 秒的對應台詞。</string>
+    <string name="jms_sync_pair_done">這部影片已啟用雙點校時。</string>
+    <string name="jms_sync_second">設定第二點</string>
+    <string name="jms_tv_bars">上下環境光</string>
+    <string name="jms_tv_profile">記住這台裝置的播放表現</string>
+    <string name="jms_tv_profile_hint">持續掉幀時，下次播放同類影片會先降低環境光取樣頻率 15 秒。關閉後清除學習紀錄。</string>
+    <string name="jms_tv_warm">已依這台裝置的播放紀錄降低起始取樣頻率。</string>
+    <string name="jms_tv_state_on">開</string>
+    <string name="jms_tv_state_off">關</string>
+    <string name="jms_tv_compare">比較最近 8 秒</string>
+    <string name="jms_tv_compare_hint">以同一片段比較掉幀與緩衝。請以原速直接播放至少 8 秒，關閉視窗即可取消。</string>
+    <string name="jms_tv_failed">目前無法使用，請在直接播放時重試。</string>
+    <string name="jms_tv_baseline">目前設定</string>
+    <string name="jms_tv_dark">關閉環境光</string>
+    <string name="jms_tv_no_text">停用字幕繪製</string>
+    <string name="jms_tv_measuring">正在測量「%1$s」…</string>
+    <string name="jms_tv_result">%1$s · 掉 %2$d 幀 · 緩衝 %3$d 毫秒</string>
+    <string name="jms_tv_compare_suggest">「%1$s」掉幀較少。已恢復原設定。</string>
+    <string name="jms_tv_inconclusive">結果無明顯改善。已恢復原設定。</string>
+    <string name="jms_tv_scenes">時間書籤</string>
+    <string name="jms_tv_note">備註（選填）</string>
+    <string name="jms_tv_save_scene">儲存 %1$s</string>
+    <string name="jms_tv_delete_scene">刪除</string>
+    <string name="jms_tv_scene_failed">無法更新書籤，請再試一次。</string>
+    <string name="jms_tv_empty_scenes">這部影片還沒有書籤。</string>
+    <string name="jms_tv_loading_scenes">讀取書籤中…</string>
+    <string name="jms_tv_scene_remove">要刪除 %1$s 的書籤嗎？</string>
+    <string name="jms_tv_tools_cancel">取消</string>
+    <string name="jms_tv_sw_hint">軟體解碼可能跟不上。建議降低解析度，或選擇裝置可硬體解碼的版本。</string>
+    <string name="jms_tv_glow_failed">未能儲存上下環境光設定。</string>
+</resources>

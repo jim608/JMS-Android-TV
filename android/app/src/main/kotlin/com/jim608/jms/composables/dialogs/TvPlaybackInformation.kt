@@ -38,6 +38,7 @@ import com.jim608.jms.player.LocalTvPlaybackOutput
 import com.jim608.jms.player.tvVideoBitrateLabel
 import com.jim608.jms.player.tvVideoFormatLabel
 import com.jim608.jms.player.tvVideoPeakBitrate
+import com.jim608.jms.player.softwareVideoHint
 
 @OptIn(UnstableApi::class)
 @Composable
@@ -45,7 +46,7 @@ internal fun TvPlaybackInformation(player: ExoPlayer, onDismiss: () -> Unit) {
     val output = LocalTvPlaybackOutput.current
     val performance = LocalTvPerformance.current
     val settings by PlayerSettingsObject.settings.collectAsState()
-    val ambient = settings?.ambientIntensity != null && settings?.ambientSpread != null
+    val ambient = (settings?.ambientIntensity ?: 0.0) > 0 && (settings?.ambientSpread ?: 0.0) > 0
     val playback by VideoPlayerObject.implementation.playbackData.collectAsState()
     var bufferedMs by remember(player) { mutableLongStateOf(player.totalBufferedDuration) }
     var dropped by remember(player) { mutableStateOf<Int?>(null) }
@@ -103,6 +104,9 @@ internal fun TvPlaybackInformation(player: ExoPlayer, onDismiss: () -> Unit) {
                 }
                 Text(hint, style = MaterialTheme.typography.bodyMedium)
                 if (performance.ass) Text(stringResource(R.string.jms_performance_ass))
+                if (softwareVideoHint(output?.decoderName, performance.hint)) {
+                    Text(stringResource(R.string.jms_tv_sw_hint))
+                }
                 if (ambient) {
                     when {
                         settings?.performancePriority == true -> Text(stringResource(R.string.jms_performance_priority))
@@ -111,6 +115,8 @@ internal fun TvPlaybackInformation(player: ExoPlayer, onDismiss: () -> Unit) {
                         performance.hint == TvPlaybackHint.DROPS -> Text(stringResource(R.string.jms_performance_compare))
                     }
                 }
+                TvPlaybackToolsPanel(player, ambient && settings?.performancePriority != true &&
+                    performance.work != TvAmbientWork.SUSPENDED, onDismiss)
                 PlaybackValue(stringResource(R.string.jms_tv_output_method), method)
                 PlaybackValue(stringResource(R.string.jms_tv_output_source), source)
                 PlaybackValue(stringResource(R.string.jms_tv_output_source_bitrate), sourceBitrate)

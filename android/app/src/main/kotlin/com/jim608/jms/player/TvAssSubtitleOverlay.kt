@@ -59,7 +59,7 @@ internal class TvAssSubtitleOverlay(
         ass.renderCallback = onRenderChanged
         player.addListener(this)
         watchOffset = CoroutineScope(Dispatchers.Main.immediate).launch {
-            timing.state.map { it.assOffsetMs }.distinctUntilChanged().collect {
+            timing.state.map { it.assOffsetMs to it.curve }.distinctUntilChanged().collect {
                 resetFrame()
                 scheduleFrame()
             }
@@ -109,9 +109,17 @@ internal class TvAssSubtitleOverlay(
         }
     }
 
+    var suppressed = false
+        set(value) {
+            if (field == value) return
+            field = value
+            resetFrame()
+            scheduleFrame()
+        }
+
     private fun scheduleFrame(delayMillis: Long = 0L) {
         main.removeCallbacks(update)
-        if (isAttachedToWindow && selected != null && player.playbackState == Player.STATE_READY) {
+        if (!suppressed && isAttachedToWindow && selected != null && player.playbackState == Player.STATE_READY) {
             main.postDelayed(update, delayMillis)
         }
     }
@@ -136,7 +144,9 @@ internal class TvAssSubtitleOverlay(
         } else {
             ass.computeRenderSize(width, height)
         }
-        val positionMillis = adjustedSubtitleTime(player.currentPosition, timing.state.value.assOffsetMs)
+        val mediaTime = player.currentPosition
+        val state = timing.state.value
+        val positionMillis = adjustedSubtitleTime(mediaTime, if (state.selection?.srtUri == null) state.delayAt(mediaTime) else 0L)
         if (positionMillis < 0L) {
             if (frame != null) resetFrame()
             if (player.isPlaying) scheduleFrame(ASS_FRAME_INTERVAL_MS)

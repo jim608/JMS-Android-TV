@@ -118,6 +118,7 @@ internal fun CustomButton(
             .background(currentBackgroundColor, shape = shape)
             .onFocusChanged {
                 isFocused = it.isFocused
+                if (!it.isFocused) isClickAnimationActive = false
                 onFocused?.invoke(it.isFocused)
             }
             .clickable(

@@ -31,6 +31,7 @@ import 'package:jms/util/router_extension.dart';
 import 'package:jms/util/widget_extensions.dart';
 import 'package:jms/widgets/shared/item_actions.dart';
 import 'package:jms/widgets/shared/modal_bottom_sheet.dart';
+import 'package:jms/widgets/shared/playback_plan_button.dart';
 import 'package:jms/widgets/shared/selectable_icon_button.dart';
 import 'package:jms/widgets/shared/syncplay_item_button.dart';
 
@@ -140,6 +141,7 @@ class _ItemDetailScreenState extends ConsumerState<MovieDetailScreen> {
                       crossAxisAlignment: WrapCrossAlignment.center,
                       children: [
                         SyncPlayItemButton(item: details, showLabel: tv),
+                        PlaybackPlanButton(item: details),
                         SelectableIconButton(
                           onPressed: () async {
                             await ref.read(userProvider.notifier).setAsFavorite(

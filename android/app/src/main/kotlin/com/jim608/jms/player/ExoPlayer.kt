@@ -159,6 +159,8 @@ internal fun ExoPlayer(
 
     val diagnostics = rememberPlaybackDiagnostics(exoPlayer)
     val pressure = remember(exoPlayer, isTvDevice) { if (isTvDevice) TvPlaybackPerformance() else null }
+    val tools = remember(exoPlayer, isTvDevice) { if (isTvDevice) TvPlaybackTools(context, exoPlayer) else null }
+    val ambientTopBottom by RemoteTrackChannel.topBottom.collectAsState()
     var performance by remember(exoPlayer) { mutableStateOf(TvPerformanceSample()) }
 
     fun updatePlaybackState() {
@@ -175,7 +177,12 @@ internal fun ExoPlayer(
             )
         )
         diagnostics?.tick(exoPlayer)
-        if (pressure != null) performance = pressure.tick(exoPlayer)
+        if (pressure != null && tools?.pass == null) {
+            performance = pressure.tick(exoPlayer)
+            val settings = PlayerSettingsObject.settings.value
+            tools?.observe(performance, settings?.performancePriority != true &&
+                (settings?.ambientIntensity ?: 0.0) > 0 && (settings?.ambientSpread ?: 0.0) > 0)
+        }
     }
 
     LaunchedEffect(exoPlayer) {
@@ -237,7 +244,10 @@ internal fun ExoPlayer(
 
             override fun onEvents(player: Player, events: Player.Events) {
                 super.onEvents(player, events)
-                if (events.contains(Player.EVENT_MEDIA_ITEM_TRANSITION)) pressure?.reset()
+                if (events.contains(Player.EVENT_MEDIA_ITEM_TRANSITION)) {
+                    pressure?.reset()
+                    tools?.reset()
+                }
                 if (events.contains(Player.EVENT_POSITION_DISCONTINUITY)) pressure?.interrupt()
                 if (events.containsAny(
                         Player.EVENT_PLAYBACK_STATE_CHANGED,
@@ -333,8 +343,12 @@ internal fun ExoPlayer(
             update = { view ->
                 if (view.resizeMode != videoFit) view.resizeMode = videoFit
                 val ambient = ambientAppearance.value
-                val work = if (playerSettings?.performancePriority == true) TvAmbientWork.SUSPENDED else performance.work
-                (view as? TvAmbientPlayerView)?.setAmbient(ambient?.first, ambient?.second, work)
+                if (view is TvAmbientPlayerView) {
+                    val work = adaptedAmbient(performance.work, tools?.warmStart == true,
+                        playerSettings?.performancePriority == true, tools?.pass)
+                    view.setAmbient(ambient?.first, ambient?.second, work, ambientTopBottom)
+                    view.suppressSubtitleRendering(tools?.pass == TvPass.WITHOUT_CAPTIONS)
+                }
                 nativeSubtitleSettings?.let { subtitleSettings ->
                     view.subtitleView?.applyJmsSubtitleStyle(subtitleSettings)
                     (view as? TvAmbientPlayerView)?.applyShiftedSubtitleStyle(subtitleSettings)
@@ -346,6 +360,7 @@ internal fun ExoPlayer(
                 LocalPlayer provides exoPlayer,
                 LocalTvPlaybackOutput provides tvPlaybackOutput,
                 LocalTvPerformance provides performance,
+                LocalTvTools provides tools,
                 LocalTvSubtitleOffset provides tvSubtitleOffset,
             ) {
                 controls(exoPlayer)

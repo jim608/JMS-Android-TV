@@ -1,5 +1,7 @@
 import 'package:flutter/services.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
+import 'package:jms/providers/settings/ambient_edges_provider.dart';
 import 'package:jms/models/playback/playback_model.dart';
 
 /// TV playback is owned by Media3. A setter returning the requested index is
@@ -16,6 +18,7 @@ class NativeRemoteTracks {
     if (!supported) return;
     try {
       await channel.invokeMethod<void>('bind', {
+        'ambientTopBottom': AmbientTopBottom.read(await SharedPreferences.getInstance()),
         'playbackId': model.currentPlaylistItemId,
         'itemId': model.item.id,
       });

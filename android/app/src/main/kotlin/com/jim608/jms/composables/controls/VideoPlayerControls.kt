@@ -43,6 +43,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.scale
+import androidx.compose.foundation.focusGroup
+import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
@@ -137,6 +139,8 @@ fun CustomVideoControls(
 
     val bottomControlFocusRequester = remember { FocusRequester() }
     val timeline = remember { FocusRequester() }
+    val hudFocus = remember { FocusRequester() }
+    var returningFromDialog by remember { mutableStateOf(false) }
 
     fun hideControls() {
         showControls = false
@@ -167,6 +171,19 @@ fun CustomVideoControls(
         lastInteraction.longValue = System.currentTimeMillis()
     }
 
+    LaunchedEffect(dialogOpen, modernTvHud) {
+        if (!modernTvHud) return@LaunchedEffect
+        if (dialogOpen) {
+            returningFromDialog = true
+            hudFocus.saveFocusedChild()
+        } else if (returningFromDialog) {
+            returningFromDialog = false
+            updateLastInteraction()
+            androidx.compose.runtime.withFrameNanos { }
+            if (!hudFocus.restoreFocusedChild()) bottomControlFocusRequester.requestFocus()
+        }
+    }
+
     val forwardSpeed by PlayerSettingsObject.forwardSpeed.collectAsState(30.seconds)
     val backwardSpeed by PlayerSettingsObject.backwardSpeed.collectAsState(15.seconds)
 
@@ -190,6 +207,32 @@ fun CustomVideoControls(
     Box(
         modifier = Modifier
             .fillMaxSize()
+            .focusRequester(hudFocus)
+            .focusGroup()
+            .onPreviewKeyEvent { event ->
+                val key = event.nativeKeyEvent
+                if (!modernTvHud || dialogOpen || key.action != android.view.KeyEvent.ACTION_DOWN)
+                    return@onPreviewKeyEvent false
+                when (key.keyCode) {
+                    android.view.KeyEvent.KEYCODE_INFO, android.view.KeyEvent.KEYCODE_MENU -> {
+                        if (key.repeatCount == 0) {
+                            updateLastInteraction()
+                            showPlaybackInformation = true
+                        }
+                        true
+                    }
+                    android.view.KeyEvent.KEYCODE_CAPTIONS -> {
+                        if (VideoPlayerObject.implementation.playbackData.value?.subtitleTracks.isNullOrEmpty())
+                            return@onPreviewKeyEvent false
+                        if (key.repeatCount == 0) {
+                            updateLastInteraction()
+                            showSubDialog.value = true
+                        }
+                        true
+                    }
+                    else -> false
+                }
+            }
             .focusable(enabled = false)
             .onFocusChanged { focusState ->
                 if (focusState.isFocused) {
