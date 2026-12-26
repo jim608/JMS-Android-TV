@@ -4,12 +4,18 @@ import 'dart:developer' as developer;
 import 'dart:ui' as ui;
 
 import 'package:material_ui/material_ui.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/scheduler.dart';
-import 'package:jms/util/ambient_interval.dart';
+import 'package:jms/services/playback_performance.dart';
 import 'package:jms/widgets/shared/ambient_geometry.dart';
+import 'package:jms/widgets/shared/ambient_matte.dart';
 
 enum AmbientComposition { direct, previous, legacy }
+
+bool _hasAmbientSpace(Rect video, Size viewport, bool topBottom) =>
+    video.left > 0 || video.right < viewport.width ||
+    (topBottom && (video.top > 0 || video.bottom < viewport.height));
 
 class AmbientBlurDiagnostics {
   @visibleForTesting
@@ -133,15 +139,13 @@ class AmbientBlur extends StatefulWidget {
   final Widget child;
   final double sigmaX;
   final double sigmaY;
-  final Duration duration;
+  final AmbientWork work;
   final double downscaleFactor;
-  final double maxCaptureDimension;
   final double opacity;
   final double spread;
   final Color vignetteColor;
   final bool enabled;
   final bool playing;
-  final bool synchronizeToPlayback;
   final bool topBottom;
   final Object? frameSource;
   final Future<ui.Image?> Function(double maxDimension)? captureFrame;
@@ -157,32 +161,28 @@ class AmbientBlur extends StatefulWidget {
     required this.child,
     this.sigmaX = 64.0,
     this.sigmaY = 64.0,
-    this.duration = ambientDefaultInterval,
+    this.work = AmbientWork.normal,
     this.downscaleFactor = 4.0,
-    this.maxCaptureDimension = 192.0,
     this.opacity = 0.80,
     this.spread = 0.90,
     this.vignetteColor = Colors.black,
     this.vignetteCornerRadius = 64.0,
     this.vignetteFeather = 128,
     this.vignetteMargin = 0,
-    this.enabled = true,
+    bool enabled = true,
     this.playing = true,
-    this.synchronizeToPlayback = false,
     this.topBottom = true,
     this.frameSource,
     this.captureFrame,
     this.composition = AmbientComposition.direct,
     this.diagnostics,
-  })  : assert(downscaleFactor > 0),
-        assert(maxCaptureDimension > 0),
+  })  : enabled = enabled && work != AmbientWork.suspended,
+        assert(downscaleFactor > 0),
         assert(opacity >= 0 && opacity <= 1),
         assert(spread >= 0 && spread <= 1);
 
   @override
   State<AmbientBlur> createState() => _AmbientBlurState();
-
-  Duration get effectiveDuration => ambientIntervalDuration(duration.inMilliseconds / 1000);
 }
 
 class _AmbientBlurState extends State<AmbientBlur>
@@ -195,37 +195,29 @@ class _AmbientBlurState extends State<AmbientBlur>
   ui.Image? _currentImage;
   bool _isCapturing = false;
   Duration? _lastSynchronizedCapture;
-  bool _captureQueued = false;
+  bool _waitingForSpace = false;
+  Timer? _spaceCheck;
 
   bool _active = true;
   int _generation = 0;
   Rect? _videoRect;
   Size? _viewport;
+  AmbientMatte? _matte;
+  Duration? _lastMatteProbe;
+  bool _blankSample = false;
   bool get _running => mounted && _active && widget.enabled && widget.playing;
 
   void _onPresentationFrame(Duration elapsed) {
-    if (!_running || !widget.synchronizeToPlayback || _isCapturing || _captureQueued) return;
-    if (_lastSynchronizedCapture != null && elapsed - _lastSynchronizedCapture! < widget.effectiveDuration) return;
-    _queueCapture(presentationTime: elapsed);
-  }
-
-  void _queueCapture({Duration? presentationTime}) {
-    if (!_running || _isCapturing || _captureQueued) return;
-    _captureQueued = true;
+    if (!_running || _isCapturing) return;
+    final last = _lastSynchronizedCapture;
+    if (last != null && elapsed - last < widget.work.sampleInterval) return;
     final generation = _generation;
-    final source = widget.frameSource;
-    // Sample after this presentation frame; no persistent callback is retained.
+    // Wait for the video to paint. A source change during build invalidates this tick.
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (generation != _generation || !identical(source, widget.frameSource)) return;
-      _captureQueued = false;
-      if (!_running) return;
-      if (widget.synchronizeToPlayback) {
-        if (presentationTime == null) return;
-        _lastSynchronizedCapture = presentationTime;
-      }
+      if (!_running || generation != _generation) return;
+      _lastSynchronizedCapture = elapsed;
       _captureAndBlur();
     });
-    WidgetsBinding.instance.scheduleFrame();
   }
 
   void _disposeImage(ui.Image? image) {
@@ -235,6 +227,13 @@ class _AmbientBlurState extends State<AmbientBlur>
   }
 
   void _releaseFrames() {
+    _matte = null;
+    _lastMatteProbe = null;
+    _releaseImages();
+  }
+
+  void _releaseImages() {
+    _blankSample = false;
     final images = {_oldImage, _currentImage}.nonNulls.toList();
     _oldImage = null;
     _currentImage = null;
@@ -247,21 +246,34 @@ class _AmbientBlurState extends State<AmbientBlur>
     });
   }
 
+  void _startSampling() {
+    _spaceCheck?.cancel();
+    _spaceCheck = null;
+    if (!_running || _presentationTicker.isActive) return;
+    _lastSynchronizedCapture = null;
+    _presentationTicker.start();
+  }
+
+  /// No pixels are visible, so there is nothing to animate. The picture can
+  /// still change its encoded bars mid-stream without a layout notification.
+  void _waitForSpace() {
+    _blendController.stop();
+    _presentationTicker.stop();
+    _spaceCheck?.cancel();
+    _spaceCheck = null;
+    if (widget.opacity == 0 || widget.spread == 0) return;
+    _spaceCheck = Timer(const Duration(milliseconds: 500), _startSampling);
+  }
+
   void _updateActivity({bool release = false}) {
     _generation++;
-    _captureQueued = false;
-    _lastSynchronizedCapture = null;
+    _waitingForSpace = false;
+    _lastMatteProbe = null;
     widget.diagnostics?.running = _running;
     _blendController.stop();
     _presentationTicker.stop();
     if (release) _releaseFrames();
-    if (_running) {
-      if (widget.synchronizeToPlayback) {
-        _presentationTicker.start();
-      } else {
-        _queueCapture();
-      }
-    }
+    _startSampling();
   }
 
   @override
@@ -272,15 +284,9 @@ class _AmbientBlurState extends State<AmbientBlur>
         WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed;
     _blendController = AnimationController(
       vsync: this,
-      duration: widget.effectiveDuration,
+      duration: widget.work.sampleInterval,
     );
     _presentationTicker = createTicker(_onPresentationFrame);
-
-    _blendController.addStatusListener((status) {
-      if (status == AnimationStatus.completed) {
-        if (!widget.synchronizeToPlayback) _queueCapture();
-      }
-    });
 
     _updateActivity();
   }
@@ -299,7 +305,6 @@ class _AmbientBlurState extends State<AmbientBlur>
     if (oldWidget.enabled != widget.enabled ||
         oldWidget.playing != widget.playing ||
         oldWidget.composition != widget.composition ||
-        oldWidget.synchronizeToPlayback != widget.synchronizeToPlayback ||
         !identical(oldWidget.frameSource, widget.frameSource) ||
         captureModeChanged) {
       _updateActivity(
@@ -308,10 +313,10 @@ class _AmbientBlurState extends State<AmbientBlur>
               !identical(oldWidget.frameSource, widget.frameSource) ||
               captureModeChanged);
     }
-    if (oldWidget.effectiveDuration != widget.effectiveDuration) {
-      _blendController.duration = widget.effectiveDuration;
+    if (oldWidget.work != widget.work) {
+      _blendController.duration = widget.work.sampleInterval;
       if (_blendController.isAnimating) {
-        _blendController.forward(from: 0.0);
+        _blendController.forward();
       }
     }
   }
@@ -320,6 +325,7 @@ class _AmbientBlurState extends State<AmbientBlur>
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     _generation++;
+    _spaceCheck?.cancel();
     _presentationTicker.dispose();
     _blendController.dispose();
     for (final image in {_oldImage, _currentImage}.nonNulls) {
@@ -359,7 +365,8 @@ class _AmbientBlurState extends State<AmbientBlur>
 
       final pixelRatio = MediaQuery.of(context).devicePixelRatio;
       if (boundary.size.isEmpty) return;
-      final visibleVideo = ambientVideoRect(boundary);
+      final geometry = ambientVideoGeometry(boundary);
+      final visibleVideo = geometry?.texture;
       if (externalCapture != null && visibleVideo == null) {
         if (_currentImage != null || _oldImage != null) {
           setState(_releaseFrames);
@@ -368,29 +375,64 @@ class _AmbientBlurState extends State<AmbientBlur>
       }
       final videoRect = visibleVideo ?? Offset.zero & boundary.size;
       final viewport = boundary.size;
+      final sameGeometry = visibleVideo == _videoRect && viewport == _viewport;
+      final fittedPicture = geometry?.picture;
+      var matte = fittedPicture != null
+          ? AmbientMatte.visible(videoRect, fittedPicture)
+          : sameGeometry ? _matte : null;
+      final now = SchedulerBinding.instance.currentSystemFrameTimeStamp;
+      final lastProbe = _lastMatteProbe;
+      // Android may receive a 16:9 texture containing a wider movie. Even a
+      // full texture needs a periodic thumbnail check for new encoded bars.
+      final androidTexture = !kIsWeb &&
+          defaultTargetPlatform == TargetPlatform.android &&
+          externalCapture == null &&
+          visibleVideo != null &&
+          widget.composition == AmbientComposition.direct;
+      final probe = androidTexture &&
+          fittedPicture == null &&
+          (lastProbe == null ||
+              now - lastProbe >= const Duration(milliseconds: 500));
+      final canSkip = widget.composition == AmbientComposition.direct &&
+          diagnostics?.enabled != true && visibleVideo != null;
+      bool skipHiddenFrame() {
+        final picture = matte?.content(videoRect) ?? videoRect;
+        if (diagnostics != null) {
+          diagnostics.videoRect = picture;
+          diagnostics.viewport = viewport;
+          diagnostics.backgroundFraction = visibleVideo == null
+              ? -1
+              : 1 - picture.width * picture.height / (viewport.width * viewport.height);
+        }
+        if (!canSkip || (widget.opacity != 0 && widget.spread != 0 &&
+            _hasAmbientSpace(picture, viewport, widget.topBottom))) {
+          return false;
+        }
+        // Retain the probed geometry for a quick edge toggle, never old light.
+        _waitingForSpace = true;
+        _videoRect = visibleVideo;
+        _viewport = viewport;
+        _matte = matte;
+        if (_currentImage != null || _oldImage != null) setState(_releaseImages);
+        return true;
+      }
+
       if (diagnostics != null) {
         diagnostics.source = externalCapture != null
             ? 'web video frame'
             : visibleVideo == null
                 ? 'boundary (texture not identified)'
                 : 'visible video texture';
-        diagnostics.videoRect = videoRect;
-        diagnostics.viewport = viewport;
-        diagnostics.backgroundFraction = visibleVideo == null
-            ? -1
-            : 1 -
-                videoRect.width *
-                    videoRect.height /
-                    (viewport.width * viewport.height);
       }
+      if ((!probe || widget.opacity == 0 || widget.spread == 0) && skipHiddenFrame()) return;
       var renderScale = math.min(
         pixelRatio / widget.downscaleFactor,
-        widget.maxCaptureDimension / boundary.size.longestSide,
+        widget.work.captureDimension / boundary.size.longestSide,
       );
 
       unblurredImage = externalCapture == null
           ? await boundary.toImage(pixelRatio: renderScale)
-          : await externalCapture(widget.maxCaptureDimension);
+          : await externalCapture(widget.work.captureDimension);
       if (unblurredImage == null) {
         diagnostics?.failures++;
         if (_running &&
@@ -410,7 +452,7 @@ class _AmbientBlurState extends State<AmbientBlur>
       if (externalCapture != null) {
         renderScale = unblurredImage.width / videoRect.width;
       }
-      final contentCrop = externalCapture != null
+      final textureCrop = externalCapture != null
           ? rawBounds
           : Rect.fromLTRB(
                   videoRect.left * renderScale,
@@ -418,6 +460,32 @@ class _AmbientBlurState extends State<AmbientBlur>
                   videoRect.right * renderScale,
                   videoRect.bottom * renderScale)
               .intersect(rawBounds);
+      final previous = sameGeometry && androidTexture ? _currentImage : null;
+      if (probe || previous != null) {
+        ByteData? pixels;
+        try {
+          pixels = await unblurredImage.toByteData(
+              format: ui.ImageByteFormat.rawRgba);
+        } catch (_) {
+          // A surface that disallows readback still supports the outer glow.
+        }
+        if (!_running || generation != _generation) return;
+        // A single empty decoder snapshot must not extinguish the halo or
+        // discard the detected bars. A real fade to black still follows.
+        final blank = previous != null && pixels != null &&
+            _isBlankTexture(pixels, unblurredImage.width, textureCrop);
+        final hold = blank && !_blankSample;
+        _blankSample = blank;
+        if (hold) return;
+        if (probe) {
+          if (pixels != null && !blank) {
+            matte = AmbientMatte.detect(pixels, unblurredImage.width, textureCrop);
+          }
+          _lastMatteProbe = now;
+          if (skipHiddenFrame()) return;
+        }
+      }
+      final contentCrop = matte?.content(textureCrop) ?? textureCrop;
       final crop = widget.composition == AmbientComposition.direct
           ? contentCrop
           : rawBounds;
@@ -440,6 +508,16 @@ class _AmbientBlurState extends State<AmbientBlur>
       canvas.clipRect(Rect.fromLTWH(0, 0, width.toDouble(), height.toDouble()));
       canvas.drawImageRect(unblurredImage, crop,
           Rect.fromLTWH(0, 0, width.toDouble(), height.toDouble()), paint);
+      // Smooth rapid luminance changes in the small halo texture only.
+      // The video itself and the first sample of a new source stay untouched.
+      if (previous != null) {
+        canvas.drawImageRect(
+          previous,
+          Rect.fromLTWH(0, 0, previous.width.toDouble(), previous.height.toDouble()),
+          Rect.fromLTWH(0, 0, width.toDouble(), height.toDouble()),
+          Paint()..color = Colors.white.withValues(alpha: widget.work == AmbientWork.reduced ? .5 : .6),
+        );
+      }
       canvas.restore();
       picture = recorder.endRecording();
 
@@ -467,6 +545,8 @@ class _AmbientBlurState extends State<AmbientBlur>
         _currentImage = blurredImage;
         _videoRect = visibleVideo;
         _viewport = viewport;
+        _matte = matte;
+        _waitingForSpace = false;
 
         if (oldToDispose != null &&
             oldToDispose != _oldImage &&
@@ -483,6 +563,7 @@ class _AmbientBlurState extends State<AmbientBlur>
           .fold<int>(
               0, (total, image) => total + image.width * image.height * 4);
       blurredImage = null;
+      _blendController.forward(from: 0.0);
       if (diagnostics?.enabled == true) {
         unawaited(diagnostics!.inspect(unblurredImage, contentCrop,
             () => _running && generation == _generation));
@@ -503,16 +584,34 @@ class _AmbientBlurState extends State<AmbientBlur>
       _disposeImage(unblurredImage);
       _isCapturing = false;
       diagnostics?.inFlight = false;
-      if (_running && generation == _generation) {
-        _blendController.forward(from: 0.0);
-      } else if (_running && !widget.synchronizeToPlayback) {
-        _queueCapture();
+      if (_running && generation == _generation && _waitingForSpace) _waitForSpace();
+    }
+  }
+
+  static bool _isBlankTexture(ByteData pixels, int stride, Rect crop) {
+    // Ignore the outermost border. Test the bounded thumbnail, never the
+    // full-resolution video, and stop at the first visible color.
+    for (var row = 0; row < 9; row++) {
+      final y = (crop.top + crop.height * (row + .5) / 9).floor();
+      for (var column = 0; column < 16; column++) {
+        final x = (crop.left + crop.width * (column + .5) / 16).floor();
+        final offset = (y * stride + x) * 4;
+        if (pixels.getUint8(offset) > 4 ||
+            pixels.getUint8(offset + 1) > 4 ||
+            pixels.getUint8(offset + 2) > 4) {
+          return false;
+        }
       }
     }
+    return true;
   }
 
   @override
   Widget build(BuildContext context) {
+    // A resize or an edge control can make light visible before the next space check.
+    if (_waitingForSpace && _running) {
+      _startSampling();
+    }
     final isReady = widget.enabled && _currentImage != null;
 
     return Stack(
@@ -538,6 +637,7 @@ class _AmbientBlurState extends State<AmbientBlur>
                       ? _videoRect
                       : null,
                   viewport: _viewport,
+                  matte: _matte,
                   currentGeometry: widget.composition == AmbientComposition.direct && _videoRect != null
                       ? () {
                           final boundary = _boundaryKey.currentContext?.findRenderObject();
@@ -607,6 +707,7 @@ class AmbientFramePainter extends CustomPainter {
   final double spread;
   final Rect? videoRect;
   final Size? viewport;
+  final AmbientMatte? matte;
   final bool topBottom;
   final (Rect, Size)? Function()? currentGeometry;
 
@@ -619,6 +720,7 @@ class AmbientFramePainter extends CustomPainter {
     this.spread = 0.9,
     this.videoRect,
     this.viewport,
+    this.matte,
     this.topBottom = true,
     this.currentGeometry,
   }) : super(repaint: blend);
@@ -630,28 +732,24 @@ class AmbientFramePainter extends CustomPainter {
     if (currentGeometry != null && geometry == null) return;
     final sourceViewport = geometry?.$2 ?? viewport ?? size;
     final sourceVideo = geometry?.$1 ?? videoRect;
-    final video = sourceVideo == null
+    final texture = sourceVideo == null
         ? null
         : Rect.fromLTRB(
             sourceVideo.left * size.width / sourceViewport.width,
             sourceVideo.top * size.height / sourceViewport.height,
             sourceVideo.right * size.width / sourceViewport.width,
             sourceVideo.bottom * size.height / sourceViewport.height);
+    // A resize or texture replacement can repaint before the next capture.
+    final sameGeometry = sourceVideo == videoRect && sourceViewport == viewport;
+    final video = sameGeometry && texture != null
+        ? matte?.content(texture) ?? texture
+        : texture;
     if (video != null &&
-        (video.contains(Offset.zero) &&
-            video.bottomRight == size.bottomRight(Offset.zero))) {
+        (spread == 0 || opacity == 0 || !_hasAmbientSpace(video, size, topBottom))) {
       return;
     }
     final destination =
         video == null ? fullBounds : ambientExtent(video, size, spread);
-    canvas.save();
-    if (video != null) {
-      if (!topBottom) {
-        canvas.clipRect(Rect.fromLTRB(video.left, 0, video.right, size.height),
-            clipOp: ui.ClipOp.difference, doAntiAlias: false);
-      }
-      canvas.clipRect(video, clipOp: ui.ClipOp.difference, doAntiAlias: false);
-    }
     final progress = oldImage == null ? 1.0 : blend.value;
     final currentAlpha = opacity * progress;
     final oldAlpha =
@@ -667,19 +765,51 @@ class AmbientFramePainter extends CustomPainter {
       );
     }
 
-    if (oldImage != null) draw(oldImage!, oldAlpha);
-    draw(image, currentAlpha);
-    if (video != null) {
+    void drawFrames() {
+      if (oldImage != null) draw(oldImage!, oldAlpha);
+      draw(image, currentAlpha);
+    }
+
+    if (video != null && texture != null) {
+      // Clip the centre only. Side fades still span the full height,
+      // including corners of movies with encoded letterbox bars.
+      if (!topBottom) {
+        canvas.save();
+        canvas.clipRect(Rect.fromLTRB(video.left, 0, video.right, size.height),
+            clipOp: ui.ClipOp.difference, doAntiAlias: false);
+      }
+      canvas.save();
+      canvas.clipRect(texture, clipOp: ui.ClipOp.difference, doAntiAlias: false);
+      drawFrames();
+      canvas.restore();
+
       void fade(Rect rect, Alignment start, Alignment end) {
         if (rect.isEmpty) return;
+        final gradient = LinearGradient(
+          begin: start,
+          end: end,
+          colors: [Colors.black, Colors.transparent],
+        ).createShader(rect);
+        canvas.save();
+        canvas.clipRect(texture, clipOp: ui.ClipOp.difference, doAntiAlias: false);
+        canvas.drawRect(rect.inflate(1), Paint()..shader = gradient);
+        canvas.restore();
+        if (texture == video) return;
+        final strip = rect.intersect(texture);
+        if (strip.isEmpty) return;
+        // Only the encoded strip needs an isolated alpha fade. Lighten
+        // preserves bright native caption pixels even between captures.
+        canvas.save();
+        canvas.clipRect(strip, doAntiAlias: false);
+        canvas.saveLayer(strip, Paint()..blendMode = BlendMode.lighten);
+        drawFrames();
         canvas.drawRect(
-            rect.inflate(1),
+            strip.inflate(1),
             Paint()
-              ..shader = LinearGradient(
-                begin: start,
-                end: end,
-                colors: [Colors.black, Colors.transparent],
-              ).createShader(rect));
+              ..shader = gradient
+              ..blendMode = BlendMode.dstOut);
+        canvas.restore();
+        canvas.restore();
       }
 
       fade(
@@ -702,7 +832,11 @@ class AmbientFramePainter extends CustomPainter {
               destination.bottom),
           Alignment.centerRight,
           Alignment.centerLeft);
-    } else if (vignetteColor.a > 0) {
+      if (!topBottom) canvas.restore();
+      return;
+    }
+    drawFrames();
+    if (vignetteColor.a > 0) {
       canvas.drawRect(
         destination,
         Paint()
@@ -716,7 +850,6 @@ class AmbientFramePainter extends CustomPainter {
           ).createShader(destination),
       );
     }
-    canvas.restore();
   }
 
   @override
@@ -732,6 +865,7 @@ class AmbientFramePainter extends CustomPainter {
       oldDelegate.spread != spread ||
       oldDelegate.videoRect != videoRect ||
       oldDelegate.viewport != viewport ||
+      oldDelegate.matte != matte ||
       oldDelegate.vignetteColor != vignetteColor;
 }
 

@@ -59,9 +59,9 @@ Widget _scene(
   Object? frameSource,
   bool playing = true,
   bool ticking = true,
-  bool synchronized = false,
-  Duration duration = const Duration(seconds: 4),
-  double maxCaptureDimension = 192,
+  bool topBottom = true,
+  double spread = .9,
+  double opacity = .8,
 }) =>
     Directionality(
       textDirection: TextDirection.ltr,
@@ -78,9 +78,9 @@ Widget _scene(
                 captureFrame: captureFrame,
                 frameSource: frameSource,
                 playing: playing,
-                synchronizeToPlayback: synchronized,
-                duration: duration,
-                maxCaptureDimension: maxCaptureDimension,
+                topBottom: topBottom,
+                spread: spread,
+                opacity: opacity,
                 child: const Center(
                   child: SizedBox(
                     width: 400,
@@ -146,6 +146,85 @@ Future<void> _disposeScene(
 }
 
 void main() {
+  testWidgets('no visible ambient edges do not drive display ticks', (tester) async {
+    _portraitSurface(tester);
+    tester.view.physicalSize = const Size(400, 225);
+    final key = GlobalKey();
+    final diagnostics = AmbientBlurDiagnostics();
+    var requests = 0;
+    Future<ui.Image?> capture(double _) async {
+      requests++;
+      return null;
+    }
+
+    Widget full({bool playing = true}) => _scene(key, diagnostics, capture, playing: playing);
+    await tester.pumpWidget(full());
+    for (var i = 0; i < 3; i++) {
+      await tester.pump(const Duration(milliseconds: 16));
+    }
+    expect(diagnostics.backgroundFraction, 0);
+    var frames = 0;
+    var counting = true;
+    void countFrame(Duration _) {
+      if (!counting) return;
+      frames++;
+      tester.binding.addPostFrameCallback(countFrame);
+    }
+    // A passive callback also counts frames requested by timers during pump.
+    tester.binding.addPostFrameCallback(countFrame);
+    for (var i = 0; i < 600; i++) {
+      await tester.pump(const Duration(milliseconds: 16));
+    }
+    counting = false;
+    expect(frames, lessThan(50), reason: 'Only occasional geometry checks are needed.');
+    expect(requests, 0);
+    await tester.pumpWidget(full(playing: false));
+    await tester.pump(const Duration(seconds: 1));
+    expect(tester.binding.hasScheduledFrame, isFalse);
+    await tester.pumpWidget(full());
+    await tester.pump(const Duration(milliseconds: 16));
+    tester.view.physicalSize = const Size(400, 800);
+    await tester.pumpWidget(full());
+    await tester.pump(const Duration(milliseconds: 16));
+    expect(requests, greaterThan(0));
+    await _disposeScene(tester, diagnostics);
+  });
+
+  testWidgets('hidden ambient avoids web readback and recovers on resize or edge changes',
+      (tester) async {
+    _portraitSurface(tester);
+    final key = GlobalKey();
+    final diagnostics = AmbientBlurDiagnostics();
+    final image = await _frame(tester, Colors.orange);
+    addTearDown(image.dispose);
+    var requests = 0;
+    Future<ui.Image?> capture(double _) async {
+      requests++;
+      return image.clone();
+    }
+
+    tester.view.physicalSize = const Size(400, 225);
+    await tester.pumpWidget(_scene(key, diagnostics, capture));
+    await tester.pump(const Duration(seconds: 5));
+    expect(diagnostics.backgroundFraction, 0);
+    expect(requests, 0);
+    tester.view.physicalSize = const Size(400, 800);
+    await tester.pumpWidget(_scene(key, diagnostics, capture));
+    await _waitFor(tester, () => diagnostics.captures == 1, 'visible after resize');
+
+    await tester.pumpWidget(_scene(key, diagnostics, capture, topBottom: false));
+    await tester.pump(const Duration(seconds: 5));
+    await tester.pump();
+    expect(diagnostics.retainedBytes, 0);
+    await tester.pumpWidget(_scene(key, diagnostics, capture, spread: 0));
+    await tester.pumpWidget(_scene(key, diagnostics, capture, opacity: 0));
+    expect(requests, 1);
+    await tester.pumpWidget(_scene(key, diagnostics, capture));
+    await _waitFor(tester, () => diagnostics.captures == 2, 'edges enabled');
+    expect(requests, 2);
+    await _disposeScene(tester, diagnostics);
+  });
+
   testWidgets(
       'external video frame colors the letterbox while platform video remains protected',
       (tester) async {
@@ -159,11 +238,10 @@ void main() {
       return image;
     }
 
-    await tester.pumpWidget(
-        _scene(key, diagnostics, capture, maxCaptureDimension: 144));
+    await tester.pumpWidget(_scene(key, diagnostics, capture));
     await _waitFor(
         tester, () => diagnostics.captures == 1, 'first actual frame');
-    expect(requestedDimensions, [144]);
+    expect(requestedDimensions, [192]);
     expect(diagnostics.size, '144 × 81',
         reason:
             'The returned video frame must not be cropped as a viewport screenshot.');
@@ -199,8 +277,7 @@ void main() {
         return retry;
       }
 
-      await tester.pumpWidget(_scene(key, diagnostics, capture,
-          duration: const Duration(milliseconds: 100)));
+      await tester.pumpWidget(_scene(key, diagnostics, capture));
       await _waitFor(tester, () => diagnostics.captures == 1, 'first frame');
       expect((await _pixel(tester, key, 200, 160))[0], greaterThan(60));
       await tester.pump(const Duration(milliseconds: 101));
@@ -232,8 +309,7 @@ void main() {
       return pending.future;
     }
 
-    await tester.pumpWidget(_scene(key, diagnostics, capture,
-        synchronized: true, duration: const Duration(milliseconds: 1)));
+    await tester.pumpWidget(_scene(key, diagnostics, capture));
     await tester.pump();
     for (var tick = 0; tick < 5; tick++) {
       await tester.pump(const Duration(milliseconds: 16));
@@ -241,10 +317,7 @@ void main() {
     expect(requests, 1);
     expect(diagnostics.captures, 0);
     expect(diagnostics.inFlight, isTrue);
-    await tester.pumpWidget(_scene(key, diagnostics, capture,
-        ticking: false,
-        synchronized: true,
-        duration: const Duration(milliseconds: 1)));
+    await tester.pumpWidget(_scene(key, diagnostics, capture, ticking: false));
     pending.complete(image);
     await _waitFor(tester, () => diagnostics.captures == 1, 'pending frame');
     expect(requests, 1);
@@ -270,6 +343,7 @@ void main() {
 
     await tester
         .pumpWidget(_scene(key, diagnostics, capture, frameSource: oldSource));
+    await tester.pump();
     expect(diagnostics.inFlight, isTrue);
     await tester
         .pumpWidget(_scene(key, diagnostics, capture, frameSource: newSource));
@@ -303,6 +377,7 @@ void main() {
 
       await tester
           .pumpWidget(_scene(key, diagnostics, capture, frameSource: source));
+      await tester.pump();
       expect(diagnostics.inFlight, isTrue);
       if (cancellation == 'paused') {
         await tester.pumpWidget(_scene(key, diagnostics, capture,

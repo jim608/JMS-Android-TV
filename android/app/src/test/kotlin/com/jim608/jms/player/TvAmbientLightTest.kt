@@ -12,6 +12,23 @@ class TvAmbientLightTest {
     private val colorCount = AmbientEdge.entries.size * AMBIENT_EDGE_SEGMENTS
 
     @Test
+    fun oneEmptySampleKeepsTheLightAndSustainedBlackStillFades() {
+        val palette = TvAmbientPalette()
+        val lit = IntArray(colorCount) { 0x805030 }
+        val dark = IntArray(colorCount)
+        assertTrue(palette.setTarget(lit, 0))
+        assertFalse(palette.setTarget(dark, 300))
+        assertArrayEquals(lit, palette.frame(600))
+        assertFalse(palette.setTarget(lit, 600))
+        assertFalse(palette.setTarget(dark, 900))
+        assertTrue(palette.setTarget(dark, 1200))
+        assertArrayEquals(dark, palette.frame(1500))
+        palette.clear()
+        assertTrue(palette.setTarget(dark, 1800))
+        assertArrayEquals(dark, palette.frame(1800))
+    }
+
+    @Test
     fun aNewPaletteFadesThroughIntermediateColorsAndRetargetsFromTheDisplayedColor() {
         val palette = TvAmbientPalette()
         val red = IntArray(colorCount).apply {

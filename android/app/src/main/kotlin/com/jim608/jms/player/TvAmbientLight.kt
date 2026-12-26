@@ -75,6 +75,7 @@ internal class TvAmbientPalette {
     private val from = IntArray(AmbientEdge.entries.size * AMBIENT_EDGE_SEGMENTS)
     private val displayed = IntArray(from.size)
     private var target: IntArray? = null
+    private var previousBlank = false
     private var fadeStartedAt: Long? = null
 
     val isFading: Boolean get() = fadeStartedAt != null
@@ -82,6 +83,11 @@ internal class TvAmbientPalette {
     private var durationMs = TV_AMBIENT_FADE_MS
 
     fun setTarget(colors: IntArray, now: Long, interval: Long = TV_AMBIENT_FADE_MS): Boolean {
+        // Ignore one empty PixelCopy result, but still fade into a real black scene.
+        val blank = colors.all { it and 0xffffff == 0 }
+        val hold = target != null && blank && !previousBlank
+        previousBlank = blank
+        if (hold) return false
         durationMs = interval.coerceAtLeast(1L)
         if (target.contentEquals(colors)) return false
         if (target == null) colors.copyInto(displayed)
@@ -122,6 +128,7 @@ internal class TvAmbientPalette {
     }
 
     fun clear() {
+        previousBlank = false
         target = null
         fadeStartedAt = null
     }

@@ -1,3 +1,17 @@
+# JMS 0.12.1-jms.84
+
+## Changed
+
+- Ambient light follows playback automatically when enabled. Adjust the intensity, spread or side-only lighting without choosing an interval.
+
+## Fixed
+
+- A single black sample keeps the previous color to reduce flicker. Sustained black scenes still fade out.
+
+## Update notes
+
+- Use the TV installer for both Android TV and Google TV. The phone app has a separate download.
+
 # JMS 0.12.1-jms.82
 
 ## Added
