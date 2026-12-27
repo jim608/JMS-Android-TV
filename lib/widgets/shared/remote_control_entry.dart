@@ -98,6 +98,14 @@ class RemoteControlDialog extends ConsumerStatefulWidget {
 }
 
 class _RemoteControlDialogState extends ConsumerState<RemoteControlDialog> {
+  bool _expired = false;
+  bool get _compact => MediaQuery.textScalerOf(context).scale(16) > 20 || MediaQuery.sizeOf(context).height < 480;
+
+  Widget _heading(String title) => Padding(
+    padding: const EdgeInsets.only(bottom: 12),
+    child: Semantics(header: true, child: Text(title, style: Theme.of(context).textTheme.titleLarge)),
+  );
+
   late final RemoteControlNotifier controls;
   RemotePlaybackBinding? _binding;
   String? _deviceId;
@@ -111,7 +119,7 @@ class _RemoteControlDialogState extends ConsumerState<RemoteControlDialog> {
     super.initState();
     controls = ref.read(remoteControlProvider.notifier);
     Future.microtask(() {
-      if (mounted) unawaited(controls.startController());
+      if (mounted && !_expired) unawaited(controls.startController());
     });
   }
 
@@ -128,6 +136,21 @@ class _RemoteControlDialogState extends ConsumerState<RemoteControlDialog> {
 
   @override
   Widget build(BuildContext context) {
+    ref.listen(userProvider, (previous, next) {
+      if (_expired ||
+          (previous?.id == next?.id &&
+              previous?.credentials == next?.credentials &&
+              next?.policy?.isDisabled != true &&
+              next?.policy?.enableMediaPlayback != false)) {
+        return;
+      }
+      _expired = true;
+      final picker = ModalRoute.of(context);
+      scheduleMicrotask(() {
+        if (picker != null && picker.isActive) picker.navigator?.removeRoute(picker);
+      });
+    });
+    if (_expired) return const SizedBox.shrink();
     final view = ref.watch(remoteControlProvider);
     final state = view.controller;
     final target = state.target;
@@ -169,7 +192,7 @@ class _RemoteControlDialogState extends ConsumerState<RemoteControlDialog> {
             : null;
     final failure = view.failure ?? state.failure;
     return AlertDialog(
-      title: Row(children: [
+      title: _compact ? null : Row(children: [
         const Icon(Icons.settings_remote_outlined),
         const SizedBox(width: 10),
         Expanded(child: Text(strings.title))
@@ -182,6 +205,7 @@ class _RemoteControlDialogState extends ConsumerState<RemoteControlDialog> {
                   mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
+                if (_compact) _heading(strings.title),
                 SwitchListTile.adaptive(
                     contentPadding: EdgeInsets.zero,
                     title: Text(strings.receiving),
@@ -318,13 +342,19 @@ class _RemoteControlDialogState extends ConsumerState<RemoteControlDialog> {
                           })),
               ]))),
       actions: [
-        TextButton.icon(
+        if (_compact)
+          IconButton(
+            tooltip: strings.refresh,
             onPressed: () => unawaited(controls.refresh()),
             icon: const Icon(Icons.refresh),
-            label: Text(strings.refresh)),
-        TextButton(
-            onPressed: () => Navigator.of(context).pop(),
-            child: Text(strings.close))
+          )
+        else
+          TextButton.icon(
+            onPressed: () => unawaited(controls.refresh()),
+            icon: const Icon(Icons.refresh),
+            label: Text(strings.refresh),
+          ),
+        TextButton(onPressed: () => Navigator.of(context).pop(), child: Text(strings.close)),
       ],
     );
   }
