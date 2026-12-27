@@ -51,7 +51,9 @@ class SideNavigationButtons extends ConsumerWidget {
     final views = ref.watch(viewsProvider.select((value) => value.views));
     final usePostersForLibrary = ref.watch(clientSettingsProvider.select((value) => value.usePosterForLibrary));
     final musicDashboard = ref.watch(musicDashboardModeProvider);
-    final playLists = ref.watch(playlistProvider.select((value) => value.collections));
+    final playLists = musicDashboard
+        ? ref.watch(playlistProvider.select((value) => value.value)) ?? const <PlaylistModel>[]
+        : const <PlaylistModel>[];
 
     final filters = ref.watch(libraryFiltersByKeyProvider(
       musicDashboard ? FilterSortKey.musicDashboard : FilterSortKey.sideBar,
@@ -109,7 +111,7 @@ class SideNavigationButtons extends ConsumerWidget {
     final overFlowItems = [
       ...filters,
       ...(musicDashboard
-          ? [...MusicLibraryItem.fromViews(context, views, expandedSideBar, ref), ...playLists.keys]
+          ? [...MusicLibraryItem.fromViews(context, views, expandedSideBar, ref), ...playLists]
           : views),
     ];
 
