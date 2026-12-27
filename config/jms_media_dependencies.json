@@ -21,7 +21,7 @@
   },
   "sha256": {
     "dependency_overrides": "7f9c6424c0d0d0cac17d35f0841062d9ad9ce95e9224f5fca068fae803685111",
-    "pubspec.lock": "9dc9d12ca09815712da48a5891787f1f0a542ae8074d01121c8e8109d143a727",
+    "pubspec.lock": "fb8baba188c033f64be93e18fb9f86a3c995abaad092a5e3552c487692ea001c",
     "config/jms_native_materials.json": "a7d04934ed53d5556ae64e12cfe03c5d762c81a58f0ea3a9041d15dbfbdc9a77",
     "config/jms_windows_native.json": "c6f14993add1fe241d9bcc3b23ec31277762215b7241707306c2a8ff9c3f9dc7",
     "vendor/media_kit_video": "56b31b927e7ba8c8090c67a5b57c5574d98630d68e9f42d6bdb8ea52b5569e9d",
