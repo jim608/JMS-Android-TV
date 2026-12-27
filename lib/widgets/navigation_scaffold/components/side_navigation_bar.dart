@@ -307,11 +307,3 @@ bool _isLaidOut(FocusNode node) {
   final ro = node.context?.findRenderObject();
   return ro is RenderBox && ro.hasSize;
 }
-
-bool isNodeInCurrentRoute(FocusNode node) {
-  if (!node.canRequestFocus) return false;
-  if (node.context == null) return false;
-
-  final nearestScope = FocusScope.of(node.context!);
-  return nearestScope.hasFocus || nearestScope.isFirstFocus;
-}
