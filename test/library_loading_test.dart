@@ -132,6 +132,9 @@ class _Downloads extends StateNotifier<SyncSettingsModel> implements SyncNotifie
   _Downloads(List<SyncedItem> items) : super(SyncSettingsModel(items: items));
 
   @override
+  Future<List<SyncedItem>> getOfflineLibrary(List<SyncedItem> items) async => items;
+
+  @override
   Future<List<SyncedItem>> getNestedChildren(SyncedItem? item) async => [];
 
   @override
