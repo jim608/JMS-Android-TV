@@ -9,6 +9,7 @@ import 'package:app_links/app_links.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:workmanager/workmanager.dart';
 
+import 'package:jms/bootstrap/startup_settings.dart';
 import 'package:jms/providers/continuity_provider.dart';
 import 'package:jms/providers/viewing_activity_provider.dart';
 import 'package:jms/providers/low_resource_provider.dart';
@@ -62,6 +63,7 @@ abstract class BaseAppWrapperState<T extends BaseAppWrapper> extends ConsumerSta
 
   late final DeepLinkNotifier _deepLinks = ref.read(deepLinkProvider.notifier);
   late final RemotePlayNowNavigator _remoteNavigator = ref.read(remotePlayNowNavigatorProvider);
+  final _settingsReady = Completer<void>();
   bool _platformReady = false;
 
   @override
@@ -80,9 +82,13 @@ abstract class BaseAppWrapperState<T extends BaseAppWrapper> extends ConsumerSta
       fireImmediately: true,
     );
     WidgetsBinding.instance.addPostFrameCallback((_) async {
+      if (!mounted) return;
       _updateDiscordBrowsing();
-      ref.read(sharedUtilityProvider).loadSettings();
+      final seeded = ref.read(startupAppearanceSeededProvider);
+      final settings = ref.read(sharedUtilityProvider).loadSettings(appearanceSeeded: seeded);
+      _settingsReady.complete(settings.then<void>((_) {}));
       await platformInit();
+      if (!mounted) return;
       _platformReady = true;
       await _initializeNotifications();
     });
@@ -226,6 +232,7 @@ abstract class BaseAppWrapperState<T extends BaseAppWrapper> extends ConsumerSta
 
   @override
   void dispose() {
+    if (!_settingsReady.isCompleted) _settingsReady.complete();
     _discordRouteGeneration++;
     autoRouter.removeListener(_updateDiscordBrowsing);
     _discordPresence.suspend();
@@ -239,11 +246,13 @@ abstract class BaseAppWrapperState<T extends BaseAppWrapper> extends ConsumerSta
 
   @override
   Widget build(BuildContext context) {
-    ref.watch(viewingActivityProvider);
-    ref.watch(continuityProvider);
-    return widget.builder(
-      context,
-      autoRouter,
+    // Keep recording across account changes without rebuilding the router.
+    ref.listen(viewingActivityProvider, (_, _) {});
+    // Keep sync listeners active without rebuilding the app on every status update.
+    ref.watch(continuityProvider.notifier);
+    return StartupSettings(
+      ready: _settingsReady.future,
+      child: widget.builder(context, autoRouter),
     );
   }
 }
