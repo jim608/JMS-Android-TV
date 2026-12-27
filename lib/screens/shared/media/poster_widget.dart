@@ -78,8 +78,9 @@ class PosterWidget extends ConsumerWidget {
       },
       _ => null,
     };
+    final ratio = aspectRatio;
     return AspectRatio(
-      aspectRatio: aspectRatio ?? AdaptiveLayout.poster(context).ratio,
+      aspectRatio: ratio != null && ratio.isFinite && ratio > 0 ? ratio : AdaptiveLayout.poster(context).ratio,
       child: Column(
         mainAxisSize: MainAxisSize.max,
         children: [

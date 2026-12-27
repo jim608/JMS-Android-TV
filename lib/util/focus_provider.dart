@@ -18,13 +18,20 @@ final acceptKeys = {
 class FocusProvider extends InheritedWidget {
   final bool hasFocus;
   final bool autoFocus;
+  final bool revealChild;
 
   const FocusProvider({
     super.key,
     this.hasFocus = false,
+    this.revealChild = false,
     this.autoFocus = false,
     required super.child,
   });
+
+  static BuildContext revealTargetOf(BuildContext context) {
+    final scope = context.getElementForInheritedWidgetOfExactType<FocusProvider>();
+    return scope != null && (scope.widget as FocusProvider).revealChild ? scope : context;
+  }
 
   static bool of(BuildContext context) {
     final widget = context.dependOnInheritedWidgetOfExactType<FocusProvider>();
@@ -195,7 +202,7 @@ class FocusButtonState extends State<FocusButton> {
             lastMainFocus = focusNode;
             WidgetsBinding.instance.addPostFrameCallback((_) async {
               if (!mounted || !focusNode.hasFocus) return;
-              final revealContext = widget.revealContext ?? context;
+              final revealContext = widget.revealContext ?? FocusProvider.revealTargetOf(context);
               if (revealContext.mounted) {
                 final duration = MediaQuery.maybeOf(context)?.disableAnimations == true
                     ? Duration.zero

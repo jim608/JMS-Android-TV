@@ -101,6 +101,7 @@ class PosterImage extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final image = _resolveImage();
     final replay = tvLandscape && poster is EpisodeModel &&
         ref.watch(rewatchProvider.select((entries) => entries[rewatchSeriesId(poster)]?.episodeId == poster.id));
     final radius = tvLandscape ? BorderRadius.circular(12) : JmsTheme.smallShape.borderRadius;
@@ -151,7 +152,7 @@ class PosterImage extends ConsumerWidget {
                 : null,
           ),
           child: JmsImage(
-            image: _resolveImage(),
+            image: image,
             placeHolder: placeholder ?? PosterPlaceholder(item: poster),
             imageErrorBuilder: placeholder == null ? null : (_, _, _) => placeholder!,
           ),
@@ -196,7 +197,7 @@ class PosterImage extends ConsumerWidget {
             progressHeight: tvLandscape ? 3 : 7.5,
             progressPadding: tvLandscape ? const EdgeInsets.fromLTRB(12, 0, 12, 6) : padding,
           ),
-          if (inlineTitle)
+          if (inlineTitle && (image != null || placeholder != null))
             InlineTitleOverlay(
               title: poster.title.maxLength(limitTo: 25),
             ),
