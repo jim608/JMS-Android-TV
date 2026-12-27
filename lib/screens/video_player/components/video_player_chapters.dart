@@ -14,7 +14,7 @@ void showPlayerChapterDialogue(
   required Duration currentPosition,
 }) {
   if (chapters.isEmpty) return;
-  final current = chapters.lastIndexWhere((chapter) => chapter.startPosition < currentPosition);
+  final current = chapters.chapterIndexAt(currentPosition);
   showDialog(
     context: context,
     builder: (context) => Dialog(
