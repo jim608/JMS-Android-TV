@@ -14,7 +14,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
@@ -53,7 +52,6 @@ import io.github.peerless2012.ass.media.kt.buildWithAssSupport
 import io.github.peerless2012.ass.media.kt.withAssMkvSupport
 import io.github.peerless2012.ass.media.parser.AssSubtitleParserFactory
 import io.github.peerless2012.ass.media.type.AssRenderType
-import kotlinx.coroutines.delay
 
 import com.jim608.jms.composables.overlays.guide.GuideOverlay
 import com.jim608.jms.composables.overlays.NextUpOverlay
@@ -163,19 +161,18 @@ internal fun ExoPlayer(
     val ambientTopBottom by RemoteTrackChannel.topBottom.collectAsState()
     var performance by remember(exoPlayer) { mutableStateOf(TvPerformanceSample()) }
 
-    fun updatePlaybackState() {
-        videoHost.setPlaybackState(
-            PlaybackState(
-                position = exoPlayer.currentPosition,
-                buffered = exoPlayer.bufferedPosition,
-                duration = exoPlayer.duration,
-                playing = exoPlayer.isPlaying,
-                playWhenReady = exoPlayer.playWhenReady,
-                buffering = exoPlayer.playbackState == Player.STATE_BUFFERING,
-                completed = exoPlayer.playbackState == Player.STATE_ENDED,
-                failed = exoPlayer.playbackState == Player.STATE_IDLE
-            )
+    fun updatePlaybackState(): Boolean {
+        val state = PlaybackState(
+            position = exoPlayer.currentPosition,
+            buffered = exoPlayer.bufferedPosition,
+            duration = exoPlayer.duration,
+            playing = exoPlayer.isPlaying,
+            playWhenReady = exoPlayer.playWhenReady,
+            buffering = exoPlayer.playbackState == Player.STATE_BUFFERING,
+            completed = exoPlayer.playbackState == Player.STATE_ENDED,
+            failed = exoPlayer.playbackState == Player.STATE_IDLE
         )
+        videoHost.setPlaybackState(state)
         diagnostics?.tick(exoPlayer)
         if (pressure != null && tools?.pass == null) {
             performance = pressure.tick(exoPlayer)
@@ -183,13 +180,7 @@ internal fun ExoPlayer(
             tools?.observe(performance, settings?.performancePriority != true &&
                 (settings?.ambientIntensity ?: 0.0) > 0 && (settings?.ambientSpread ?: 0.0) > 0)
         }
-    }
-
-    LaunchedEffect(exoPlayer) {
-        while (true) {
-            updatePlaybackState()
-            delay(1.seconds)
-        }
+        return PlaybackPulse.needsTicks(state.playing, state.buffering, state.playWhenReady == true)
     }
 
     val activity = LocalActivity.current
@@ -230,6 +221,12 @@ internal fun ExoPlayer(
     }
 
     DisposableEffect(exoPlayer) {
+        val handler = Handler(Looper.getMainLooper())
+        val pulse = PlaybackPulse(
+            schedule = { handler.postDelayed(it, 1.seconds.inWholeMilliseconds) },
+            cancel = { handler.removeCallbacks(it) },
+            publish = ::updatePlaybackState,
+        )
         val listener = object : Player.Listener {
             override fun onIsPlayingChanged(isPlaying: Boolean) {
                 activity?.window?.let {
@@ -254,10 +251,12 @@ internal fun ExoPlayer(
                         Player.EVENT_POSITION_DISCONTINUITY,
                         Player.EVENT_IS_PLAYING_CHANGED,
                         Player.EVENT_PLAY_WHEN_READY_CHANGED,
+                        Player.EVENT_IS_LOADING_CHANGED,
                         Player.EVENT_TIMELINE_CHANGED,
+                        Player.EVENT_MEDIA_ITEM_TRANSITION,
                     )
                 ) {
-                    updatePlaybackState()
+                    pulse.stateChanged()
                 }
             }
 
@@ -288,7 +287,9 @@ internal fun ExoPlayer(
             }
         }
         exoPlayer.addListener(listener)
+        pulse.stateChanged()
         onDispose {
+            pulse.dispose()
             exoPlayer.removeListener(listener)
         }
     }
