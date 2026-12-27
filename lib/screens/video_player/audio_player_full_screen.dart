@@ -1,5 +1,3 @@
-import 'dart:async';
-
 import 'package:material_ui/material_ui.dart';
 
 import 'package:background_downloader/background_downloader.dart';
@@ -51,20 +49,10 @@ class AudioPlayerFullScreen extends ConsumerStatefulWidget {
 
 class _AudioPlayerFullScreenState extends ConsumerState<AudioPlayerFullScreen> {
   bool _showLyricsPanel = false;
-  Timer? _lyricsPositionTimer;
 
   @override
   void initState() {
     super.initState();
-    _lyricsPositionTimer = Timer.periodic(
-      const Duration(milliseconds: 120),
-      (_) {
-        final position = ref.read(videoPlayerProvider).lastState?.position;
-        if (position != null) {
-          ref.read(audioLyricsProvider.notifier).updatePosition(position);
-        }
-      },
-    );
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       final playbackModel = ref.read(playBackModel);
@@ -72,12 +60,6 @@ class _AudioPlayerFullScreenState extends ConsumerState<AudioPlayerFullScreen> {
         ref.read(audioLyricsProvider.notifier).loadForTrack(playbackModel?.item.id);
       }
     });
-  }
-
-  @override
-  void dispose() {
-    _lyricsPositionTimer?.cancel();
-    super.dispose();
   }
 
   @override
@@ -101,6 +83,7 @@ class _AudioPlayerFullScreenState extends ConsumerState<AudioPlayerFullScreen> {
 
     final playbackModel = ref.watch(playBackModel);
     final lyricsState = ref.watch(audioLyricsProvider);
+    ref.watch(audioLyricsClockProvider);
     final playbackInfo = ref.watch(mediaPlaybackProvider.select((state) => (
           shuffleEnabled: state.shuffleEnabled,
           repeatMode: state.repeatMode,
