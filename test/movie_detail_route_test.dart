@@ -13,6 +13,7 @@ import 'package:jms/providers/settings/home_settings_provider.dart';
 import 'package:jms/providers/sync_provider.dart';
 import 'package:jms/routes/auto_router.gr.dart';
 import 'package:jms/routes/nested_details_screen.dart';
+import 'package:jms/screens/details_screens/components/overview_header.dart';
 import 'package:jms/screens/shared/media/components/media_play_button.dart';
 import 'package:jms/util/adaptive_layout/adaptive_layout.dart';
 import 'package:jms/util/adaptive_layout/adaptive_layout_model.dart';
@@ -177,9 +178,17 @@ void main() {
           expect(tester.getBottomLeft(find.byType(MediaPlayButton)).dy, lessThan(390));
         }
 
+        final streams = tester.widget<OverviewHeader>(find.byType(OverviewHeader)).mediaStreamHelper!;
+        final selected = streams.mediaStream.copyWith(defaultAudioStreamIndex: 1);
+        streams.onItemChanged!(selected);
+        await tester.pumpAndSettle();
+        streams.onItemChanged!(streams.mediaStream);
+        await tester.pumpAndSettle();
+        expect(tester.widget<OverviewHeader>(find.byType(OverviewHeader)).mediaStreamHelper?.mediaStream, same(selected));
         await tester.tap(find.byType(BackButtonIcon));
         await tester.pumpAndSettle();
         expect(find.text('Open movie'), findsOneWidget);
+        expect(() => streams.onItemChanged!(streams.mediaStream), returnsNormally);
       },
     );
   }

@@ -15,6 +15,7 @@ import 'package:jms/providers/settings/home_settings_provider.dart';
 import 'package:jms/providers/sync_provider.dart';
 import 'package:jms/routes/nested_details_screen.dart';
 import 'package:jms/screens/details_screens/components/overview_header.dart';
+import 'package:jms/screens/shared/media/episode_posters.dart';
 import 'package:jms/screens/shared/media/components/media_header.dart';
 import 'package:jms/screens/shared/media/components/media_play_button.dart';
 import 'package:jms/util/adaptive_layout/adaptive_layout.dart';
@@ -75,7 +76,11 @@ final _series = SeriesModel(
 
 class _FakeEpisode extends EpisodeDetailsProvider {
   _FakeEpisode(super.ref) {
-    state = EpisodeDetailModel(series: _series, episode: _episode);
+    state = EpisodeDetailModel(
+      series: _series,
+      episode: _episode,
+      episodes: [_episode, _episode.copyWith(id: 'next', name: '第二集', episode: 2)],
+    );
   }
   @override
   Future<Response?> fetchDetails(ItemBaseModel item) async => null;
@@ -104,15 +109,16 @@ class _NoDownloads extends StateNotifier<SyncSettingsModel> implements SyncNotif
 
 void main() {
   for (final item in <ItemBaseModel>[_series, _episode]) {
-    for (final classic in [false, true]) {
-      testWidgets('populated phone detail shows playback controls for ${item.id}, classic=$classic', (tester) async {
+    for (final (classic, tv) in [(false, false), (true, false), (false, true)]) {
+      testWidgets('populated detail shows playback controls for ${item.id}, classic=$classic, tv=$tv', (tester) async {
         tester.view.devicePixelRatio = 1;
-        tester.view.physicalSize = const Size(393, 852);
+        tester.view.physicalSize = tv ? const Size(1280, 720) : const Size(393, 852);
         addTearDown(tester.view.reset);
         const locale = Locale.fromSubtags(languageCode: 'zh', scriptCode: 'Hant');
         final container = ProviderContainer(
           overrides: [
             classicInterfaceProvider.overrideWithValue(classic),
+            modernTvInterfaceProvider.overrideWithValue(tv),
             seriesDetailsProvider(_series.id).overrideWith(_FakeSeries.new),
             episodeDetailsProvider(_episode.id).overrideWith(_FakeEpisode.new),
             syncProvider.overrideWith((ref) => _NoDownloads()),
@@ -127,20 +133,21 @@ void main() {
               supportedLocales: const [locale],
               localizationsDelegates: JmsLocalizations.localizationsDelegates,
               builder: (context, child) => AdaptiveLayout(
-                data: const AdaptiveLayoutModel(
-                  viewSize: ViewSize.phone,
+                data: AdaptiveLayoutModel(
+                  viewSize: tv ? ViewSize.television : ViewSize.phone,
                   layoutMode: LayoutMode.single,
-                  inputDevice: InputDevice.touch,
+                  inputDevice: tv ? InputDevice.dPad : InputDevice.touch,
+                  controllerMode: tv,
                   platform: TargetPlatform.android,
                   isDesktop: false,
-                  posterDefaults: PosterDefaults(size: 240, ratio: .55),
-                  controller: {},
+                  posterDefaults: const PosterDefaults(size: 240, ratio: .55),
+                  controller: const {},
                   sideBarWidth: 0,
                   topBarHeight: 0,
                   statusBarHeight: 24,
                 ),
                 child: MediaQuery(
-                  data: MediaQuery.of(context).copyWith(textScaler: const TextScaler.linear(2)),
+                  data: MediaQuery.of(context).copyWith(textScaler: TextScaler.linear(tv ? 1 : 2)),
                   child: child!,
                 ),
               ),
@@ -154,15 +161,30 @@ void main() {
         expect(tester.takeException(), isNull);
         expect(find.byType(OverviewHeader), findsOneWidget);
         final toolbar = find.ancestor(of: find.byType(BackButtonIcon), matching: find.byType(IconButton));
-        expect(tester.getTopLeft(find.byType(MediaHeader)).dy, greaterThanOrEqualTo(tester.getBottomLeft(toolbar).dy));
+        if (tv) {
+          expect(find.byType(MediaPlayButton).hitTestable(), findsOneWidget);
+          expect(Theme.brightnessOf(tester.element(find.byType(MediaPlayButton))), Brightness.dark);
+        } else {
+          expect(tester.getTopLeft(find.byType(MediaHeader)).dy, greaterThanOrEqualTo(tester.getBottomLeft(toolbar).dy));
+        }
         final play = find.byType(MediaPlayButton);
         final caption = find.descendant(of: play, matching: find.byType(Text)).first;
         expect(tester.renderObject<RenderParagraph>(caption).didExceedMaxLines, isFalse);
 
         expect(find.byType(ErrorWidget), findsNothing);
         expect(find.text(item.overview.summary, findRichText: true), findsOneWidget);
+        final streams = tester.widget<OverviewHeader>(find.byType(OverviewHeader)).mediaStreamHelper!;
+        final selected = streams.mediaStream.copyWith(defaultSubStreamIndex: 7);
+        streams.onItemChanged!(selected);
+        await tester.pumpAndSettle();
+        expect(tester.widget<OverviewHeader>(find.byType(OverviewHeader)).mediaStreamHelper?.mediaStream, same(selected));
+        streams.onItemChanged!(streams.mediaStream);
+        await tester.pumpAndSettle();
+        expect(tester.widget<OverviewHeader>(find.byType(OverviewHeader)).mediaStreamHelper?.mediaStream, same(selected));
+        expect(tester.widget<EpisodePosters>(find.byType(EpisodePosters)).selectedEpisode?.id, _episode.id);
         await tester.pumpWidget(const SizedBox.shrink());
         await tester.pumpAndSettle();
+        expect(() => streams.onItemChanged!(streams.mediaStream), returnsNormally);
       });
     }
   }
