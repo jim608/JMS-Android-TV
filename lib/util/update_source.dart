@@ -25,8 +25,12 @@ class UpdateSource {
       RegExp(r'^[A-Za-z0-9][A-Za-z0-9_.-]{0,99}$').hasMatch(repo) &&
       '$owner/$repo'.toLowerCase() != 'donutware/fladder';
   String get identity => '$owner/$repo';
+  static const pageSize = 20;
   Uri get releases => Uri.https(
-      'api.github.com', '/repos/$owner/$repo/releases', {'per_page': '20'});
+      'api.github.com', '/repos/$owner/$repo/releases', {'per_page': '$pageSize'});
+
+  Uri get latestStable =>
+      Uri.https('api.github.com', '/repos/$owner/$repo/releases/latest');
 
   bool ownsAsset(Uri uri) =>
       valid &&
