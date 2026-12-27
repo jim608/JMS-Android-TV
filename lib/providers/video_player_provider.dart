@@ -621,6 +621,7 @@ class VideoPlayerNotifier extends StateNotifier<MediaControlsWrapper> {
     final initializedQueueState = PlaybackQueueState.fromQueue(
       queue,
       initialItemId: selected.id,
+      initialPlaylistId: selected.playlistId,
       shuffleEnabled: playbackSettings.shuffleEnabled,
       repeatMode: playbackSettings.repeatMode,
     );
@@ -701,7 +702,7 @@ class VideoPlayerNotifier extends StateNotifier<MediaControlsWrapper> {
   Future<void> clearTemporaryQueue() => state.clearTemporaryQueue();
 
   Future<void> removeAudioQueueItem(ItemBaseModel item) async {
-    await state.removeAudioQueueItem(item.id);
+    await state.removeAudioQueueItem(item.id, playlistId: item.playlistId);
   }
 
   Future<void> removeAudioQueueSectionItem(
