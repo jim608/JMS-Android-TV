@@ -160,26 +160,54 @@ class _CustomKeyboardView extends StatefulWidget {
 class _CustomKeyboardViewState extends State<_CustomKeyboardView> {
   final FocusScopeNode scope = FocusScopeNode();
 
-  ValueNotifier<List<String>> searchQueryResults = ValueNotifier([]);
+  final searchQueryResults = ValueNotifier<List<String>>(const []);
+  int _searchRevision = 0;
 
   final FocusNode internalTextField = FocusNode();
   final FocusNode keyboardOpenFocusNode = FocusNode();
 
-  Future<void> startUpdate(String text) async {
-    final newValues = await widget.searchQuery?.call(widget.controller.text) ?? [];
-    searchQueryResults.value = newValues;
+  Timer? _debounce;
+  String? _lastTerm;
+
+  void _updateSuggestions() {
+    final search = widget.searchQuery;
+    if (search == null) return;
+    final input = widget.controller.value;
+    final text = input.composing.isCollapsed ? input.text.trim() : '';
+    if (_lastTerm == text) return;
+    _lastTerm = text;
+    final revision = ++_searchRevision;
+    _debounce?.cancel();
+    searchQueryResults.value = const [];
+    if (text.isEmpty) return;
+    _debounce = Timer(const Duration(milliseconds: 180), () async {
+      if (!mounted || revision != _searchRevision || ModalRoute.isCurrentOf(context) == false) return;
+      try {
+        final values = await search(text);
+        if (mounted && revision == _searchRevision) searchQueryResults.value = values;
+      } catch (_) {
+        // Suggestions are optional. Keep the keyboard and manual submission usable.
+        if (mounted && revision == _searchRevision) _lastTerm = null;
+      }
+    });
+  }
+
+  void _replaceInput(String value) {
+    widget.controller.text = value;
+    widget.onChanged();
   }
 
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((value) {
-      startUpdate(widget.controller.text);
-    });
+    widget.controller.addListener(_updateSuggestions);
+    _updateSuggestions();
   }
 
   @override
   void dispose() {
+    _debounce?.cancel();
+    widget.controller.removeListener(_updateSuggestions);
     scope.dispose();
     internalTextField.dispose();
     keyboardOpenFocusNode.dispose();
@@ -215,19 +243,12 @@ class _CustomKeyboardViewState extends State<_CustomKeyboardView> {
                           keyboardType: widget.keyboardType,
                           textInputAction: widget.keyboardActionType,
                           obscureText: widget.keyboardType == TextInputType.visiblePassword,
-                          onChanged: (value) {
-                            setState(() {
-                              widget.onChanged();
-                              startUpdate(value);
-                            });
-                          },
-                          onSubmitted: (value) {
+                          onChanged: (_) => widget.onChanged(),
+                          onSubmitted: (_) {
                             internalTextField.unfocus();
                             keyboardOpenFocusNode.requestFocus();
-                            setState(() {
-                              widget.onChanged();
-                              startUpdate(value);
-                            });
+                            widget.onChanged();
+                            _updateSuggestions();
                           },
                           decoration: const InputDecoration(
                             border: InputBorder.none,
@@ -251,33 +272,32 @@ class _CustomKeyboardViewState extends State<_CustomKeyboardView> {
               ],
             ),
             if (widget.searchQuery != null)
-              ValueListenableBuilder(
-                valueListenable: searchQueryResults,
-                builder: (context, values, child) => _SearchResults(
-                  results: values,
-                  query: widget.controller.text,
-                  onTap: (value) {
-                    widget.controller.text = value;
-                    widget.onClose();
-                  },
+              Expanded(
+                child: ValueListenableBuilder(
+                  valueListenable: searchQueryResults,
+                  builder: (context, values, child) => _SearchResults(
+                    results: values,
+                    query: widget.controller.text,
+                    onTap: (value) {
+                      widget.controller.text = value;
+                      widget.onClose();
+                    },
+                  ),
                 ),
               ),
             Flexible(
+              flex: 2,
               child: AlphaNumericKeyboard(
-                onCharacter: (value) => setState(() {
-                  widget.controller.text += value;
-                  startUpdate(widget.controller.text);
-                }),
+                onCharacter: (value) => _replaceInput(widget.controller.text + value),
                 keyboardType: widget.keyboardType ?? TextInputType.name,
                 keyboardActionType: widget.keyboardActionType ?? TextInputAction.done,
                 onBackspace: () {
-                  setState(() {
-                    widget.controller.text = widget.controller.text.substring(0, widget.controller.text.length - 1);
-                    widget.onChanged();
-                  });
-                  startUpdate(widget.controller.text);
+                  final text = widget.controller.text;
+                  if (text.isNotEmpty) {
+                    _replaceInput(text.characters.skipLast(1).toString());
+                  }
                 },
-                onClear: () => setState(() => widget.controller.clear()),
+                onClear: () => _replaceInput(''),
                 onDone: widget.onClose,
               ),
             ),
@@ -300,12 +320,11 @@ class _SearchResults extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final minHeight = MediaQuery.sizeOf(context).height * 0.25;
     return AnimatedFadeSize(
       alignment: Alignment.topCenter,
       child: results.isNotEmpty && query.isNotEmpty
-          ? ConstrainedBox(
-              constraints: BoxConstraints(minHeight: minHeight),
+          ? SingleChildScrollView(
+              primary: false,
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 spacing: 6,
@@ -338,16 +357,19 @@ class _SearchResults extends StatelessWidget {
                 ],
               ),
             )
-          : SizedBox(
-              height: minHeight,
+          : Center(
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.center,
                 spacing: 8,
                 children: [
                   const Icon(IconsaxPlusLinear.search_status_1),
-                  Text(
-                    context.localized.noResults,
-                    style: Theme.of(context).textTheme.titleLarge,
+                  Flexible(
+                    child: Text(
+                      context.localized.noResults,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: Theme.of(context).textTheme.titleLarge,
+                    ),
                   ),
                 ],
               ),
