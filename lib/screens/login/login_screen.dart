@@ -16,6 +16,7 @@ import 'package:jms/screens/shared/jms_notification_overlay.dart';
 import 'package:jms/screens/shared/route_wrapper.dart';
 import 'package:jms/util/adaptive_layout/adaptive_layout.dart';
 import 'package:jms/util/deep_link_helper.dart';
+import 'package:jms/util/localization_helper.dart';
 import 'package:jms/widgets/keyboard/slide_in_keyboard.dart';
 import 'package:jms/widgets/navigation_scaffold/components/adaptive_fab.dart';
 import 'package:jms/widgets/navigation_scaffold/components/jms_app_bar.dart';
@@ -23,22 +24,14 @@ import 'package:jms/widgets/navigation_scaffold/components/jms_app_bar.dart';
 @RoutePage()
 class LoginScreen extends ConsumerStatefulWidget {
   final String? authLink;
-  const LoginScreen({
-    @QueryParam() this.authLink,
-    super.key,
-  });
+  const LoginScreen({@QueryParam() this.authLink, super.key});
 
   @override
   ConsumerState<ConsumerStatefulWidget> createState() => _LoginPageState();
 }
 
 class _LoginPageState extends ConsumerState<LoginScreen> {
-  late final TextEditingController serverTextController = TextEditingController(text: '');
-  final usernameController = TextEditingController();
-  final passwordController = TextEditingController();
-  final FocusNode focusNode = FocusNode();
   bool editUsersMode = false;
-  bool loggingIn = false;
 
   AuthLinkData? parsedAuthLink;
 
@@ -67,67 +60,72 @@ class _LoginPageState extends ConsumerState<LoginScreen> {
   Widget build(BuildContext context) {
     final screen = ref.watch(authProvider.select((value) => value.screen));
     final accounts = ref.watch(authProvider.select((value) => value.accounts));
+    final choosingUser = screen == LoginScreenType.users;
     return RouteWrapper(
       child: CustomKeyboardWrapper(
         child: Scaffold(
-          appBar: JmsAppBar(
-            isDesktop: AdaptiveLayout.of(context).isDesktop,
-          ),
-          extendBody: true,
+          appBar: JmsAppBar(isDesktop: AdaptiveLayout.of(context).isDesktop),
           extendBodyBehindAppBar: true,
-          floatingActionButton: switch (screen) {
-            LoginScreenType.users => Row(
-                mainAxisAlignment: MainAxisAlignment.end,
-                spacing: 16,
-                children: [
-                  AdaptiveFab(
-                    context: context,
-                    key: const Key("new_user_button"),
-                    heroTag: "new_user_button",
-                    child: const Icon(IconsaxPlusLinear.add_square),
-                    onPressed: () => ref.read(authProvider.notifier).addNewUser(),
-                  ).normal,
-                  if (accounts.isNotEmpty)
-                    AdaptiveFab(
-                      context: context,
-                      key: const Key("edit_user_button"),
-                      heroTag: "edit_user_button",
-                      backgroundColor: editUsersMode ? Theme.of(context).colorScheme.errorContainer : null,
-                      child: const Icon(IconsaxPlusLinear.edit_2),
-                      onPressed: () => setState(() => editUsersMode = !editUsersMode),
-                    ).normal,
-                ],
-              ),
-            _ => null,
-          },
+          bottomNavigationBar: choosingUser
+              ? SafeArea(
+                  top: false,
+                  minimum: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.end,
+                    spacing: 16,
+                    children: [
+                      AdaptiveFab(
+                        context: context,
+                        key: const Key("new_user_button"),
+                        heroTag: "new_user_button",
+                        title: context.localized.jmsAddAccount,
+                        child: const Icon(IconsaxPlusLinear.add_square),
+                        onPressed: () => ref.read(authProvider.notifier).addNewUser(),
+                      ).normal,
+                      if (accounts.isNotEmpty)
+                        AdaptiveFab(
+                          context: context,
+                          key: const Key("edit_user_button"),
+                          heroTag: "edit_user_button",
+                          title: editUsersMode ? context.localized.cancel : context.localized.editUser,
+                          backgroundColor: editUsersMode ? Theme.of(context).colorScheme.errorContainer : null,
+                          child: const Icon(IconsaxPlusLinear.edit_2),
+                          onPressed: () => setState(() => editUsersMode = !editUsersMode),
+                        ).normal,
+                    ],
+                  ),
+                )
+              : null,
           body: Center(
             child: ConstrainedBox(
-              constraints: const BoxConstraints(
-                maxWidth: 1000,
+              constraints: const BoxConstraints(maxWidth: 1000),
+              child: ListView(
+                shrinkWrap: true,
+                padding: MediaQuery.paddingOf(
+                  context,
+                ).copyWith(bottom: choosingUser ? 0 : null).add(const EdgeInsets.all(16)),
+                children: [
+                  JmsLogo(
+                    title: choosingUser
+                        ? (editUsersMode ? context.localized.editUser : context.localized.jmsChooseAccount)
+                        : null,
+                  ),
+                  const SizedBox(height: 24),
+                  AnimatedFadeSize(
+                    child: switch (screen) {
+                      LoginScreenType.login ||
+                      LoginScreenType.code => LoginScreenCredentials(authLinkData: parsedAuthLink),
+                      _ => LoginUserGrid(
+                        users: accounts,
+                        onReorder: (from, to) => ref.read(authProvider.notifier).reOrderUsers(from, to),
+                        editMode: editUsersMode,
+                        onPressed: (user) => tapLoggedInAccount(context, user, ref),
+                        onLongPress: (user) => openUserEditDialogue(context, user),
+                      ),
+                    },
+                  ),
+                ],
               ),
-              child: loggingIn
-                  ? const CircularProgressIndicator()
-                  : ListView(
-                      shrinkWrap: true,
-                      padding: MediaQuery.paddingOf(context).add(const EdgeInsetsGeometry.all(16)),
-                      children: [
-                        const JmsLogo(),
-                        const SizedBox(height: 24),
-                        AnimatedFadeSize(
-                          child: switch (screen) {
-                            LoginScreenType.login || LoginScreenType.code => LoginScreenCredentials(
-                                authLinkData: parsedAuthLink,
-                              ),
-                            _ => LoginUserGrid(
-                                users: accounts,
-                                editMode: editUsersMode,
-                                onPressed: (user) => tapLoggedInAccount(context, user, ref),
-                                onLongPress: (user) => openUserEditDialogue(context, user),
-                              ),
-                          },
-                        )
-                      ],
-                    ),
             ),
           ),
         ),

@@ -4,6 +4,8 @@
   "@jmsTvSeriesTab": {
     "placeholders": {"series": {"type": "String"}}
   },
+  "jmsChooseAccount": "Choose an account",
+  "jmsAddAccount": "Add account",
   "segmentActionOff": "Off",
   "segmentActionPromptOnly": "Prompt only",
   "segmentActionAutoSkip": "Auto skip",
