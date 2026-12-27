@@ -1,33 +1,45 @@
-# JMS 0.12.1-jms.86
+# JMS 0.12.1-jms.87
 
 ## 繁體中文 / Traditional Chinese
 
 ### 新增
 
-- 觀看統計可從 Jellyfin 讀取目前帳號的已看與續播紀錄。2026 年度回顧顯示每月時數、活躍天數、熱門作品與類型，並可儲存不含片名與帳號的回顧卡。
-- 追番中心改用週表，可切換日期、查看海報、播出時間、上架狀態和觀看進度。排程依伺服器提供的資料顯示。
+- 2026 年度回顧可按日、週或月查看觀看趨勢，並顯示活躍日期、最長連續紀錄和常看的時段。
+- 追番週表可按日期範圍開啟選單，選擇單日或整週，再用「可看」和「繼續看」篩選集數。
 
 ### 調整
 
-- 改善播放佇列、離線查詢與首頁更新。章節清單的捲動範圍限制在面板內，並減輕播放控制列下方的遮罩。
+- 減少首頁、搜尋、直播節目表及離線媒體庫的重複讀取。大型清單會按需載入海報與播放項目。
+- 管理員變更媒體庫資料夾前可先核對增減清單，套用後逐項確認伺服器結果。
+
+### 修正
+
+- 修正播放清單內有重複歌曲時選錯項目，以及切換帳號後過期回應更新目前畫面的問題。
+- 改善以遙控器瀏覽年度回顧、切換焦點與返回清單的操作。環境光在畫面不可見時暫停額外取樣。
 
 ### 更新注意事項
 
-- 每個項目只按最後播放日期與片長或續播進度估算一次。重看可能改變歸屬年份。本機時間另列。
-- Android TV 預發行版的版本碼為 100097，支援 ARM64 與 ARMv7。
+- Jellyfin 觀看時數按最後播放日期、片長和續播進度估算。每項只計一次，重看可能改變歸屬年份。
+- Android TV 預發行版的版本碼為 100098，支援 ARM64 與 ARMv7。
 
 ## English
 
 ### Added
 
-- Viewing stats now read watched and in-progress items from your Jellyfin account. Your 2026 year in review includes monthly hours, active days, top titles and genres. Save a recap card without titles or account details.
-- Following now shows a weekly schedule with posters, air times, availability and progress when the server supplies them.
+- Explore daily, weekly and monthly trends in your 2026 recap, including active dates, longest streak and favourite viewing times.
+- Select a day or the full week from the date range menu in Following. Filter episodes by availability or resume progress.
 
 ### Changed
 
-- Improved playback queues, offline queries and home updates. Chapter scrolling stays within the panel and the lower playback overlay is lighter.
+- Reduced repeated reads on the home screen, in search, in the live TV guide and in offline libraries. Large lists load posters and queue entries on demand.
+- Administrators can review folder additions and removals before applying them. JMS checks each change against the server.
+
+### Fixed
+
+- Fixed incorrect selection of repeated songs in playlists and stopped stale responses from updating the screen after account changes.
+- Improved remote navigation through the recap and restored focus when returning to lists. Ambient light pauses extra sampling when the picture is hidden.
 
 ### Update notes
 
-- Each item counts once by its last play date and runtime or resume position. Replays can move items to another year. Local tracking is separate.
-- This Android TV prerelease uses version code 100097 and supports ARM64 and ARMv7.
+- Jellyfin viewing hours are estimates based on the last play date, runtime and resume position. Each item counts once. Replays can move an item to another year.
+- The Android TV prerelease uses version code 100098 and supports ARM64 and ARMv7.
