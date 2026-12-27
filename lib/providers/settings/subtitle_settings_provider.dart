@@ -21,8 +21,12 @@ class SubtitleSettingsNotifier extends StateNotifier<SubtitleSettingsModel> {
 
   @override
   set state(SubtitleSettingsModel value) {
-    super.state = value;
+    initialize(value);
     ref.read(sharedUtilityProvider).subtitleSettings = value;
+  }
+
+  void initialize(SubtitleSettingsModel value) {
+    super.state = value;
     if (!kIsWeb && Platform.isAndroid) {
       pigeon.VideoPlayerApi().setSubtitleSettings(
         pigeon.SubtitleSettings(
