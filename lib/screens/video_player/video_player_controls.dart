@@ -441,7 +441,7 @@ class _DesktopControlsState extends ConsumerState<DesktopControls> {
           begin: Alignment.bottomCenter,
           end: Alignment.topCenter,
           colors: [
-            Colors.black.withValues(alpha: 0.8),
+            Colors.black.withValues(alpha: 0.64),
             Colors.black.withValues(alpha: 0),
           ],
         )),
@@ -798,7 +798,7 @@ class _DesktopControlsState extends ConsumerState<DesktopControls> {
     return Consumer(builder: (context, ref2, child) {
       final chapters = ref.read(playBackModel.select((value) => value?.chapters)) ?? [];
       final position = ref.read(mediaPlaybackProvider).position;
-      final enabled = chapters.nextChapter(position) != null;
+      final enabled = chapters.navigationAt(position).next != null;
       return IconButton(
         onPressed: enabled ? () => _nextChapter(ref) : null,
         iconSize: AdaptiveLayout.viewSizeOf(context) == ViewSize.phone ? 24 : 30,
@@ -827,7 +827,7 @@ class _DesktopControlsState extends ConsumerState<DesktopControls> {
   void _previousChapter(WidgetRef ref) {
     final chapters = ref.read(playBackModel.select((value) => value?.chapters)) ?? [];
     final position = ref.read(mediaPlaybackProvider).position;
-    final target = chapters.previousChapter(position);
+    final target = chapters.navigationAt(position).previous;
     if (target == null) return;
     ref.read(videoPlayerProvider).seek(target.startPosition);
     resetTimer();
@@ -836,7 +836,7 @@ class _DesktopControlsState extends ConsumerState<DesktopControls> {
   void _nextChapter(WidgetRef ref) {
     final chapters = ref.read(playBackModel.select((value) => value?.chapters)) ?? [];
     final position = ref.read(mediaPlaybackProvider).position;
-    final next = chapters.nextChapter(position);
+    final next = chapters.navigationAt(position).next;
     if (next == null) return;
     ref.read(videoPlayerProvider).seek(next.startPosition);
     resetTimer();

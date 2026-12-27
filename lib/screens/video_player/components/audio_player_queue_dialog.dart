@@ -1,7 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
 import 'package:auto_route/auto_route.dart';
-import 'package:collection/collection.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:iconsax_plus/iconsax_plus.dart';
 
@@ -54,20 +53,15 @@ class AudioQueueDialog extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final playbackInfo = ref.watch(mediaPlaybackProvider);
-    final currentModel = ref.watch(playBackModel);
+    final shouldWrap = ref.watch(mediaPlaybackProvider.select((state) => state.repeatMode == AudioRepeatMode.all));
+    ref.watch(playBackModel.select((model) => (model?.item.id, model?.playbackQueue)));
     final player = ref.watch(videoPlayerProvider);
 
-    final shouldWrap = playbackInfo.repeatMode == AudioRepeatMode.all;
     final items = player.audioQueueForDisplay(wrapAround: shouldWrap);
-    final currentItem = currentModel?.item;
-    final tempStart = player.temporaryQueueStartInDisplay(wrapAround: shouldWrap);
     final tempCount = player.temporaryQueueCountInDisplay();
 
     return _AudioQueueDialogBody(
       items: items,
-      currentItem: currentItem,
-      tempStart: tempStart,
       tempCount: tempCount,
       onSectionReorder: onSectionReorder,
       playSelected: playSelected,
@@ -77,16 +71,12 @@ class AudioQueueDialog extends ConsumerWidget {
 
 class _AudioQueueDialogBody extends ConsumerStatefulWidget {
   final List<ItemBaseModel> items;
-  final ItemBaseModel? currentItem;
-  final int? tempStart;
   final int? tempCount;
   final QueueSectionReorderCallback onSectionReorder;
   final Function(ItemBaseModel item) playSelected;
 
   const _AudioQueueDialogBody({
     required this.items,
-    required this.currentItem,
-    required this.tempStart,
     required this.tempCount,
     required this.onSectionReorder,
     required this.playSelected,
@@ -133,25 +123,11 @@ class _AudioQueueDialogBodyState extends ConsumerState<_AudioQueueDialogBody> {
   @override
   Widget build(BuildContext context) {
     final items = widget.items;
-    final tempStart = widget.tempStart;
     final tempCount = widget.tempCount ?? 0;
 
     final nowPlaying = items.firstOrNull;
 
-    final nextUpItems = <ItemBaseModel>[];
-    final existingItems = <ItemBaseModel>[];
-
-    if (items.isNotEmpty) {
-      final tempEnd = tempStart != null ? tempStart + tempCount : -1;
-      for (var i = 1; i < items.length; i++) {
-        final isNextUp = tempStart != null && tempCount > 0 && i >= tempStart && i < tempEnd;
-        if (isNextUp) {
-          nextUpItems.add(items[i]);
-        } else {
-          existingItems.add(items[i]);
-        }
-      }
-    }
+    final (nextUpItems, existingItems) = queueSections(items, tempCount);
 
     return SizedBox(
       height: MediaQuery.sizeOf(context).height * 0.85,
@@ -213,90 +189,96 @@ class _AudioQueueDialogBodyState extends ConsumerState<_AudioQueueDialogBody> {
             ],
             const Divider(),
             Expanded(
-              child: ListView(
-                padding: const EdgeInsets.only(bottom: 24),
-                children: [
-                  if (nextUpItems.isNotEmpty) ...[
-                    Container(
+              child: CustomScrollView(
+                slivers: [
+                  if (nextUpItems.isNotEmpty)
+                    DecoratedSliver(
                       decoration: BoxDecoration(
                         color: Theme.of(context).colorScheme.surfaceContainerLow,
                         borderRadius: BorderRadius.circular(8),
                       ),
-                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                      child: Column(
-                        children: [
-                          _QueueSectionHeader(
-                            icon: IconsaxPlusBold.music_playlist,
-                            title: context.localized.upNext,
-                            trailing: IconButton(
-                              tooltip: context.localized.clear,
-                              onPressed: () async {
-                                await ref.read(videoPlayerProvider.notifier).clearTemporaryQueue();
+                      sliver: SliverPadding(
+                        padding: const EdgeInsets.fromLTRB(8, 4, 8, 12),
+                        sliver: SliverMainAxisGroup(
+                          slivers: [
+                            SliverToBoxAdapter(
+                              child: _QueueSectionHeader(
+                                icon: IconsaxPlusBold.music_playlist,
+                                title: context.localized.upNext,
+                                trailing: IconButton(
+                                  tooltip: context.localized.clear,
+                                  onPressed: () async {
+                                    await ref.read(videoPlayerProvider.notifier).clearTemporaryQueue();
+                                  },
+                                  icon: const Icon(Icons.clear_all_rounded),
+                                ),
+                              ),
+                            ),
+                            _QueueSortList(
+                              items: nextUpItems,
+                              onReorder: (oldIndex, newIndex) {
+                                widget.onSectionReorder(AudioQueueSection.nextUp, oldIndex, newIndex);
                               },
-                              icon: const Icon(Icons.clear_all_rounded),
+                              onTapItem: (item) {
+                                widget.playSelected(item);
+                                context.maybePop();
+                              },
+                              onShowItemActions: (index, item, globalPosition) => _showItemActionsMenu(
+                                item,
+                                globalPosition,
+                                removeAction: () => ref.read(videoPlayerProvider.notifier).removeAudioQueueSectionItem(
+                                      AudioQueueSection.nextUp,
+                                      index,
+                                    ),
+                              ),
                             ),
-                          ),
-                          _QueueSortList(
-                            items: nextUpItems,
-                            onReorder: (oldIndex, newIndex) {
-                              widget.onSectionReorder(
-                                AudioQueueSection.nextUp,
-                                oldIndex,
-                                newIndex,
-                              );
-                            },
-                            onTapItem: (item) {
-                              widget.playSelected(item);
-                              context.maybePop();
-                            },
-                            onShowItemActions: (index, item, globalPosition) => _showItemActionsMenu(
-                              item,
-                              globalPosition,
-                              removeAction: () => ref.read(videoPlayerProvider.notifier).removeAudioQueueSectionItem(
-                                    AudioQueueSection.nextUp,
-                                    index,
-                                  ),
-                            ),
-                          ),
-                          const SizedBox(height: 8),
-                        ],
+                          ],
+                        ),
                       ),
                     ),
-                  ],
-                  _QueueSectionHeader(
-                    icon: IconsaxPlusBold.row_vertical,
-                    title: context.localized.queue,
+                  SliverToBoxAdapter(
+                    child: _QueueSectionHeader(
+                      icon: IconsaxPlusBold.row_vertical,
+                      title: context.localized.queue,
+                    ),
                   ),
                   if (existingItems.isEmpty)
-                    Opacity(
-                      opacity: 0.6,
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                        child: Text(
-                          context.localized.queueIsEmpty,
-                          style: Theme.of(context).textTheme.bodyMedium,
+                    SliverToBoxAdapter(
+                      child: Opacity(
+                        opacity: 0.6,
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                          child: Text(
+                            context.localized.queueIsEmpty,
+                            style: Theme.of(context).textTheme.bodyMedium,
+                          ),
                         ),
                       ),
                     )
                   else
-                    ...existingItems.mapIndexed(
-                      (index, item) => _QueueTile(
-                        item: item,
-                        onTap: () {
-                          widget.playSelected(item);
-                          context.maybePop();
-                        },
-                        onShowActions: (globalPosition) => _showItemActionsMenu(
-                          item,
-                          globalPosition,
-                          removeAction: () => ref.read(videoPlayerProvider.notifier).removeAudioQueueSectionItem(
-                                AudioQueueSection.existing,
-                                index,
-                              ),
-                        ),
-                        dragIndex: null,
-                      ),
-                    )
+                    SliverList.builder(
+                      itemCount: existingItems.length,
+                      itemBuilder: (context, index) {
+                        final item = existingItems[index];
+                        return _QueueTile(
+                          item: item,
+                          onTap: () {
+                            widget.playSelected(item);
+                            context.maybePop();
+                          },
+                          onShowActions: (globalPosition) => _showItemActionsMenu(
+                            item,
+                            globalPosition,
+                            removeAction: () => ref.read(videoPlayerProvider.notifier).removeAudioQueueSectionItem(
+                                  AudioQueueSection.existing,
+                                  index,
+                                ),
+                          ),
+                          dragIndex: null,
+                        );
+                      },
+                    ),
+                  const SliverToBoxAdapter(child: SizedBox(height: 24)),
                 ],
               ),
             ),
@@ -357,10 +339,8 @@ class _QueueSortList extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return ReorderableListView.builder(
-      shrinkWrap: true,
-      physics: const NeverScrollableScrollPhysics(),
-      buildDefaultDragHandles: false,
+    return SliverReorderableList(
+      proxyDecorator: (child, index, animation) => Material(elevation: 6, child: child),
       itemCount: items.length,
       onReorderItem: onReorder,
       itemBuilder: (context, index) {
