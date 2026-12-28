@@ -21,6 +21,7 @@ import 'package:jms/screens/shared/media/components/poster_overlays.dart';
 import 'package:jms/theme.dart';
 import 'package:jms/theme/tv_palette.dart';
 import 'package:jms/util/adaptive_layout/adaptive_layout.dart';
+import 'package:jms/util/interface_motion.dart';
 import 'package:jms/util/jms_image.dart';
 import 'package:jms/util/focus_provider.dart';
 import 'package:jms/util/item_base_model/item_base_model_extensions.dart';
@@ -32,7 +33,6 @@ import 'package:jms/widgets/shared/horizontal_list.dart';
 import 'package:jms/widgets/shared/item_actions.dart';
 import 'package:jms/widgets/shared/modal_bottom_sheet.dart';
 
-const Duration _kAnimationDuration = Duration(milliseconds: 200);
 
 class TVLandscapePoster extends ConsumerWidget {
   static const Widget placeholder = _TVPosterPlaceholder();
@@ -354,7 +354,7 @@ class _TVPosterRowState extends ConsumerState<TVPosterRow> {
           ),
         ),
         AnimatedSize(
-          duration: ref.watch(lowResourceModeProvider) || _hasFocus ? Duration.zero : _kAnimationDuration,
+          duration: ref.watch(lowResourceModeProvider) || _hasFocus ? Duration.zero : InterfaceMotion.of(context),
           curve: Curves.easeInOut,
           alignment: AlignmentDirectional.topStart,
           child: _hasFocus
@@ -396,6 +396,7 @@ class _TVPosterItem extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final duration = ref.watch(lowResourceModeProvider) ? Duration.zero : InterfaceMotion.of(context);
     final overlayColor = Theme.of(context).colorScheme.surfaceContainer.harmonizeWith(Colors.black);
 
     final radius = JmsTheme.defaultShape.borderRadius;
@@ -406,7 +407,7 @@ class _TVPosterItem extends ConsumerWidget {
       onSecondaryTapDown: (details) => _showContextMenu(context, ref, details.globalPosition),
       onFocusChanged: onFocusChanged,
       child: AnimatedContainer(
-        duration: _kAnimationDuration,
+        duration: duration,
         curve: Curves.easeInOut,
         width: width,
         height: height,
@@ -429,7 +430,7 @@ class _TVPosterItem extends ConsumerWidget {
                   placeHolder: TVLandscapePoster.placeholder,
                 ),
               AnimatedOpacity(
-                duration: _kAnimationDuration,
+                duration: duration,
                 opacity: focused ? 0 : 1,
                 child: JmsImage(
                   key: ValueKey(poster.tvPosterSmall?.key ?? "${poster.id}_small"),
@@ -439,6 +440,7 @@ class _TVPosterItem extends ConsumerWidget {
               ),
               if (showLarge)
                 AnimatedVisibility(
+                  duration: duration,
                   child: Container(
                     decoration: BoxDecoration(
                       gradient: LinearGradient(

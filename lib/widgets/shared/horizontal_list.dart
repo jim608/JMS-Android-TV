@@ -11,6 +11,7 @@ import 'package:jms/providers/settings/home_settings_provider.dart';
 import 'package:jms/screens/shared/media/poster_widget.dart';
 import 'package:jms/util/adaptive_layout/adaptive_layout.dart';
 import 'package:jms/util/focus_provider.dart';
+import 'package:jms/util/interface_motion.dart';
 import 'package:jms/util/jms_smooth_scroll.dart';
 import 'package:jms/util/list_padding.dart';
 import 'package:jms/util/sticky_header_text.dart';
@@ -132,9 +133,9 @@ class _HorizontalListState extends ConsumerState<HorizontalList> with TickerProv
       final collapse = previous != null && previous != this && previous.mounted ? previous._pendingCollapse(box) : 0.0;
       final position = scrollable.position;
       final target = viewport.getOffsetToReveal(box, widget.revealAlignment).offset - collapse;
-      position.animateTo(
+      position.moveTo(
         target.clamp(position.minScrollExtent, math.max(position.minScrollExtent, position.maxScrollExtent - collapse)),
-        duration: duration,
+        duration: InterfaceMotion.resolve(context, duration),
         curve: Curves.fastOutSlowIn,
       );
     });
@@ -203,8 +204,9 @@ class _HorizontalListState extends ConsumerState<HorizontalList> with TickerProv
     final target = _cumulativeOffset(index).clamp(0, _scrollController.position.maxScrollExtent);
 
     _disposeScrollAnimation();
+    if (_scrollController.offset == target) return;
 
-    if (instant) {
+    if (instant || MediaQuery.disableAnimationsOf(context)) {
       if (_scrollController.hasClients) _scrollController.jumpTo(target.toDouble());
       return;
     }
@@ -246,18 +248,22 @@ class _HorizontalListState extends ConsumerState<HorizontalList> with TickerProv
   }
 
   void _scrollToStart() {
-    _scrollController.animateTo(
+    _disposeScrollAnimation();
+    if (!_scrollController.hasClients) return;
+    _scrollController.position.moveTo(
       0,
-      duration: const Duration(milliseconds: 250),
+      duration: InterfaceMotion.of(context),
       curve: Curves.fastOutSlowIn,
     );
   }
 
   Future<void> _scrollToEnd() async {
     final offset = (_firstItemWidth ?? 200) * widget.items.length + 200;
-    _scrollController.animateTo(
+    _disposeScrollAnimation();
+    if (!_scrollController.hasClients) return;
+    _scrollController.position.moveTo(
       math.min(offset, _scrollController.position.maxScrollExtent),
-      duration: const Duration(milliseconds: 250),
+      duration: InterfaceMotion.of(context),
       curve: Curves.fastOutSlowIn,
     );
   }
@@ -314,9 +320,11 @@ class _HorizontalListState extends ConsumerState<HorizontalList> with TickerProv
                         child: IconButton(
                             tooltip: MaterialLocalizations.of(context).previousPageTooltip,
                             onPressed: () {
-                              _scrollController.animateTo(
+                              _disposeScrollAnimation();
+    if (!_scrollController.hasClients) return;
+    _scrollController.position.moveTo(
                                   _scrollController.offset + -(MediaQuery.of(context).size.width / 1.75),
-                                  duration: const Duration(milliseconds: 250),
+                                  duration: InterfaceMotion.of(context),
                                   curve: Curves.easeInOut);
                             },
                             icon: Icon(
@@ -338,9 +346,11 @@ class _HorizontalListState extends ConsumerState<HorizontalList> with TickerProv
                         child: IconButton(
                             tooltip: MaterialLocalizations.of(context).nextPageTooltip,
                             onPressed: () {
-                              _scrollController.animateTo(
+                              _disposeScrollAnimation();
+    if (!_scrollController.hasClients) return;
+    _scrollController.position.moveTo(
                                   _scrollController.offset + (MediaQuery.of(context).size.width / 1.75),
-                                  duration: const Duration(milliseconds: 250),
+                                  duration: InterfaceMotion.of(context),
                                   curve: Curves.easeInOut);
                             },
                             icon: Icon(
