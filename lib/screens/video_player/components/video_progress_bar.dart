@@ -269,7 +269,8 @@ class _ChapterProgressSliderState extends ConsumerState<VideoProgressBar> {
                       width: constraints.maxHeight,
                       child: Center(
                         child: AnimatedContainer(
-                          duration: const Duration(milliseconds: 125),
+                          duration: InterfaceMotion.of(context, quick: true),
+                          curve: Curves.easeOutCubic,
                           height: isVisible ? sliderHeight * 3.5 : sliderHeight,
                           width: sliderHeight,
                           alignment: Alignment.center,

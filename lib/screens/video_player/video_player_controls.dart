@@ -28,6 +28,7 @@ import 'package:jms/providers/user_provider.dart';
 import 'package:jms/providers/video_player_provider.dart';
 import 'package:jms/screens/shared/default_title_bar.dart';
 import 'package:jms/screens/shared/media/components/item_logo.dart';
+import 'package:jms/screens/video_player/components/player_controls_fade.dart';
 import 'package:jms/screens/video_player/components/video_playback_information.dart';
 import 'package:jms/screens/video_player/components/player_controller_navigation.dart';
 import 'package:jms/screens/video_player/components/chapter_navigation_controls.dart';
@@ -89,7 +90,6 @@ class _DesktopControlsState extends ConsumerState<DesktopControls> {
 
   double? previousVolume;
 
-  final fadeDuration = const Duration(milliseconds: 350);
   bool showOverlay = true;
   SystemUiMode? _currentSystemUiMode;
 
@@ -262,30 +262,26 @@ class _DesktopControlsState extends ConsumerState<DesktopControls> {
                     Consumer(builder: (context, ref, child) {
                       final playing = ref.watch(mediaPlaybackProvider.select((value) => value.playing));
                       final buffering = ref.watch(mediaPlaybackProvider.select((value) => value.buffering));
-                      return playButton(playing, buffering);
+                      return PlayerResumeButton(
+                        visible: showOverlay && !playing && !buffering,
+                        onPressed: () => ref.read(videoPlayerProvider).play(),
+                      );
                     }),
-                  ExcludeFocus(
-                    excluding: !controlsVisible,
-                    child: IgnorePointer(
-                      ignoring: !controlsVisible,
-                      child: AnimatedOpacity(
-                        duration: fadeDuration,
-                        opacity: controlsVisible ? 1 : 0,
-                        child: Column(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                          children: [
-                            topButtons(context),
-                            Flexible(
-                              child: SingleChildScrollView(
-                                key: _bottomControlsKey,
-                                primary: false,
-                                reverse: true,
-                                child: bottomButtons(context),
-                              ),
-                            ),
-                          ],
+                  PlayerControlsFade(
+                    visible: controlsVisible,
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        topButtons(context),
+                        Flexible(
+                          child: SingleChildScrollView(
+                            key: _bottomControlsKey,
+                            primary: false,
+                            reverse: true,
+                            child: bottomButtons(context),
+                          ),
                         ),
-                      ),
+                      ],
                     ),
                   ),
                   VideoPlayerSeekIndicator(controller: _seekController),
@@ -318,30 +314,6 @@ class _DesktopControlsState extends ConsumerState<DesktopControls> {
       );
     }
     return mediaQuery.copyWith(padding: _stablePadding, viewPadding: _stablePadding);
-  }
-
-  Widget playButton(bool playing, bool buffering) {
-    return ExcludeFocus(
-      excluding: playing || buffering || !showOverlay,
-      child: IgnorePointer(
-        ignoring: playing || buffering || !showOverlay,
-        child: Align(
-          alignment: Alignment.center,
-          child: AnimatedScale(
-            curve: Curves.easeInOutCubicEmphasized,
-            scale: !showOverlay || playing || buffering ? 0 : 1,
-            duration: const Duration(milliseconds: 250),
-            child: IconButton.outlined(
-              onPressed: () => ref.read(videoPlayerProvider).play(),
-              isSelected: true,
-              iconSize: 65,
-              tooltip: "Resume video",
-              icon: const Icon(IconsaxPlusBold.play),
-            ),
-          ),
-        ),
-      ),
-    );
   }
 
   Widget topButtons(BuildContext context) {
