@@ -164,7 +164,6 @@ class _NavigationScaffoldState extends ConsumerState<NavigationScaffold> {
                 visible: !showAudioFullScreen &&
                     (isHomeScreen && AdaptiveLayout.viewSizeOf(scaffoldContext) == ViewSize.phone),
                 hiddenHeight: calculatedBottomViewPadding,
-                duration: const Duration(milliseconds: 250),
                 child: HideOnScroll(
                   controller: AdaptiveLayout.scrollOf(scaffoldContext, currentTab),
                   forceHide: !homeRoutes.any((element) => element.name.contains(currentLocation)),
