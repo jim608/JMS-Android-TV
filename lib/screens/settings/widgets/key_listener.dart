@@ -10,6 +10,7 @@ import 'package:jms/providers/settings/video_player_settings_provider.dart';
 import 'package:jms/screens/settings/settings_scaffold.dart';
 import 'package:jms/screens/shared/jms_notification_overlay.dart';
 import 'package:jms/theme.dart';
+import 'package:jms/util/interface_motion.dart';
 import 'package:jms/util/localization_helper.dart';
 import 'package:jms/widgets/shared/ensure_visible.dart';
 
@@ -43,13 +44,10 @@ class KeyCombinationWidget extends StatelessWidget {
           onChanged: (value) => onChanged(comboKey.setKeys(value?.key, modifier: value?.modifier, alt: true)),
         ),
       ],
-      AnimatedSwitcher(
-        duration: const Duration(milliseconds: 250),
-        child: IconButton(
-          onPressed: currentKey == defaultKey || currentKey == null ? null : () => onChanged(defaultKey),
-          iconSize: 24,
-          icon: const Icon(IconsaxPlusBold.broom),
-        ),
+      IconButton(
+        onPressed: currentKey == defaultKey || currentKey == null ? null : () => onChanged(defaultKey),
+        iconSize: 24,
+        icon: const Icon(IconsaxPlusBold.broom),
       ),
     ];
     if (TvSettingsStyle.of(context)) {
@@ -234,7 +232,7 @@ class KeyListenerWidgetState extends ConsumerState<KeyListenerWidget> {
                 ),
               ),
               child: AnimatedSize(
-                duration: const Duration(milliseconds: 125),
+                duration: InterfaceMotion.of(context, quick: true),
                 child: Stack(
                   alignment: Alignment.center,
                   children: [

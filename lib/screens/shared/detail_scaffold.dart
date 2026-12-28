@@ -20,6 +20,7 @@ import 'package:jms/shaders/fade_edges.dart';
 import 'package:jms/theme.dart';
 import 'package:jms/theme/tv_palette.dart';
 import 'package:jms/util/adaptive_layout/adaptive_layout.dart';
+import 'package:jms/util/interface_motion.dart';
 import 'package:jms/util/jms_image.dart';
 import 'package:jms/util/jms_smooth_scroll.dart';
 import 'package:jms/util/localization_helper.dart';
@@ -374,7 +375,8 @@ class _DetailScaffoldState extends ConsumerState<DetailScaffold> {
                         ),
                         const Spacer(),
                         AnimatedSize(
-                          duration: const Duration(milliseconds: 250),
+                          duration: InterfaceMotion.of(context),
+                          curve: InterfaceMotion.curve,
                           child: Container(
                             decoration: BoxDecoration(
                                 color: backGroundColor,
