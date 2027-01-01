@@ -41,6 +41,12 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   final scrollController = JmsSmoothScrollController();
 
   @override
+  void dispose() {
+    scrollController.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
     final classic = ref.watch(classicInterfaceProvider);
     final cinematic = ref.watch(modernTvInterfaceProvider);
@@ -129,15 +135,11 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   }
 
   Widget _singlePane(BuildContext context, bool classic, bool cinematic, Widget content) {
-    final panes = Stack(
-      children: [
-        _leftPane(context, classic, cinematic),
-        TabBackGesture(
-          enabled: context.tabsRouter.activeIndex != 0,
-          onBack: () => context.tabsRouter.setActiveIndex(0),
-          child: content,
-        ),
-      ],
+    final panes = SinglePaneTabs(
+      showDetail: context.tabsRouter.activeIndex != 0,
+      onBack: () => context.tabsRouter.setActiveIndex(0),
+      menu: _leftPane(context, classic, cinematic),
+      detail: content,
     );
     return cinematic ? _cinematicPanel(context, panes) : Card(elevation: 0, child: panes);
   }
