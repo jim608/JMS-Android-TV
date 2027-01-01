@@ -14,6 +14,7 @@ import 'package:jms/providers/user_provider.dart';
 import 'package:jms/providers/window_title_provider.dart';
 import 'package:jms/routes/auto_router.gr.dart';
 import 'package:jms/screens/shared/media/tv_slider_banner.dart';
+import 'package:jms/screens/shared/detail_viewport.dart';
 import 'package:jms/screens/syncing/sync_button.dart';
 import 'package:jms/screens/syncing/sync_item_details.dart';
 import 'package:jms/shaders/fade_edges.dart';
@@ -136,10 +137,11 @@ class _DetailScaffoldState extends ConsumerState<DetailScaffold> {
           ? sideBarPadding + horizontalPadding + safeArea.right
           : outerPadding,
     );
-    final topRowPadding = safeArea
+    final separateToolbar = DetailViewport.separatesToolbar(context);
+    final topRowPadding = (separateToolbar ? safeArea.copyWith(bottom: 0) : safeArea)
         .add(directionalSidePadding.resolve(Directionality.of(context)))
         .add(EdgeInsets.only(top: topBarPadding))
-        .add(EdgeInsets.symmetric(horizontal: horizontalPadding, vertical: 12));
+        .add(EdgeInsets.symmetric(horizontal: horizontalPadding, vertical: separateToolbar ? 4 : 12));
 
     Widget viewport(BuildContext context, ScrollController controller, {required List<Widget> artwork}) {
       final content = Column(
@@ -205,9 +207,8 @@ class _DetailScaffoldState extends ConsumerState<DetailScaffold> {
         child: (context) => Scaffold(
           backgroundColor: tvVideo ? TVSliderBanner.canvasColor : Theme.of(context).colorScheme.surface,
           extendBodyBehindAppBar: true,
-          body: Stack(
-            children: [
-              JmsScrollControllerScope(
+          body: DetailViewport(
+            child: JmsScrollControllerScope(
                 controller: widget.scrollController,
                 builder: (context, controller) {
                   return viewport(
@@ -335,7 +336,7 @@ class _DetailScaffoldState extends ConsumerState<DetailScaffold> {
                   );
                 },
               ),
-              //Top row buttons
+            toolbar: [
               if (tvVideo && AdaptiveLayout.inputDeviceOf(context) == InputDevice.dPad)
                 Padding(
                   padding: topRowPadding,
