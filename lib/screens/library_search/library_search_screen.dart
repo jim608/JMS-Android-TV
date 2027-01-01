@@ -45,6 +45,7 @@ import 'package:jms/util/map_bool_helper.dart';
 import 'package:jms/util/position_provider.dart';
 import 'package:jms/util/refresh_state.dart';
 import 'package:jms/util/router_extension.dart';
+import 'package:jms/util/themes_data.dart';
 import 'package:jms/widgets/navigation_scaffold/components/background_image.dart';
 import 'package:jms/widgets/navigation_scaffold/components/settings_user_icon.dart';
 import 'package:jms/widgets/shared/bottom_menu_bar.dart';
@@ -181,7 +182,8 @@ class _LibrarySearchScreenState extends ConsumerState<LibrarySearchScreen> {
             _ => null,
           };
 
-    final toolbarSurface = Theme.of(context).colorScheme.surface;
+    final categoryTheme = tvCategoryTitle == null ? null : ThemesData.darkOf(context);
+    final toolbarSurface = (categoryTheme ?? Theme.of(context)).colorScheme.surface;
     final floatingAppBar = tvCategoryTitle != null || AdaptiveLayout.layoutModeOf(context) != LayoutMode.single;
 
     final toolbarHeight = 55.0;
@@ -525,7 +527,7 @@ class _LibrarySearchScreenState extends ConsumerState<LibrarySearchScreen> {
       }
     }
 
-    return MediaQuery(
+    final content = MediaQuery(
       data: mediaQuery.copyWith(
         padding: mediaQuery.padding.copyWith(top: mediaQuery.padding.top + adaptiveLayout.topBarHeight),
         viewPadding: mediaQuery.viewPadding.copyWith(top: mediaQuery.viewPadding.top + adaptiveLayout.topBarHeight),
@@ -717,6 +719,7 @@ class _LibrarySearchScreenState extends ConsumerState<LibrarySearchScreen> {
         ),
       ),
     );
+    return categoryTheme == null ? content : Theme(data: categoryTheme, child: content);
   }
 }
 

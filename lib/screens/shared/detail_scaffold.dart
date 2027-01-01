@@ -512,11 +512,7 @@ class _DetailScaffoldState extends ConsumerState<DetailScaffold> {
     );
     if (!tvVideo || Theme.brightnessOf(context) == Brightness.dark) return detail;
     return Theme(
-      data: ThemesData.maybeOf(context)?.dark ?? JmsTheme.theme(
-        JmsTheme.defaultScheme(Brightness.dark),
-        DynamicSchemeVariant.tonalSpot,
-        locale: Localizations.localeOf(context),
-      ),
+      data: ThemesData.darkOf(context),
       child: detail,
     );
   }

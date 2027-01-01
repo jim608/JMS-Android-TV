@@ -25,6 +25,7 @@ import 'package:jms/util/adaptive_layout/adaptive_layout.dart';
 import 'package:jms/util/jms_smooth_scroll.dart';
 import 'package:jms/util/localization_helper.dart';
 import 'package:jms/util/theme_extensions.dart';
+import 'package:jms/util/themes_data.dart';
 import 'package:jms/util/window_actions.dart';
 import 'package:jms/widgets/shared/tab_back_gesture.dart';
 
@@ -87,7 +88,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     );
     if (!cinematic) return tabs;
 
-    final theme = Theme.of(context);
+    final theme = ThemesData.darkOf(context);
     final inset = TVSliderBanner.contentInset(MediaQuery.sizeOf(context).width);
     return TvSettingsStyle(
       child: Theme(

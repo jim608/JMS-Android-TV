@@ -317,6 +317,11 @@ void main() {
         (w) => w is DecoratedBox && w.decoration == TvPalette.pinnedBarBackground,
       );
       expect(tester.getRect(background), tester.getRect(find.byType(LibraryAppBar)));
+      for (final type in [LibraryAppBar, LibraryViews]) {
+        final theme = Theme.of(tester.element(find.byType(type)));
+        expect(theme.brightness, Brightness.dark);
+        expect(theme.colorScheme.onSurface.computeLuminance(), greaterThan(.5));
+      }
       expect(tester.takeException(), isNull);
     });
   }

@@ -83,6 +83,7 @@ Future<RootStackRouter> _mount(
   WidgetTester tester, {
   required bool phone,
   bool tv = false,
+  Brightness brightness = Brightness.dark,
   bool classic = false,
   double scale = 1,
   bool preferencesLoaded = true,
@@ -100,7 +101,7 @@ Future<RootStackRouter> _mount(
   final prefs = await SharedPreferences.getInstance();
   const locale = Locale.fromSubtags(languageCode: 'zh', scriptCode: 'Hant');
   final theme = JmsTheme.theme(
-    JmsTheme.defaultScheme(Brightness.dark),
+    JmsTheme.defaultScheme(brightness),
     DynamicSchemeVariant.tonalSpot,
     locale: locale,
     useClassicInterface: classic,
@@ -388,6 +389,22 @@ void main() {
     expect(find.byType(ProfileSettingsPage), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
+
+  for (final classic in [false, true]) {
+    testWidgets('TV settings respect the background under a light system theme, classic=$classic', (tester) async {
+      await _mount(tester, phone: false, tv: true, brightness: Brightness.light, classic: classic);
+      final panel = tester.element(find.byType(SettingsScaffold).first);
+      final theme = Theme.of(panel);
+      expect(theme.brightness, classic ? Brightness.light : Brightness.dark);
+      final text = theme.textTheme.bodyMedium!.color!;
+      final surface = theme.colorScheme.surface;
+      final foreground = Color.alphaBlend(text, surface);
+      final a = foreground.computeLuminance();
+      final b = surface.computeLuminance();
+      expect(((a > b ? a : b) + .05) / ((a > b ? b : a) + .05), greaterThanOrEqualTo(4.5));
+      expect(tester.takeException(), isNull);
+    });
+  }
 
   testWidgets('classic TV settings keep the existing sidebar', (tester) async {
     await _mount(tester, phone: false, tv: true, classic: true);

@@ -37,7 +37,6 @@ import 'package:jms/screens/shared/media/poster_row.dart';
 import 'package:jms/screens/shared/media/tv_slider_banner.dart';
 import 'package:jms/screens/shared/nested_scaffold.dart';
 import 'package:jms/screens/shared/nested_sliver_appbar.dart';
-import 'package:jms/theme.dart';
 import 'package:jms/theme/tv_palette.dart';
 import 'package:jms/util/adaptive_layout/adaptive_layout.dart';
 import 'package:jms/util/focus_provider.dart';
@@ -166,9 +165,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
     final barHeight = AdaptiveLayout.of(context).topBarHeight;
     final scroll = AdaptiveLayout.scrollOf(context, HomeTabs.dashboard);
     return Theme(
-      data: ThemesData.maybeOf(context)?.dark ??
-          JmsTheme.theme(JmsTheme.defaultScheme(Brightness.dark), DynamicSchemeVariant.tonalSpot,
-              locale: Localizations.localeOf(context)),
+      data: ThemesData.darkOf(context),
       child: Stack(
         fit: StackFit.expand,
         children: [
