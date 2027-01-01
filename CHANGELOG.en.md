@@ -1,3 +1,20 @@
+# JMS 0.12.1-jms.88
+
+## Changed
+
+- The home carousel pauses when it leaves the screen. The player combines consecutive seek commands into a single on-screen indicator.
+- Large subtitle files and viewing history now load in the background to reduce interruptions while scrolling.
+
+## Fixed
+
+- Video details keep their dark background during loading, retries and transitions. When a logo is missing, long titles can wrap clear of the controls.
+- Fixed the details screen entering picture-in-picture when opening the native player. Tracks selected from an album now play in the order shown.
+- Improved text contrast in settings and categories. Time fields can scroll into view while the on-screen keyboard is open.
+
+## Update notes
+
+- The Android TV prerelease uses version code 100099 and supports ARM64 and ARMv7.
+
 # JMS 0.12.1-jms.87
 
 ## Added

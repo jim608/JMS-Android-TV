@@ -1,45 +1,35 @@
-# JMS 0.12.1-jms.87
+# JMS 0.12.1-jms.88
 
 ## 繁體中文 / Traditional Chinese
 
-### 新增
-
-- 2026 年度回顧可按日、週或月查看觀看趨勢，並顯示活躍日期、最長連續紀錄和常看的時段。
-- 追番週表可按日期範圍開啟選單，選擇單日或整週，再用「可看」和「繼續看」篩選集數。
-
 ### 調整
 
-- 減少首頁、搜尋、直播節目表及離線媒體庫的重複讀取。大型清單會按需載入海報與播放項目。
-- 管理員變更媒體庫資料夾前可先核對增減清單，套用後逐項確認伺服器結果。
+- 首頁輪播離開畫面後會暫停。連續快轉或倒轉時，播放器會合併顯示跳轉提示。
+- 大型字幕檔與觀看紀錄改在背景處理，減少捲動清單時的停頓。
 
 ### 修正
 
-- 修正播放清單內有重複歌曲時選錯項目，以及切換帳號後過期回應更新目前畫面的問題。
-- 改善以遙控器瀏覽年度回顧、切換焦點與返回清單的操作。環境光在畫面不可見時暫停額外取樣。
+- 影片詳情載入、重試和淡入時維持深色背景。缺少標誌圖時，長片名可換行顯示，避免被按鈕遮住。
+- 修正開啟原生播放器時詳情頁誤入子母畫面，以及從專輯選歌時播放順序與畫面不一致的問題。
+- 改善設定與分類頁的文字對比。開啟螢幕鍵盤時，可捲動至正在編輯的時間欄位。
 
 ### 更新注意事項
 
-- Jellyfin 觀看時數按最後播放日期、片長和續播進度估算。每項只計一次，重看可能改變歸屬年份。
-- Android TV 預發行版的版本碼為 100098，支援 ARM64 與 ARMv7。
+- Android TV 預發行版的版本碼為 100099，支援 ARM64 與 ARMv7。
 
 ## English
 
-### Added
-
-- Explore daily, weekly and monthly trends in your 2026 recap, including active dates, longest streak and favourite viewing times.
-- Select a day or the full week from the date range menu in Following. Filter episodes by availability or resume progress.
-
 ### Changed
 
-- Reduced repeated reads on the home screen, in search, in the live TV guide and in offline libraries. Large lists load posters and queue entries on demand.
-- Administrators can review folder additions and removals before applying them. JMS checks each change against the server.
+- The home carousel pauses when it leaves the screen. The player combines consecutive seek commands into a single on-screen indicator.
+- Large subtitle files and viewing history now load in the background to reduce interruptions while scrolling.
 
 ### Fixed
 
-- Fixed incorrect selection of repeated songs in playlists and stopped stale responses from updating the screen after account changes.
-- Improved remote navigation through the recap and restored focus when returning to lists. Ambient light pauses extra sampling when the picture is hidden.
+- Video details keep their dark background during loading, retries and transitions. When a logo is missing, long titles can wrap clear of the controls.
+- Fixed the details screen entering picture-in-picture when opening the native player. Tracks selected from an album now play in the order shown.
+- Improved text contrast in settings and categories. Time fields can scroll into view while the on-screen keyboard is open.
 
 ### Update notes
 
-- Jellyfin viewing hours are estimates based on the last play date, runtime and resume position. Each item counts once. Replays can move an item to another year.
-- The Android TV prerelease uses version code 100098 and supports ARM64 and ARMv7.
+- The Android TV prerelease uses version code 100099 and supports ARM64 and ARMv7.
