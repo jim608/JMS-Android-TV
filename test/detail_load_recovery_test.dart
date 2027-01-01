@@ -4,10 +4,13 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:jms/l10n/generated/app_localizations.dart';
+import 'package:jms/providers/settings/home_settings_provider.dart';
 import 'package:jms/routes/nested_details_screen.dart';
 import 'package:jms/screens/shared/detail_load_state.dart';
+import 'package:jms/theme/tv_palette.dart';
 
-Widget host(Widget child) => ProviderScope(
+Widget host(Widget child, {bool tv = false}) => ProviderScope(
+      overrides: [modernTvInterfaceProvider.overrideWithValue(tv)],
       child: MaterialApp(
         localizationsDelegates: AppLocalizations.localizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
@@ -17,6 +20,16 @@ Widget host(Widget child) => ProviderScope(
     );
 
 void main() {
+  testWidgets('TV keeps a dark transition canvas and readable retry controls on a light system', (tester) async {
+    await tester.pumpWidget(host(const DetailsScreen(), tv: true));
+    final canvas = tester.widget<Hero>(find.byType(Hero)).child as Container;
+    expect((canvas.decoration as BoxDecoration).color, TvPalette.canvas);
+    expect(Theme.brightnessOf(tester.element(find.byType(DetailLoadState))), Brightness.dark);
+    await tester.pumpAndSettle();
+    expect(Theme.brightnessOf(tester.element(find.text('Retry'))), Brightness.dark);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('loading keeps a keyboard reachable Back action', (tester) async {
     var backs = 0;
     await tester.pumpWidget(host(DetailLoadState(

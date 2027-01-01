@@ -8,13 +8,16 @@ import 'package:jms/providers/connectivity_provider.dart';
 import 'package:jms/providers/items/item_details_provider.dart';
 import 'package:jms/providers/discord_browsing_provider.dart';
 import 'package:jms/providers/discord_presence_provider.dart';
+import 'package:jms/providers/settings/home_settings_provider.dart';
 import 'package:jms/providers/user_provider.dart';
 import 'package:jms/services/discord/discord_activity.dart';
 import 'package:jms/routes/auto_router.gr.dart';
 import 'package:jms/screens/shared/detail_load_state.dart';
+import 'package:jms/theme/tv_palette.dart';
 import 'package:jms/util/interface_motion.dart';
 import 'package:jms/util/jms_image.dart';
 import 'package:jms/util/router_extension.dart';
+import 'package:jms/util/themes_data.dart';
 
 @RoutePage()
 class DetailsScreen extends ConsumerStatefulWidget {
@@ -111,6 +114,11 @@ class _DetailsScreenState extends ConsumerState<DetailsScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final tv = ref.watch(modernTvInterfaceProvider);
+    // Keep the backdrop behind the incoming fade as dark as the TV page.
+    final content = tv && currentWidget is DetailLoadState && Theme.brightnessOf(context) != Brightness.dark
+        ? Theme(data: ThemesData.darkOf(context), child: currentWidget)
+        : currentWidget;
     return Stack(
       key: Key(widget.id),
       children: [
@@ -118,8 +126,7 @@ class _DetailsScreenState extends ConsumerState<DetailsScreen> {
           tag: widget.tag ?? _fallbackTag,
           child: Container(
             decoration: BoxDecoration(
-              color:
-                  Theme.of(context).colorScheme.surface.withValues(alpha: 1.0),
+              color: tv ? TvPalette.canvas : Theme.of(context).colorScheme.surface.withValues(alpha: 1.0),
             ),
             child: Transform.translate(
                 offset: const Offset(0, -5),
@@ -129,13 +136,13 @@ class _DetailsScreenState extends ConsumerState<DetailsScreen> {
         // Retire the previous page immediately, including its focus and
         // loading ticker. Only the incoming content needs a compositor fade.
         if (currentWidget case DetailLoadState(loading: true))
-          currentWidget
+          content
         else
           TweenAnimationBuilder<double>(
             tween: Tween(begin: 0, end: 1),
             duration: InterfaceMotion.of(context),
             curve: InterfaceMotion.curve,
-            child: currentWidget,
+            child: content,
             builder: (_, opacity, child) => Opacity(opacity: opacity, child: child),
           ),
       ],
