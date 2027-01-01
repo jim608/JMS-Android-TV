@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:jms/wrappers/pip_manager.dart';
@@ -5,6 +7,7 @@ import 'package:jms/wrappers/pip_manager.dart';
 class _FakePipClient implements PipClient {
   bool supported = true;
   bool autoEnterSupported = true;
+  Completer<bool>? pendingCheck;
   bool startResult = true;
 
   final List<PipOptionsSnapshot> setupCalls = [];
@@ -20,7 +23,7 @@ class _FakePipClient implements PipClient {
   Future<bool> isSupported() async => supported;
 
   @override
-  Future<bool> isAutoEnterSupported() async => autoEnterSupported;
+  Future<bool> isAutoEnterSupported() => pendingCheck?.future ?? Future.value(autoEnterSupported);
 
   @override
   Future<void> setup({
@@ -67,6 +70,20 @@ class PipOptionsSnapshot {
 
 void main() {
   group('PipManager', () {
+    test('a delayed capability check cannot re-arm the Flutter activity after handing off playback', () async {
+      final probe = Completer<bool>();
+      final fake = _FakePipClient()..pendingCheck = probe;
+      final manager = PipManager(client: fake);
+      addTearDown(manager.dispose);
+      final pending = manager.enable(aspectWidth: 16, aspectHeight: 9, autoEnter: true);
+      await Future<void>.delayed(Duration.zero);
+      await manager.disable();
+      probe.complete(true);
+      expect(await pending, isFalse);
+      expect(fake.disableAutoEnterCount, 1);
+      expect(fake.setupCalls, isEmpty);
+    });
+
     test('enable calls setup with aspect ratio and propagates autoEnter=true', () async {
       final fake = _FakePipClient();
       final manager = PipManager(client: fake);

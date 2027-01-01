@@ -97,6 +97,7 @@ class PipManager {
 
   bool _supportCached = false;
   bool _supportChecked = false;
+  int _configuration = 0;
 
   Stream<bool> get isInPip => _stateController.stream;
 
@@ -107,19 +108,23 @@ class PipManager {
     required double aspectHeight,
     required bool autoEnter,
   }) async {
-    if (!await _ensureSupported()) return false;
+    final request = ++_configuration;
+    if (!await _ensureSupported() || request != _configuration) return false;
     final autoEnterAllowed = autoEnter && await _client.isAutoEnterSupported();
+    if (request != _configuration) return false;
     await _client.setup(
       aspectWidth: aspectWidth,
       aspectHeight: aspectHeight,
       autoEnterEnabled: autoEnterAllowed,
     );
-    return true;
+    return request == _configuration;
   }
 
   Future<void> disable() async {
-    if (!await _ensureSupported()) return;
+    final request = ++_configuration;
+    if (!await _ensureSupported() || request != _configuration) return;
     await _client.disableAutoEnter();
+    if (request != _configuration) return;
     await _client.stop();
   }
 
@@ -129,6 +134,7 @@ class PipManager {
   }
 
   Future<void> dispose() async {
+    _configuration++;
     await _client.dispose();
     await _stateController.close();
   }
