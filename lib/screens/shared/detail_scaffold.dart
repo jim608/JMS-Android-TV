@@ -374,7 +374,7 @@ class _DetailScaffoldState extends ConsumerState<DetailScaffold> {
                           ),
                         ),
                         const Spacer(),
-                        AnimatedSize(
+                        InterfaceMotion.resize(
                           duration: InterfaceMotion.of(context),
                           curve: InterfaceMotion.curve,
                           child: Container(

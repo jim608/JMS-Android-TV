@@ -311,7 +311,7 @@ class _VideoOptionsMobileState extends ConsumerState<VideoOptions> {
 
     return Column(
       children: [
-        AnimatedSize(
+        InterfaceMotion.resize(
           duration: InterfaceMotion.of(context),
           curve: Curves.easeOutCubic,
           child: AnimatedSwitcher(
