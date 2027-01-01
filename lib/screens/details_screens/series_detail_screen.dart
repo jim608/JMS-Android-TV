@@ -64,6 +64,7 @@ class _SeriesDetailScreenState extends ConsumerState<SeriesDetailScreen> {
     }
 
     return DetailScaffold(
+      initialType: widget.item.type,
       label: details?.name ?? "",
       item: details,
       actions: (context) => details?.generateActions(

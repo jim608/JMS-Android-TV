@@ -75,23 +75,31 @@ final _series = SeriesModel(
 );
 
 class _FakeEpisode extends EpisodeDetailsProvider {
-  _FakeEpisode(super.ref) {
+  _FakeEpisode(super.ref);
+  int calls = 0;
+
+  @override
+  Future<Response?> fetchDetails(ItemBaseModel item) async {
+    calls++;
     state = EpisodeDetailModel(
       series: _series,
       episode: _episode,
       episodes: [_episode, _episode.copyWith(id: 'next', name: '第二集', episode: 2)],
     );
+    return null;
   }
-  @override
-  Future<Response?> fetchDetails(ItemBaseModel item) async => null;
 }
 
 class _FakeSeries extends SeriesDetailViewNotifier {
-  _FakeSeries(super.ref) {
-    state = _series;
-  }
+  _FakeSeries(super.ref);
+  int calls = 0;
+
   @override
-  Future<Response?> fetchDetails(ItemBaseModel item) async => null;
+  Future<Response?> fetchDetails(ItemBaseModel item) async {
+    calls++;
+    state = _series;
+    return null;
+  }
 }
 
 class _NoDownloads extends StateNotifier<SyncSettingsModel> implements SyncNotifier {
@@ -157,7 +165,18 @@ void main() {
             ),
           ),
         );
+        // The first frame has no provider data. Switching themes when the
+        // request finishes must not remount the refresh indicator.
+        await tester.pump(const Duration(milliseconds: 16));
+        if (tv) {
+          final refresh = find.byType(RefreshIndicator);
+          expect(Theme.brightnessOf(tester.element(refresh)), Brightness.dark);
+        }
         await tester.pumpAndSettle();
+        final calls = item is EpisodeModel
+            ? (container.read(episodeDetailsProvider(item.id).notifier) as _FakeEpisode).calls
+            : (container.read(seriesDetailsProvider(item.id).notifier) as _FakeSeries).calls;
+        expect(calls, 1);
         expect(tester.takeException(), isNull);
         expect(find.byType(OverviewHeader), findsOneWidget);
         final toolbar = find.ancestor(of: find.byType(BackButtonIcon), matching: find.byType(IconButton));

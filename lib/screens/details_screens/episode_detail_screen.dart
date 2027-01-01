@@ -66,6 +66,7 @@ class _ItemDetailScreenState extends ConsumerState<EpisodeDetailScreen> {
     }
 
     return DetailScaffold(
+      initialType: widget.item.type,
       label: widget.item.name,
       windowTitle: widget.item.windowTitle(context.localized),
       item: details.episode,

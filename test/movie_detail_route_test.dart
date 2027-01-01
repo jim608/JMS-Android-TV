@@ -8,12 +8,14 @@ import 'package:jms/models/items/media_streams_model.dart';
 import 'package:jms/models/items/movie_model.dart';
 import 'package:jms/models/syncing/sync_item.dart';
 import 'package:jms/models/syncing/sync_settings_model.dart';
+import 'package:jms/providers/connectivity_provider.dart' as network;
 import 'package:jms/providers/items/movies_details_provider.dart';
 import 'package:jms/providers/settings/home_settings_provider.dart';
 import 'package:jms/providers/sync_provider.dart';
 import 'package:jms/routes/auto_router.gr.dart';
 import 'package:jms/routes/nested_details_screen.dart';
 import 'package:jms/screens/details_screens/components/overview_header.dart';
+import 'package:jms/screens/shared/detail_load_state.dart';
 import 'package:jms/screens/shared/media/components/media_play_button.dart';
 import 'package:jms/util/adaptive_layout/adaptive_layout.dart';
 import 'package:jms/util/adaptive_layout/adaptive_layout_model.dart';
@@ -25,16 +27,33 @@ import 'package:flutter_riverpod/legacy.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
+enum _Load { cached, firstOpen, retry }
+
+class _Connection extends network.ConnectivityStatus {
+  @override
+  network.ConnectionState build() => network.ConnectionState.wifi;
+
+  @override
+  Future<void> checkConnectivity({bool immediate = false}) async {}
+}
+
 class _FixtureMovieDetails extends MovieDetails {
-  _FixtureMovieDetails(this.movie);
+  _FixtureMovieDetails(this.movie, this.load);
 
   final MovieModel movie;
+  final _Load load;
+  int calls = 0;
 
   @override
-  MovieModel build(String arg) => movie;
+  MovieModel? build(String arg) => load == _Load.cached ? movie : null;
 
   @override
-  Future<Response?> fetchDetails(ItemBaseModel item) async => null;
+  Future<Response?> fetchDetails(ItemBaseModel item) async {
+    calls++;
+    if (load == _Load.retry && calls == 1) throw StateError('fixture failure');
+    state ??= movie;
+    return null;
+  }
 }
 
 class _NoDownloads extends StateNotifier<SyncSettingsModel>
@@ -53,6 +72,7 @@ class _NoDownloads extends StateNotifier<SyncSettingsModel>
 
 void main() {
   for (final (classic, tv) in [(false, false), (true, false), (false, true)]) {
+    final variants = ValueVariant<_Load>(_Load.values.toSet());
     testWidgets(
       'opens a movie with playback controls, classic=$classic, tv=$tv',
       (tester) async {
@@ -85,6 +105,7 @@ void main() {
                 ],
               ),
             );
+        final details = _FixtureMovieDetails(movie, variants.currentValue!);
         final router = RootStackRouter.build(
           routes: [
             NamedRouteDef(
@@ -117,7 +138,8 @@ void main() {
             overrides: [
               movieDetailsProvider(
                 movie.id,
-              ).overrideWith(() => _FixtureMovieDetails(movie)),
+              ).overrideWith(() => details),
+              network.connectivityStatusProvider.overrideWith(_Connection.new),
               classicInterfaceProvider.overrideWithValue(classic),
               modernTvInterfaceProvider.overrideWithValue(tv),
               syncProvider.overrideWith((_) => _NoDownloads()),
@@ -157,7 +179,26 @@ void main() {
         );
         await tester.pumpAndSettle();
         await tester.tap(find.text('Open movie'));
+        if (details.load != _Load.cached) {
+          // Pull-to-refresh starts after the first frames of the route.
+          await tester.pump();
+          await tester.pump(const Duration(milliseconds: 16));
+          final status = find.byType(DetailLoadState);
+          expect(details.calls, 0);
+          expect(tester.widget<DetailLoadState>(status).loading, isTrue);
+          expect(find.byIcon(Icons.error_outline), findsNothing);
+          if (tv) expect(Theme.brightnessOf(tester.element(status)), Brightness.dark);
+          if (details.load == _Load.retry) {
+            await tester.pumpAndSettle();
+            expect(details.calls, 1);
+            expect(tester.widget<DetailLoadState>(status).loading, isFalse);
+            expect(find.textContaining('fixture failure'), findsNothing);
+            await tester.tap(find.byIcon(Icons.refresh));
+          }
+        }
         await tester.pumpAndSettle();
+        expect(details.calls, details.load == _Load.retry ? 2 : 1);
+        expect(find.byType(DetailLoadState), findsNothing);
 
         expect(tester.takeException(), isNull);
         expect(find.text('海邊電影院').hitTestable(), findsOneWidget);
@@ -190,6 +231,7 @@ void main() {
         expect(find.text('Open movie'), findsOneWidget);
         expect(() => streams.onItemChanged!(streams.mediaStream), returnsNormally);
       },
+      variant: variants,
     );
   }
 }

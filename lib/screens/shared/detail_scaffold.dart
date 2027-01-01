@@ -39,6 +39,7 @@ class DetailScaffold extends ConsumerStatefulWidget {
   final String? windowTitle;
   final ScrollController? scrollController;
   final ItemBaseModel? item;
+  final FladderItemType? initialType;
   final List<ItemAction>? Function(BuildContext context)? actions;
   final Color? backgroundColor;
   final ImagesData? backDrops;
@@ -52,6 +53,7 @@ class DetailScaffold extends ConsumerStatefulWidget {
     this.windowTitle,
     this.scrollController,
     this.item,
+    this.initialType,
     this.actions,
     this.backgroundColor,
     required this.content,
@@ -110,8 +112,11 @@ class _DetailScaffoldState extends ConsumerState<DetailScaffold> {
   @override
   Widget build(BuildContext context) {
     final size = MediaQuery.sizeOf(context);
+    // Keep the same theme and PullToRefresh state while the first request
+    // populates the model. Actions still require the loaded item.
+    final type = widget.item?.type ?? widget.initialType;
     final tvVideo = ref.watch(modernTvInterfaceProvider) &&
-        const {FladderItemType.movie, FladderItemType.series, FladderItemType.episode}.contains(widget.item?.type);
+        const {FladderItemType.movie, FladderItemType.series, FladderItemType.episode}.contains(type);
     final fullBleed = tvVideo || widget.posterFillsContent;
     final isRtl = Directionality.of(context) == TextDirection.rtl;
     final horizontalBasePadding = size.width / 25;
